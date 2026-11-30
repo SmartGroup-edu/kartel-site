@@ -72,6 +72,15 @@ for (const p of ["/ru/family/os/board", "/ru/family/os/council", "/ru/family/os/
   check(`P3 child ${p}: nothing read past /me, /people, /my-tasks`, r.calls.every((c) => ["/me", "/people", "/my-tasks"].includes(c)), r.calls.join(" "));
 }
 await page("child", child, "/en/family/os/board", 307, "/en/family/os");
+// bus 181 F2 (audit 180 L12): «Доступ и безопасность» and the heritage editor send a child home too, not to the 404.
+for (const p of ["/ru/family/os/access", "/ru/family/admin", "/en/family/admin"]) await page("child", child, p, 307, p.startsWith("/en") ? "/en/family/os" : "/ru/family/os");
+// bus 181 F2 (audit 180 M5): a signed-in child on «Вход» goes to «Мой день», whatever returnTo says.
+await page("child", child, "/ru/family/signin?returnTo=%2Fru%2Ffamily%2Fos%2Fboard", 307, "/ru/family/os");
+// bus 181 F2 (audit 180 H2): heritage, the editor, Core and the registry render in the one cabinet shell.
+for (const [who, tok, p, item] of [["member", member, "/ru/family", "heritage"], ["owner", admin, "/ru/family/admin", "admin"], ["member", member, "/ru/registry", "registry"], ["member", member, "/ru/core", "registry"], ["member", member, "/en/registry/layers", "registry"]]) {
+  const r = await page(who, tok, p);
+  check(`F2 ${who} ${p}: the cabinet shell, «${item}» current, no site header or old tab row`, r.html.includes('data-fos-sidebar=""') && new RegExp(`aria-current="page" data-nav-item="${item}"`).test(r.html) && !r.html.includes("data-site-header") && !r.html.includes("data-family-subnav"));
+}
 // bus 173: the heritage page is not reachable by its address either — a child is sent to «Мой день» on the server.
 for (const [p, home] of [["/ru/family", "/ru/family/os"], ["/en/family", "/en/family/os"]]) {
   const r = await page("child", child, p, 307, home);
@@ -93,10 +102,11 @@ const anon = await fetch(`${B}/ru/family/os/companies`, { redirect: "manual" });
 const anonBody = await anon.text();
 check("176 P3 companies: signed out → 307 to sign-in, no company name in the response", anon.status === 307 && /\/ru\/family\/signin/.test(anon.headers.get("location") ?? "") && !/Craft Resin|Eco Lock/.test(anonBody), `${anon.status} ${anon.headers.get("location")}`);
 
-// N3: on that 404 the owner's tabs are the same as on every other page — no Доска / Совет / Календарь.
+// N3: on that 404 the owner's menu is the same as on every other page — no Задачи / Решения / Календарь.
+// bus 181 F2: the 404 sits in the cabinet shell, so the menu is the shell's sidebar (the old sub-nav is gone).
 const nf = await (await fetch(`${B}/ru/family/os/council`, { redirect: "manual", headers: { cookie: `${SESSION}=${admin}` } })).text();
-const nav = nf.match(/<nav[^>]*data-family-subnav[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? "";
-check("N3: owner (not a member) on the family 404 — sub-nav present", nav.includes("/ru/family/os/access"));
+const nav = nf.match(/<div data-fos-sidebar=""[\s\S]*?<\/nav>/)?.[0] ?? "";
+check("N3: owner (not a member) on the family 404 — the cabinet menu, no old sub-nav", nav.includes("/ru/family/os/access") && !nf.includes("data-family-subnav"));
 check("N3: …without Доска / Совет / Календарь", !/\/ru\/family\/os\/(board|council|calendar)"/.test(nav), nav.match(/href="[^"]+"/g)?.join(" ") ?? "");
 
 // ── bus 172 P4: the invite wizard, «Ждут ответа» and the first-login tour ──

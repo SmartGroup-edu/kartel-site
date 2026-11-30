@@ -27,7 +27,7 @@ export type CompanyCard =
 
 const T = {
   RU: {
-    title: "Компании и проекты", sub: "Проекты из публичного реестра KARTEL и компании, которые ведёт семья", registry: "Подробный реестр",
+    title: "Компании и проекты", sub: "Проекты из реестра KARTEL и компании, которые ведёт семья", registry: "Подробный реестр",
     state: { active: "Работает", retired: "Бренд упразднён", planned: "В планах" } as Record<State, string>,
     counts: { active: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "работает" : "работают"}`, retired: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "упразднён" : "упразднены"}`, planned: (n: number) => `${n} в планах` } as Record<State, (n: number) => string>,
     role: "Роль в федерации", layers: "Слои", site: "Сайт", noSite: "Сайта пока нет", siteUnrecorded: "Не записан",
@@ -44,7 +44,7 @@ const T = {
     },
   },
   EN: {
-    title: "Companies and projects", sub: "Projects from the public KARTEL registry and the companies the family runs", registry: "Full registry",
+    title: "Companies and projects", sub: "Projects from the KARTEL registry and the companies the family runs", registry: "Full registry",
     state: { active: "Running", retired: "Brand retired", planned: "Planned" } as Record<State, string>,
     counts: { active: (n: number) => `${n} running`, retired: (n: number) => `${n} retired`, planned: (n: number) => `${n} planned` } as Record<State, (n: number) => string>,
     role: "Federation role", layers: "Layers", site: "Website", noSite: "No website yet", siteUnrecorded: "Not recorded",

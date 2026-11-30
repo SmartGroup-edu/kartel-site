@@ -10,13 +10,14 @@ import FamilyOs, { type PersonCard, type InviteData } from "@/app/components/Fam
 import FamilyOsDown from "@/app/components/FamilyOsDown";
 import { OS_DOWN_TITLE } from "@/app/lib/family-os-down";
 import { childHome } from "@/app/lib/family-child";
+import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
 
 // Gated (proxy.ts covers /family/*); never prerendered, never indexed. Data comes from family-os.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
-  return { title: lang === "ru" ? "Люди · Семейный кабинет" : "People · Family area", robots: { index: false, follow: false } };
+  return { title: sectionTitle(lang === "ru" ? "RU" : "EN", "people"), robots: { index: false, follow: false } };
 }
 
 export default async function FamilyOsPeoplePage({ params }: { params: Promise<{ lang: string }> }) {

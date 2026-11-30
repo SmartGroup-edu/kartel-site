@@ -9,13 +9,14 @@ import { roleRows, signinSummary } from "@/app/lib/family-people.mjs";
 import FamilyOsDown from "@/app/components/FamilyOsDown";
 import { OS_DOWN_TITLE } from "@/app/lib/family-os-down";
 import { childHome } from "@/app/lib/family-child";
+import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
 
 // Admin only: people and guardian grants. Members get a 404 (the service also refuses their writes).
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
-  return { title: lang === "ru" ? "Доступ и безопасность · Семейный кабинет" : "Access and security · Family area", robots: { index: false, follow: false } };
+  return { title: sectionTitle(lang === "ru" ? "RU" : "EN", "access"), robots: { index: false, follow: false } };
 }
 
 export default async function FamilyOsAccessPage({ params }: { params: Promise<{ lang: string }> }) {

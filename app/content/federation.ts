@@ -4,8 +4,6 @@
 
 export const federationContent = {
   EN: {
-    motto: "Virtus et Potestas",
-    copy: "KARTEL Core · public registry of the federation",
     metaTitle: "Federation map",
     metaDescription:
       "A read-only map of the KARTEL federation built from canonical keys. Aggregate banded counts only; it observes the federation and is never a source of truth.",
@@ -50,8 +48,6 @@ export const federationContent = {
       "Read-only observability snapshot — banded aggregate counts and canonical codes only. No personal data, no identities, no permissions, no authority. Built from sanitised Core-owned artifacts with no runtime dependency on platform databases.",
   },
   RU: {
-    motto: "Virtus et Potestas",
-    copy: "Ядро KARTEL · публичный реестр федерации",
     metaTitle: "Карта федерации",
     metaDescription:
       "Карта федерации KARTEL только для чтения, из канонических ключей. Только агрегированные диапазоны; карта наблюдает и не является источником истины.",

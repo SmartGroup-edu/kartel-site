@@ -7,8 +7,6 @@ const allProjects = projectNames(registry);
 
 export const projectsContent = {
   EN: {
-    motto: "Virtus et Potestas",
-    copy: "KARTEL Core · public registry of the federation",
     metaTitle: "Projects",
     metaDescription: `KARTEL ecosystem projects — ${listJoin(allProjects, "EN")} — with each one's federation role and per-layer status.`,
     eyebrow: "Registry",
@@ -26,11 +24,9 @@ export const projectsContent = {
       { role: "Retired", desc: "Brand retired; its work continues in another project." },
     ],
     publicNote:
-      "Public registry — status and architecture only. No personal data; operational detail lives in the access-controlled internal surface.",
+      "Status and architecture only. No personal data; operational detail lives in the access-controlled internal surface.",
   },
   RU: {
-    motto: "Virtus et Potestas",
-    copy: "Ядро KARTEL · публичный реестр федерации",
     metaTitle: "Проекты",
     metaDescription: `Проекты экосистемы KARTEL — ${listJoin(allProjects, "RU")} — с ролью каждого в федерации и статусом по слоям.`,
     eyebrow: "Реестр",
@@ -48,6 +44,6 @@ export const projectsContent = {
       { role: "Retired", desc: "Бренд упразднён; работа продолжается в другом проекте." },
     ],
     publicNote:
-      "Публичный реестр — только статус и архитектура. Без персональных данных; операционные детали — во внутреннем контуре с контролем доступа.",
+      "Только статус и архитектура. Без персональных данных; операционные детали — во внутреннем контуре с контролем доступа.",
   },
 } as const;

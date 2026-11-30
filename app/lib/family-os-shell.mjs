@@ -25,15 +25,67 @@ const L = {
     people: "Люди", kodeks: "Документы и правила", heritage: "Наследие",
     access: "Доступ и безопасность", admin: "Редактор наследия",
     family: "Семья", settings: "Управление", nav: "Разделы семьи", tabs: "Главные разделы",
+    cabinet: "Семейный кабинет", registryTabs: "Разделы реестра",
+    core: "Ядро KARTEL", overview: "Обзор", layers: "Слои", organisations: "Организации", campuses: "Кампусы", federation: "Карта федерации", projects: "Проекты",
   },
   EN: {
     today: "Today", myDay: "My day", board: "Tasks", calendar: "Calendar", council: "Decisions", review: "Weekly review",
     companies: "Companies and projects", registry: "Registry and KARTEL Core", business: "Business",
     people: "People", kodeks: "Documents and rules", heritage: "Heritage",
     access: "Access and security", admin: "Heritage editor",
-    family: "Family", settings: "Settings", nav: "Family sections", tabs: "Main sections",
+    family: "Family", settings: "Management", nav: "Family sections", tabs: "Main sections",
+    cabinet: "Family area", registryTabs: "Registry sections",
+    core: "KARTEL Core", overview: "Overview", layers: "Layers", organisations: "Organisations", campuses: "Campuses", federation: "Federation map", projects: "Projects",
   },
 };
+
+/**
+ * bus 181 F2 (audit 180 M1, L2): the one source of every section's name — the sidebar, the phone tab bar, ⌘K, the
+ * page's H1, its <title>, the 404's links and the role names all read it, so a section has one name everywhere, the one
+ * in the page map (sitemap mockup, R0 27.11). `id`: a section id, or `myDay`, or a registry tab (REGISTRY_TABS).
+ * @param {"EN" | "RU"} lang @param {string} id
+ */
+export function sectionName(lang, id) {
+  const t = L[lang === "EN" ? "EN" : "RU"];
+  if (!(id in t)) throw new Error(`no section name for ${id}`);
+  return t[id];
+}
+
+/**
+ * The <title> of a cabinet page: «<раздел> · Семейный кабинет» (the root layout adds « | KARTEL»). A page inside a
+ * section (a registry tab, a person) puts its own name first: «Слои · Реестр и KARTEL Core · Семейный кабинет».
+ * @param {"EN" | "RU"} lang @param {string} id @param {string} [page]
+ */
+export function sectionTitle(lang, id, page) {
+  const t = L[lang === "EN" ? "EN" : "RU"];
+  return [page, sectionName(lang, id), t.cabinet].filter(Boolean).join(" · ");
+}
+
+/** The role names of the page map: «Глава семьи», «Взрослый член семьи», «Редактор наследия», «Ребёнок», «Гость». */
+export const ROLE_NAMES = {
+  RU: { owner: "Глава семьи", editor: "Редактор наследия", member: "Взрослый член семьи", child: "Ребёнок", guest: "Гость · только чтение" },
+  EN: { owner: "Head of the family", editor: "Heritage editor", member: "Adult family member", child: "Child", guest: "Guest · read only" },
+};
+
+/**
+ * «Реестр и KARTEL Core» is one menu item over seven pages (bus 176 P1): its own tab row, in this order. The overview's
+ * H1 is the menu name; each other tab's H1 is the tab's name. Addresses are under /{lang}, not /family.
+ */
+export const REGISTRY_TABS = [
+  { id: "overview", path: "/registry" },
+  { id: "layers", path: "/registry/layers" },
+  { id: "organisations", path: "/registry/organisations" },
+  { id: "campuses", path: "/registry/campuses" },
+  { id: "federation", path: "/registry/federation" },
+  { id: "projects", path: "/registry/projects" },
+  { id: "core", path: "/core" },
+];
+
+/** @param {"EN" | "RU"} lang @returns {{ id: string, href: string, label: string }[]} */
+export function registryTabs(lang) {
+  const l = lang === "EN" ? "en" : "ru";
+  return REGISTRY_TABS.map((x) => ({ id: x.id, href: `/${l}${x.path}`, label: sectionName(lang, x.id) }));
+}
 
 /** Section id → address under /[lang]/family. `week` has no menu item of its own: it is reached from Календарь. */
 export const OS_PATHS = {
@@ -97,11 +149,15 @@ export function osShellNav({ lang, admin, os, editor = false, member = true, chi
 }
 
 /**
- * The current section for an address. /os/week belongs to Календарь, a person's page to Люди.
- * @param {string} pathname @returns {keyof typeof OS_PATHS | null}
+ * The current section for an address. /os/week belongs to Календарь, a person's page to Люди, /core and /registry/* to
+ * «Реестр и KARTEL Core».
+ * @param {string} pathname @returns {keyof typeof OS_PATHS | "registry" | null}
  */
 export function activeOsSection(pathname) {
-  const m = /^\/(?:en|ru)\/family(\/.*)?$/.exec(String(pathname ?? "").replace(/\/+$/, ""));
+  const p = String(pathname ?? "").replace(/\/+$/, "");
+  // bus 181 F2: KARTEL Core and the registry render in this shell too, under «Реестр и KARTEL Core».
+  if (/^\/(?:en|ru)\/(?:core|registry)(?:\/|$)/.test(p)) return "registry";
+  const m = /^\/(?:en|ru)\/family(\/.*)?$/.exec(p);
   if (!m) return null;
   const rest = m[1] ?? "";
   if (rest === "") return "heritage";
@@ -129,6 +185,8 @@ export function childMayOpenPath(pathname, ownId) {
   const p = String(pathname ?? "").replace(/\/+$/, "");
   // bus 173: the heritage page (/{lang}/family) is not in a child's menu, and its address is closed to them too.
   if (/^\/(?:en|ru)\/family$/.test(p)) return false;
+  // bus 181 F2 (audit 180 L12): nor the heritage editor — the page map sends a child home from any other address.
+  if (/^\/(?:en|ru)\/family\/admin(?:\/|$)/.test(p)) return false;
   const m = /^\/(?:en|ru)\/family\/os(\/.*)?$/.exec(p);
   if (!m) return true;
   const rest = m[1] ?? "";

@@ -77,28 +77,25 @@ test("M7: every OS page renders one shared «не отвечает» state (neve
     assert.doesNotMatch(s, /state\.status !== "ok" \|\|/, `${p}: a silent service is not a 404`);
   }
   const d = comp("FamilyOsDown.tsx");
-  assert.match(d, /error: "Раздел «Семья» сейчас не отвечает\. Попробуй через минуту\."/, "the Today/People text, reused");
+  assert.match(d, /error: "Семейный кабинет сейчас не отвечает\. Попробуй через минуту\."/, "the Today/People text, reused (bus 181 F2 L9: no internal name)");
   assert.match(d, /<h1 id="os-down-h" className=\{H1\}>\{title\}<\/h1>/, "L6: the state has an H1");
   // bus 171: the Family OS shell (os/layout.tsx) is the family layout around it — with «Выйти» and the sections
   // from osDownNav while the service is silent.
   assert.doesNotMatch(d, /<FamilyChrome /);
-  const lay = src("app/[lang]/family/os/layout.tsx");
-  assert.match(lay, /if \(state\.status !== "ok"\) \{[\s\S]*?const down = osDownNav\(session\.cpifSubjectId\);/);
+  const lay = src("app/components/CabinetShell.tsx"); // bus 181 F2: the one cabinet shell, used by os/layout.tsx too
+  assert.match(lay, /\} else if \(state\.status !== "ok"\) \{[\s\S]*?const down = osDownNav\(session\.cpifSubjectId\);/);
   assert.match(comp("FamilyOsShell.tsx"), /action="\/api\/family-auth\/logout"/, "«Выйти» is in the shell");
-  const c = comp("FamilyChrome.tsx");
-  assert.match(c, /navItems=\{familyNav\(lang\)\}/, "«Выйти» is in the family header");
-  assert.match(c, /<FamilySubNav lang=\{lang\} admin=\{nav\.admin\} editor=\{nav\.editor\} os=\{nav\.os\} member=\{nav\.member \?\? true\} child=\{nav\.child \?\? false\} \/>/);
   const n = src("app/lib/family-os-down.ts");
   assert.match(n, /return \{ admin: isFamilyAdmin\(subject\), editor: familyRole\(subject\) === "editor", os: true \};/);
   assert.doesNotMatch(comp("FamilyOs.tsx"), /не отвечает|not answering/, "one copy of the text");
 });
 
-test("D11: the family 404 keeps the family layout for a signed-in family viewer; the site 404 is unchanged", () => {
+test("D11: the family 404 keeps the cabinet for a signed-in family viewer; the site 404 is unchanged", () => {
   const nf = src("app/[lang]/family/not-found.tsx");
-  assert.match(nf, /if \(decision === "allow" && session\)/, "only an approved session gets the family chrome");
-  assert.match(nf, /<NotFoundView lang=\{lang\} refCode=\{ref\} family=\{family\} \/>/);
+  assert.match(nf, /if \(decision === "allow" && session\)/, "an approved session gets the cabinet shell");
+  assert.match(nf, /<CabinetShell lang=\{lang === "ru" \? "RU" : "EN"\}><NotFoundView lang=\{lang\} refCode=\{ref\} family=\{family\} \/><\/CabinetShell>/, "bus 181 F2: inside the one cabinet shell");
   const v = comp("NotFoundView.tsx");
-  assert.match(v, /if \(family\) return \(\s*<FamilyChrome /);
+  assert.match(v, /if \(family\) return <div className="max-w-4xl pb-8"><NotFoundBody /);
   assert.match(v, /<SiteHeader /, "the global 404 still has the plain header");
   // bus 176 P1 QA: the public 404s render the crest page directly (no site header, no registry menu in the bundle).
   assert.match(src("app/global-not-found.tsx"), /<CrestNotFound lang=\{lang\} \/>/);
@@ -112,7 +109,7 @@ test("L6: an H1 above the one line for the owner (Доска/Совет/Кале
   assert.match(comp("FamilyCalendar.tsx"), /\{!cal \? <><h1 className=\{H1\}>\{t\.title\}<\/h1><p role="status"/);
   assert.match(comp("FamilyOs.tsx"), /<h1 id="os-outsider-h" className=\{H1\}>\{t\.people\}<\/h1>/);
   assert.match(src("app/[lang]/family/os/page.tsx"), /<h1 id="os-outsider-h"[^>]*>\{title\}<\/h1>/, "«Сегодня» for an outsider (bus 171)");
-  assert.match(src("app/[lang]/family/error.tsx"), /<h1 className=\{H1\}>/, "the error page has its H1");
+  assert.match(comp("FamilyErrorBody.tsx"), /<h1 className=\{H1\}>/, "the error page has its H1");
 });
 
 test("L6 heading order + D7: the board has one people list; H2 strip → H3 name, no accordion; tasks live in the Kanban (bus 172 P2)", () => {
@@ -258,12 +255,11 @@ test("D1: «Правила» — one 3-state radio group per rule mapped onto en
   assert.match(svc, /b\.enabled !== undefined && typeof b\.enabled !== "boolean"\) \|\| \(b\.dry_run !== undefined && typeof b\.dry_run !== "boolean"\)/, "the service takes both flags");
 });
 
-test("D5: sub-nav at 390 px — edge fade by mask, scroll-snap, active tab one fade-width in", () => {
-  const n = comp("FamilySubNav.tsx");
-  assert.match(n, /snap-x snap-proximity scroll-px-8/); assert.match(n, /<li key=\{x\.id\} className="shrink-0 snap-start">/);
-  assert.match(n, /const FADE = 32;/, "scroll-px-8 = 32 px = FADE");
-  assert.match(n, /maskImage: `linear-gradient\(to right/, "a mask, so light, dark and high contrast behave the same");
-  assert.match(n, /ul\.scrollLeft = Math\.max\(0, ul\.scrollLeft \+ \(r\.left - u\.left\) - FADE\);/);
+test("D5 → bus 181 F2: the old family sub-nav is gone; the registry's tab row is one line that scrolls on a phone", () => {
+  const n = comp("RegistryTabs.tsx");
+  assert.match(n, /flex-nowrap [^"]*overflow-x-auto overscroll-x-contain whitespace-nowrap/);
+  assert.match(n, /min-h-11/, "44 px targets");
+  assert.match(n, /aria-current=\{on \? "page" : undefined\}/);
 });
 
 test("D6: the person page has the same index as «Доступы»; not pills; sticky beside the reading column ≥ 1280 px", () => {

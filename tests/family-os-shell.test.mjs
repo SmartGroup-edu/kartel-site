@@ -59,7 +59,9 @@ test("hidden, never dead: a section shows only when its page exists for this vie
 test("current section: /os/week belongs to Календарь, a person's page to Люди", () => {
   const cases = { "/ru/family/os": "today", "/en/family/os/": "today", "/ru/family/os/board": "board", "/ru/family/os/calendar": "calendar", "/ru/family/os/week": "calendar",
     "/ru/family/os/council": "council", "/ru/family/os/people": "people", "/ru/family/os/people/0b6f7a4e-0000-4000-8000-000000000000": "people",
-    "/ru/family/os/kodeks": "kodeks", "/ru/family/os/access": "access", "/ru/family/os/review": "review", "/ru/family/os/companies": "companies", "/ru/family": "heritage", "/ru/family/admin": "admin", "/ru/registry": null, "/ru/family/os/nope": null };
+    "/ru/family/os/kodeks": "kodeks", "/ru/family/os/access": "access", "/ru/family/os/review": "review", "/ru/family/os/companies": "companies", "/ru/family": "heritage", "/ru/family/admin": "admin", "/ru/family/os/nope": null,
+    // bus 181 F2: Core and the registry render in the shell too, under «Реестр и KARTEL Core»
+    "/ru/registry": "registry", "/en/registry/layers": "registry", "/ru/core": "registry", "/ru/registryx": null, "/ru/corex": null };
   for (const [p, want] of Object.entries(cases)) assert.equal(activeOsSection(p), want, p);
 });
 

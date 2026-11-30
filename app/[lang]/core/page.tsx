@@ -2,37 +2,20 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import CoreAbout from "../../components/CoreAbout";
 import { coreAboutContent } from "../../content/coreAbout";
+import { registryMetadata } from "../../lib/registry-meta";
 
 const LOCALES = ["en", "ru"] as const;
 type Locale = (typeof LOCALES)[number];
 
-export function generateStaticParams() {
-  return LOCALES.map((lang) => ({ lang }));
-}
-
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ lang: string }>;
-}): Promise<Metadata> {
+// bus 181 F2: a cabinet page (the layout renders it per request, inside the cabinet shell); the title comes from the
+// one naming source.
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
   const key = (LOCALES.includes(lang as Locale) ? lang : "en") as Locale;
-  const c = coreAboutContent[key.toUpperCase() as "EN" | "RU"];
-  return {
-    title: c.metaTitle,
-    description: c.metaDescription,
-    alternates: {
-      canonical: `/${key}/core`,
-      languages: { en: "/en/core", ru: "/ru/core", "x-default": "/en/core" },
-    },
-  };
+  return registryMetadata(key, "core", coreAboutContent[key.toUpperCase() as "EN" | "RU"].metaDescription);
 }
 
-export default async function CoreAboutPage({
-  params,
-}: {
-  params: Promise<{ lang: string }>;
-}) {
+export default async function CoreAboutPage({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params;
   if (!LOCALES.includes(lang as Locale)) notFound();
   return <CoreAbout lang={lang.toUpperCase() as "EN" | "RU"} />;

@@ -64,12 +64,13 @@ test("wiring: the edge asks for a guest only after the list said no, and sends a
   assert.match(gate, /if \(!guestMayOpenPath\(pathname, sections\)\) return NextResponse\.redirect\(home, 307\)/);
 });
 
-test("wiring: only the four section pages and the shell accept decision \"guest\"; every API route still needs \"allow\"", () => {
+test("wiring: only the four section pages, the shell and the cabinet 404 accept decision \"guest\"; every API route still needs \"allow\"", () => {
   const files = [];
   const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(f)) files.push(p); } };
   walk("app");
   const accepting = files.filter((f) => /decision [!=]== "guest"/.test(src(f))).sort();
-  assert.deepEqual(accepting, ["app/[lang]/family/os/calendar/page.tsx", "app/[lang]/family/os/companies/page.tsx", "app/[lang]/family/os/kodeks/page.tsx", "app/[lang]/family/os/layout.tsx", "app/[lang]/family/os/review/page.tsx"]);
+  // bus 181 F2: the shell's decision lives in CabinetShell (one shell for the cabinet); the cabinet 404 draws it for a guest.
+  assert.deepEqual(accepting, ["app/[lang]/family/not-found.tsx", "app/[lang]/family/os/calendar/page.tsx", "app/[lang]/family/os/companies/page.tsx", "app/[lang]/family/os/kodeks/page.tsx", "app/[lang]/family/os/review/page.tsx", "app/components/CabinetShell.tsx"]);
   for (const f of files.filter((x) => x.startsWith("app/api/") && /familyGateDecision\(\)/.test(src(x))))
     assert.match(src(f), /decision !== "allow"/, `${f} refuses anything but the family list`);
   for (const [page, section] of [["calendar", "calendar"], ["companies", "companies"], ["kodeks", "kodeks"], ["review", "review"]])

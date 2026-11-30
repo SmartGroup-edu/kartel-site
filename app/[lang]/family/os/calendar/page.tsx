@@ -6,13 +6,14 @@ import { getOsState, getCalendar } from "@/app/lib/family-os";
 import FamilyCalendar from "@/app/components/FamilyCalendar";
 import FamilyOsDown from "@/app/components/FamilyOsDown";
 import { OS_DOWN_TITLE } from "@/app/lib/family-os-down";
+import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
 
 // Gated like every Family OS page; the service decides who reads and who writes.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
-  return { title: lang === "ru" ? "Календарь · Семейный кабинет" : "Calendar · Family area", robots: { index: false, follow: false } };
+  return { title: sectionTitle(lang === "ru" ? "RU" : "EN", "calendar"), robots: { index: false, follow: false } };
 }
 
 export default async function FamilyCalendarPage({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<{ cal?: string }> }) {

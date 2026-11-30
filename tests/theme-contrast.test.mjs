@@ -85,9 +85,11 @@ test("boot script: a legacy localStorage choice is copied into the cookie once (
 test("server render (bus 176 P2): the Family OS layout reads the cookie and the shell carries it as data-theme (body too, for dialogs)", async () => {
   const { parseTheme } = await import("../app/lib/theme.mjs");
   assert.deepEqual(["light", "dark", "system", undefined, "x"].map(parseTheme), ["light", "dark", "system", "system", "system"]);
-  const l = readFileSync("app/[lang]/family/os/layout.tsx", "utf8");
+  // bus 181 F2: the cookie is read in CabinetShell, the one shell decision every cabinet page (os/layout.tsx too) uses.
+  const l = readFileSync("app/components/CabinetShell.tsx", "utf8");
   assert.match(l, /const theme = parseTheme\(\(await cookies\(\)\)\.get\(THEME_COOKIE\)\?\.value\);/);
-  assert.match(l, /<FamilyOsShell [^>]*theme=\{theme\}>/);
+  assert.match(l, /<FamilyOsShell [^>]*theme=\{p\.theme\}>/);
+  assert.match(readFileSync("app/[lang]/family/os/layout.tsx", "utf8"), /<FamilyOsShell [^>]*theme=\{p\.theme\}>/);
   const s = readFileSync("app/components/FamilyOsShell.tsx", "utf8");
   assert.match(s, /<div data-fos="" data-theme=\{theme\}/);
   assert.match(s, /document\.body\.setAttribute\("data-theme", theme\)/);

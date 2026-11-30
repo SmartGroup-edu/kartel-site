@@ -3,16 +3,17 @@ import { notFound } from "next/navigation";
 import { familyGateDecision, familyRole } from "@/app/lib/family-gate";
 import { familyEnv } from "@/app/lib/family-env";
 import { mediaEnabled } from "@/app/lib/family-media";
-import { getOsNav } from "@/app/lib/family-os";
 import { FAMILY_TREE_NODES, FAMILY_TIMELINE_EVENTS } from "@/app/content/family-private";
 import FamilyAdmin from "@/app/components/FamilyAdmin";
+import CabinetShell from "@/app/components/CabinetShell";
+import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
 
 // Gated (proxy.ts covers /family/*); the owner and editors only (bus 87); never prerendered, never indexed.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
-  return { title: lang === "ru" ? "Редактор семьи" : "Family editor", robots: { index: false, follow: false } };
+  return { title: sectionTitle(lang === "ru" ? "RU" : "EN", "admin"), robots: { index: false, follow: false } };
 }
 
 export default async function FamilyAdminPage({ params }: { params: Promise<{ lang: string }> }) {
@@ -23,16 +24,17 @@ export default async function FamilyAdminPage({ params }: { params: Promise<{ la
   // Neither owner nor editor → the page does not exist for you (no hint that an editor is here).
   const role = session ? familyRole(session.cpifSubjectId) : "member";
   if (decision !== "allow" || !session || role === "member") notFound();
-  const nav = await getOsNav(session);
+  const L = lang === "ru" ? "RU" : "EN";
+  // bus 181 F2 (audit 180 H2): inside the one cabinet shell, like every cabinet page.
   return (
+    <CabinetShell lang={L}>
     <FamilyAdmin
-      lang={lang === "ru" ? "RU" : "EN"}
+      lang={L}
       role={role}
       enabled={mediaEnabled()}
-      os={nav.os}
-      member={nav.member}
       people={FAMILY_TREE_NODES.map((n) => ({ id: n.id, nameEN: n.nameEN, nameRU: n.nameRU }))}
       entries={FAMILY_TIMELINE_EVENTS.map((e) => ({ id: e.id, titleEN: e.titleEN, titleRU: e.titleRU, yearEN: e.yearEN, yearRU: e.yearRU }))}
     />
+    </CabinetShell>
   );
 }

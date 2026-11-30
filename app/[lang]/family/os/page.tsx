@@ -11,6 +11,7 @@ import FamilyOsDown from "@/app/components/FamilyOsDown";
 import { TodayDocs } from "@/app/components/FamilyOs";
 import { OS_DOWN_TITLE } from "@/app/lib/family-os-down";
 import { greetingAt } from "@/app/lib/family-today.mjs";
+import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
 
 // Gated (proxy.ts covers /family/*); never prerendered, never indexed. Data comes from family-os.
 export const dynamic = "force-dynamic";
@@ -24,13 +25,13 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
     const { decision, session } = await familyGateDecision();
     if (decision === "allow" && session) { const s = await getOsState(session); child = s.status === "ok" && s.me?.kind === "child"; }
   }
-  const title = child ? (lang === "ru" ? "Мой день · Семейный кабинет" : "My day · Family area") : lang === "ru" ? "Сегодня · Семейный кабинет" : "Today · Family area";
+  const title = sectionTitle(lang === "ru" ? "RU" : "EN", child ? "myDay" : "today");
   return { title, robots: { index: false, follow: false } };
 }
 
 const NOT_MEMBER = {
-  EN: "You are signed in, but you are not in Family OS yet. Ask the family admin to add you.",
-  RU: "Тебя ещё нет в разделе «Семья». Попроси администратора семьи добавить тебя.",
+  EN: "You are signed in, but you are not in the family area yet. Ask the head of the family to add you.",
+  RU: "Тебя ещё нет в семейном кабинете. Попроси главу семьи добавить тебя.",
 };
 
 /**

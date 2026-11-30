@@ -16,6 +16,9 @@ export async function POST(request: Request): Promise<Response> {
   await destroySession();
   await clearSignInNonce();
 
-  const lang = new URL(request.headers.get("referer") ?? "/en", request.url).pathname.startsWith("/ru") ? "ru" : "en";
+  // bus 181 F2 (audit 180 L11): the «Выйти» form posts `lang`; the Referer is only a fallback (privacy settings drop it).
+  const form = await request.formData().catch(() => null);
+  const posted = form?.get("lang");
+  const lang = posted === "ru" || posted === "en" ? posted : new URL(request.headers.get("referer") ?? "/en", request.url).pathname.startsWith("/ru") ? "ru" : "en";
   return NextResponse.redirect(new URL(`/${lang}`, new URL(request.url).origin), 303);
 }

@@ -189,7 +189,7 @@ describe("KARTEL Core and the registry are family-only (bus 176 P1)", () => {
   test("the edge sends them through the family gate: no session → 307 to sign-in with returnTo", () => {
     assert.match(proxy, /if \(\/\^\\\/\(en\|ru\)\\\/\(core\|registry\)\(\\\/\|\$\)\/\.test\(pathname\)\) \{/);
     assert.match(proxy, /return noindex\(await familyEdgeGate\(request, pathname, "business"\)\);/);
-    assert.match(proxy, /if \(!token\) return NextResponse\.redirect\(signin\);/);
+    assert.match(proxy, /if \(!s\) return NextResponse\.redirect\(signin\); \/\/ no, invalid or expired session/);
     assert.match(proxy, /if \(area === "business"\) \{\s*if \(os\.state === "ok" && os\.child\) return NextResponse\.redirect/);
   });
   test("never indexed, and the sitemap lists only /en and /ru", () => {

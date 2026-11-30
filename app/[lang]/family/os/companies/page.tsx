@@ -10,13 +10,14 @@ import FamilyCompanies, { type CompanyCard } from "@/app/components/FamilyCompan
 import FamilyOsDown from "@/app/components/FamilyOsDown";
 import { OS_DOWN_TITLE } from "@/app/lib/family-os-down";
 import { childHome } from "@/app/lib/family-child";
+import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
 
 // Gated like every Family OS page; never indexed.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
-  return { title: lang === "ru" ? "Компании и проекты · Семейный кабинет" : "Companies and projects · Family area", robots: { index: false, follow: false } };
+  return { title: sectionTitle(lang === "ru" ? "RU" : "EN", "companies"), robots: { index: false, follow: false } };
 }
 
 /**

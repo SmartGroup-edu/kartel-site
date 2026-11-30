@@ -1,17 +1,20 @@
 "use client";
 
-import { useLangToggle, type Lang } from "./useLang";
+import type { Lang } from "./useLang";
 import { noDashLineStart } from "../lib/typography";
 import { H1, H2, H3, PROSE, EYEBROW, META, TH, snapshotLine } from "../lib/typeScale";
 import Pill from "./Pill";
-import SiteHeader from "./SiteHeader";
-import { registryNav } from "../content/siteNav";
-import SiteFooter from "./SiteFooter";
+import RegistryTabs from "./RegistryTabs";
+import { typographDict } from "../lib/typograph.mjs";
+import { sectionName } from "../lib/family-os-shell.mjs";
 import FadeInSection from "./FadeInSection";
 import { registryContent } from "../content/registry";
 import { projectSummaries, gateNames, gateDescriptions, layerNameLabels, stewardLabels } from "../content/federationCopy";
 import { statusLabel, kindLabel, typeLabel, coreName } from "../content/tokens";
 import registry from "../content/registry.public.json";
+
+// bus 181 F2: the RU copy is typographed (no hanging prepositions, NBSP), as on every other cabinet page.
+const registryContentRU = typographDict(registryContent.RU);
 
 type Status = string;
 
@@ -38,19 +41,18 @@ function SectionTitle({ title, note }: { title: string; note: string }) {
 }
 
 export default function RegistryDashboard({ lang }: { lang: Lang }) {
-  const toggleLang = useLangToggle(lang);
-  const c = registryContent[lang];
+  const c = lang === "RU" ? registryContentRU : registryContent.EN;
 
   return (
     <>
-      <SiteHeader lang={lang} toggleLang={toggleLang} subNav={registryNav(lang)} />
-
-      <main id="main" className="mx-auto w-full min-w-0 max-w-7xl px-4 pb-20 pt-10 sm:px-6 lg:px-10">
+      {/* bus 181 F2 (audit 180 H2): the cabinet shell around this page carries the menu, the language and «Выйти». */}
+      <div className="w-full min-w-0 max-w-7xl">
+        <RegistryTabs lang={lang} />
         {/* Hero */}
         <FadeInSection>
           <header className="border-b border-[var(--border)] pb-8">
-            <p className={EYEBROW}>{c.eyebrow}</p>
-            <h1 className={`mt-2 ${H1}`}>{c.title}</h1>
+            <p className={EYEBROW}>{sectionName(lang, "registry")}</p>
+            <h1 className={`mt-2 ${H1}`}>{sectionName(lang, "registry")}</h1>
             <p className={`mt-4 max-w-[68ch] ${PROSE}`}>{noDashLineStart(c.intro)}</p>
             <p className={`mt-4 ${META}`}>{snapshotLine(lang, registry.version, registry.updated)}</p>
           </header>
@@ -166,15 +168,14 @@ export default function RegistryDashboard({ lang }: { lang: Lang }) {
           </section>
         </FadeInSection>
 
-        {/* Public boundary note */}
+        {/* Boundary note: what the registry holds and what it never does */}
         <FadeInSection>
           <p className={`mt-16 border-t border-[var(--border)] pt-6 ${META}`}>
             {noDashLineStart(c.publicNote)}
           </p>
         </FadeInSection>
-      </main>
+      </div>
 
-      <SiteFooter motto={c.motto} copy={c.copy} contactEmail={null} />
     </>
   );
 }

@@ -11,15 +11,10 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import SiteHeader from "./SiteHeader";
-import SiteFooter from "./SiteFooter";
 import FamilyPortrait from "./FamilyPortrait";
-import FamilySubNav from "./FamilySubNav";
-import { FAMILY_MAIN, FAMILY_HEADER_MAX } from "../lib/family-nav.mjs";
-import { familyNav } from "../content/siteNav";
-import { useLangToggle } from "./useLang";
-import { H1, H2, EYEBROW, META } from "../lib/typeScale";
+import { H1, H2, META } from "../lib/typeScale";
 import { tx } from "../lib/typograph.mjs";
+import { sectionName } from "../lib/family-os-shell.mjs";
 import { FRAME, OUTPUT, initial, place, rezoom, zoomRange } from "../lib/crop-geometry.mjs";
 import { createAutosaver, unpublishedKeys, cardStatus, eventChips, splitDate, joinDate, formatPublished } from "../lib/family-editor.mjs";
 import { diffKey } from "../lib/family-review.mjs";
@@ -44,7 +39,7 @@ const EMPTY: Content = { persons: {}, events: {} };
 
 const T = {
   EN: {
-    eyebrow: "Heritage", title: "Family editor",
+    title: sectionName("EN", "admin"),
     intro: "Add portraits and chronicle details. Every change is saved as a draft straight away; it appears in Heritage only after you publish.",
     off: "The photo and story service is not connected yet, so nothing can be saved.",
     people: "People", entries: "Chronicle", nav: "Sections",
@@ -65,7 +60,7 @@ const T = {
     storyEN: "Short story (EN)", storyRU: "Short story (RU)", storyHint: "Plain text. A blank line starts a new paragraph.",
     photos: "Photos", addPhoto: "Add photo", captionEN: "Caption (EN)", captionRU: "Caption (RU)",
     uploading: "Uploading…", error: "Could not save", loadError: "Could not load the draft",
-    introEditor: "Add portraits and chronicle details. Each change goes to the owner for approval and appears in Heritage only once it is approved.",
+    introEditor: "Add portraits and chronicle details. Each change goes to the head of the family for approval and appears in Heritage only once it is approved.",
     proposalNote: "Changes go for approval", myPending: (n: number) => `Waiting for approval: ${n}`,
     review: "Waiting for approval", reviewBadge: (n: number) => `Waiting for approval (${n})`, approve: "Approve", reject: "Reject", approveAll: "Approve all", rejectComment: "Comment for the editor (optional)", sendReject: "Reject with this comment",
     by: (n: string) => `from ${n}`, anEditor: "an editor", stale: "The draft changed after this was proposed — approving replaces it.", wasEmpty: "was empty", nowEmpty: "removed",
@@ -76,7 +71,7 @@ const T = {
     change: { portrait: "Portrait", photo_added: "Photo added", photo_removed: "Photo removed (proposed)", caption: "Caption" } as Record<string, string>,
   },
   RU: {
-    eyebrow: "Наследие", title: "Редактор семьи",
+    title: sectionName("RU", "admin"),
     intro: "Добавляй портреты и подробности хроники. Каждое изменение сразу сохраняется как черновик и появляется в «Наследии» только после публикации.",
     off: "Сервис фото и историй ещё не подключён, сохранить пока ничего нельзя.",
     people: "Люди", entries: "Хроника", nav: "Разделы",
@@ -136,13 +131,12 @@ const btnPrimary = `${btn} bg-[var(--fos-primary)] text-[var(--fos-on-primary)] 
 const btnSecondary = `${btn} border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--accent)]`;
 const link = "underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]";
 
-export default function FamilyAdmin({ lang, role = "owner", enabled, os = false, member = true, people, entries }: { lang: Lang; role?: Role; enabled: boolean; os?: boolean; member?: boolean; people: Person[]; entries: Entry[] }) {
+export default function FamilyAdmin({ lang, role = "owner", enabled, people, entries }: { lang: Lang; role?: Role; enabled: boolean; people: Person[]; entries: Entry[] }) {
   const t = tx(T, lang); // QA-158 N5
   const editor = role === "editor";
   const [mine, setMine] = useState<Content>(EMPTY); // editor: her open proposals over the draft
   const [revs, setRevs] = useState<Revision[]>([]); // owner: the queue · editor: her changes
   const [dims, setDims] = useState<Record<string, [number, number]>>({});
-  const toggleLang = useLangToggle(lang);
   const [draft, setDraft] = useState<Content>(EMPTY);
   const [published, setPublished] = useState<Content>(EMPTY);
   const [publishedAt, setPublishedAt] = useState<string | null>(null);
@@ -229,12 +223,9 @@ export default function FamilyAdmin({ lang, role = "owner", enabled, os = false,
 
   return (
     <>
-      <SiteHeader lang={lang} toggleLang={toggleLang} navItems={familyNav(lang)} maxWidth={FAMILY_HEADER_MAX} />
-      <main id="main" className={FAMILY_MAIN}>
-        <FamilySubNav lang={lang} admin={!editor} editor={editor} os={os} member={member} active="admin" />
-        <div className="max-w-4xl pb-8">
-        <p className={EYEBROW}>{t.eyebrow}</p>
-        <h1 className={`mt-2 ${H1}`}>{t.title}</h1>
+      {/* bus 181 F2 (audit 180 H2): the cabinet shell around this page carries the menu, the language and «Выйти». */}
+      <div className="max-w-4xl pb-8">
+        <h1 className={H1}>{t.title}</h1>
         <p className="mt-4 max-w-[68ch] text-[17px] leading-[1.6] text-[var(--text-body)]">{editor ? t.introEditor : t.intro}</p>
 
         {!enabled ? (
@@ -242,7 +233,7 @@ export default function FamilyAdmin({ lang, role = "owner", enabled, os = false,
         ) : (
           <>
             {/* Toolbar: one row everywhere; the in-page nav and the secondary actions fold away on phones. */}
-            <div data-toolbar="" className="sticky top-16 z-20 mt-8 flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 lg:top-24">
+            <div data-toolbar="" className="sticky top-16 z-20 mt-8 min-[900px]:top-4 flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2">
               <nav aria-label={t.nav} className="hidden items-center gap-3 whitespace-nowrap text-[15px] sm:flex">
                 {/* QA-156 L10: each jump link is at least 44 × 44 («Люди» was 42 px wide) */}
                 <a href="#people-h" className={`inline-flex min-h-11 min-w-11 items-center justify-center ${link}`}>{t.people}</a><span aria-hidden="true" className="text-[var(--muted)]">·</span><a href="#entries-h" className={`inline-flex min-h-11 min-w-11 items-center justify-center ${link}`}>{t.entries}</a>
@@ -314,9 +305,7 @@ export default function FamilyAdmin({ lang, role = "owner", enabled, os = false,
             </section>
           </>
         )}
-        </div>
-      </main>
-      <SiteFooter copy="KARTEL" contactEmail={null} />
+      </div>
     </>
   );
 }

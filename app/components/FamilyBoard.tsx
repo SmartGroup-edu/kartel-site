@@ -17,6 +17,7 @@ import { fmtWeekRange } from "../lib/family-docs.mjs";
 import { H1, META } from "../lib/typeScale";
 import { BTN_PRIMARY, BTN_SECONDARY, OS_H2, OS_H3, RULE_GOALS } from "../lib/family-ui";
 import { tx, typograph } from "../lib/typograph.mjs";
+import { sectionName } from "../lib/family-os-shell.mjs";
 import { avatars as avatarsOf } from "../lib/family-avatars.mjs";
 import { KANBAN_COLS, kanbanColumns, moveAction, MOVE_STATE, canDrag, tasksOf } from "../lib/family-kanban.mjs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -27,7 +28,7 @@ type KCol = (typeof KANBAN_COLS)[number];
 type Person = { id: string; name_en: string; name_ru: string; kind: "adult" | "child" };
 const T = {
   RU: {
-    title: "Семейная доска", updated: "обновлено", today: "Семейные задачи сегодня", of: "из", ready: "готово", noneToday: "Сегодня семейных задач нет.",
+    title: sectionName("RU", "board"), updated: "обновлено", today: "Семейные задачи сегодня", of: "из", ready: "готово", noneToday: "Сегодня семейных задач нет.",
     barText: (p: OsBoard["progress"]) => `Готово ${p.done} из ${p.total}: в работе ${p.in_progress}, принято ${p.accepted}, ждёт ${p.waiting}`,
     legend: { done: "Готово", in_progress: "В работе", accepted: "Принято", waiting: "Ждёт принятия" },
     stamp: (who: string, at: string) => `План утверждён — ${who} в ${at}`, stampAuto: (at: string) => `Утверждён автоматически по шаблону в ${at}`,
@@ -68,7 +69,7 @@ const T = {
     notYours: "Этот шаг делает другой человек.", oneInProgress: (x: string) => `Сейчас в работе «${x}». Открой задачу, чтобы поставить её на паузу.`,
   },
   EN: {
-    title: "Family board", updated: "updated", today: "Family tasks today", of: "of", ready: "done", noneToday: "No family tasks today.",
+    title: sectionName("EN", "board"), updated: "updated", today: "Family tasks today", of: "of", ready: "done", noneToday: "No family tasks today.",
     barText: (p: OsBoard["progress"]) => `Done ${p.done} of ${p.total}: in progress ${p.in_progress}, accepted ${p.accepted}, waiting ${p.waiting}`,
     legend: { done: "Done", in_progress: "In progress", accepted: "Accepted", waiting: "Waiting" },
     stamp: (who: string, at: string) => `Plan approved — ${who} at ${at}`, stampAuto: (at: string) => `Approved automatically from the templates at ${at}`,

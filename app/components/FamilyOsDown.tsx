@@ -10,8 +10,8 @@ import { tx } from "../lib/typograph.mjs";
 
 type Lang = "EN" | "RU";
 export const OS_DOWN_T = {
-  EN: { error: "Family OS is not answering right now. Please try again in a minute.", off: "Family OS is not connected yet.", busy: "Too many requests right now. Please try again in a minute." },
-  RU: { error: "Раздел «Семья» сейчас не отвечает. Попробуй через минуту.", off: "Раздел «Семья» ещё не подключён.", busy: "Слишком много запросов. Попробуй через минуту." },
+  EN: { error: "The family area is not answering right now. Please try again in a minute.", off: "The family area is not connected yet.", busy: "Too many requests right now. Please try again in a minute." },
+  RU: { error: "Семейный кабинет сейчас не отвечает. Попробуй через минуту.", off: "Семейный кабинет ещё не подключён.", busy: "Слишком много запросов. Попробуй через минуту." },
 } as const;
 
 /** QA-158 N2: "busy" = the service answered 429. It is up, so the page does not say «не отвечает». */

@@ -1,4 +1,4 @@
-// Bilingual copy for /[lang]/core — the Public Trust Layer.
+// Bilingual copy for /[lang]/core — KARTEL Core for the family (members only since bus 176 P1).
 // Goal: a first-time visitor understands KARTEL in ~60 seconds — what it is,
 // which projects exist, what CPIF is, what Canonical Geography is, why federation.
 // «The projects» paragraph is pinned to the registry's project roles: tests/registry-copy.test.mjs
@@ -6,8 +6,6 @@
 
 export const coreAboutContent = {
   EN: {
-    motto: "Virtus et Potestas",
-    copy: "KARTEL Core · public registry of the federation",
     metaTitle: "What is KARTEL Core?",
     metaDescription:
       "KARTEL Core in 60 seconds: a federation of cultural and educational platforms with one identity, one map of countries and regions and one set of rules.",
@@ -41,8 +39,6 @@ export const coreAboutContent = {
     ],
   },
   RU: {
-    motto: "Virtus et Potestas",
-    copy: "Ядро KARTEL · публичный реестр федерации",
     metaTitle: "Что такое Ядро KARTEL?",
     metaDescription:
       "Ядро KARTEL за 60 секунд: федерация культурных и образовательных платформ с одной идентичностью, одной картой стран и регионов и едиными правилами.",

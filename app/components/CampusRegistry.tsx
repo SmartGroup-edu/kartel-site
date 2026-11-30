@@ -1,30 +1,32 @@
 "use client";
 
-import { useLangToggle, type Lang } from "./useLang";
+import type { Lang } from "./useLang";
 import { noDashLineStart } from "../lib/typography";
 import { H1, H2, PROSE, EYEBROW, META, TH } from "../lib/typeScale";
-import SiteHeader from "./SiteHeader";
-import { registryNav } from "../content/siteNav";
-import SiteFooter from "./SiteFooter";
+import RegistryTabs from "./RegistryTabs";
+import { typographDict } from "../lib/typograph.mjs";
+import { sectionName } from "../lib/family-os-shell.mjs";
 import FadeInSection from "./FadeInSection";
 import { campusesContent } from "../content/campuses";
 import registry from "../content/registry.public.json";
 
+// bus 181 F2: the RU copy is typographed (no hanging prepositions, NBSP), as on every other cabinet page.
+const campusesContentRU = typographDict(campusesContent.RU);
+
 export default function CampusRegistry({ lang }: { lang: Lang }) {
-  const toggleLang = useLangToggle(lang);
-  const c = campusesContent[lang];
+  const c = lang === "RU" ? campusesContentRU : campusesContent.EN;
   const reg = registry.campusRegistry;
   const campuses = reg?.campuses ?? [];
 
   return (
     <>
-      <SiteHeader lang={lang} toggleLang={toggleLang} subNav={registryNav(lang)} />
-
-      <main id="main" className="mx-auto w-full min-w-0 max-w-5xl px-4 pb-20 pt-10 sm:px-6 lg:px-10">
+      {/* bus 181 F2 (audit 180 H2): the cabinet shell around this page carries the menu, the language and «Выйти». */}
+      <div className="w-full min-w-0 max-w-5xl">
+        <RegistryTabs lang={lang} />
         <FadeInSection>
           <header className="border-b border-[var(--border)] pb-8">
-            <p className={EYEBROW}>{c.eyebrow}</p>
-            <h1 className={`mt-2 ${H1}`}>{c.title}</h1>
+            <p className={EYEBROW}>{sectionName(lang, "registry")}</p>
+            <h1 className={`mt-2 ${H1}`}>{sectionName(lang, "campuses")}</h1>
             <p className={`mt-4 max-w-[68ch] ${PROSE}`}>{noDashLineStart(c.intro)}</p>
             <p className="mt-4 text-[14px] text-[var(--muted)]">
               <span className="font-mono text-[var(--accent)]">{reg?.key}</span>
@@ -79,9 +81,8 @@ export default function CampusRegistry({ lang }: { lang: Lang }) {
             {noDashLineStart(c.publicNote)}
           </p>
         </FadeInSection>
-      </main>
+      </div>
 
-      <SiteFooter motto={c.motto} copy={c.copy} contactEmail={null} />
     </>
   );
 }

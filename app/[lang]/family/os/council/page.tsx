@@ -8,13 +8,14 @@ import FamilyCouncil, { type PendingDecision, type AcceptedDecision } from "@/ap
 import FamilyOsDown from "@/app/components/FamilyOsDown";
 import { OS_DOWN_TITLE } from "@/app/lib/family-os-down";
 import { childHome } from "@/app/lib/family-child";
+import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
 
 // Gated like every Family OS page; the service decides who reads and who writes.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
-  return { title: lang === "ru" ? "Решения · Семейный кабинет" : "Decisions · Family area", robots: { index: false, follow: false } };
+  return { title: sectionTitle(lang === "ru" ? "RU" : "EN", "council"), robots: { index: false, follow: false } };
 }
 
 /**

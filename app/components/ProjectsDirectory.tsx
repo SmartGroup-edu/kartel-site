@@ -1,17 +1,20 @@
 "use client";
 
-import { useLangToggle, type Lang } from "./useLang";
+import type { Lang } from "./useLang";
 import { noDashLineStart } from "../lib/typography";
 import { H1, H2, PROSE, EYEBROW, META, TH } from "../lib/typeScale";
 import Pill, { sentenceCase } from "./Pill";
-import SiteHeader from "./SiteHeader";
-import { registryNav } from "../content/siteNav";
-import SiteFooter from "./SiteFooter";
+import RegistryTabs from "./RegistryTabs";
+import { typographDict } from "../lib/typograph.mjs";
+import { sectionName } from "../lib/family-os-shell.mjs";
 import FadeInSection from "./FadeInSection";
 import { projectsContent } from "../content/projects";
 import { projectSummaries } from "../content/federationCopy";
 import { roleLabel, statusLabel, typeLabel } from "../content/tokens";
 import registry from "../content/registry.public.json";
+
+// bus 181 F2: the RU copy is typographed (no hanging prepositions, NBSP), as on every other cabinet page.
+const projectsContentRU = typographDict(projectsContent.RU);
 
 // `value` is the raw English token (drives colour logic); `label` is the
 // localised display text. Kept separate so translation never shifts the tone.
@@ -29,18 +32,17 @@ function StatusPill({ value, label }: { value?: string; label?: string }) {
 }
 
 export default function ProjectsDirectory({ lang }: { lang: Lang }) {
-  const toggleLang = useLangToggle(lang);
-  const c = projectsContent[lang];
+  const c = lang === "RU" ? projectsContentRU : projectsContent.EN;
 
   return (
     <>
-      <SiteHeader lang={lang} toggleLang={toggleLang} subNav={registryNav(lang)} />
-
-      <main id="main" className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-20 pt-10 sm:px-6 lg:px-10">
+      {/* bus 181 F2 (audit 180 H2): the cabinet shell around this page carries the menu, the language and «Выйти». */}
+      <div className="w-full min-w-0 max-w-6xl">
+        <RegistryTabs lang={lang} />
         <FadeInSection>
           <header className="border-b border-[var(--border)] pb-8">
-            <p className={EYEBROW}>{c.eyebrow}</p>
-            <h1 className={`mt-2 ${H1}`}>{c.title}</h1>
+            <p className={EYEBROW}>{sectionName(lang, "registry")}</p>
+            <h1 className={`mt-2 ${H1}`}>{sectionName(lang, "projects")}</h1>
             <p className={`mt-4 max-w-[68ch] ${PROSE}`}>{noDashLineStart(c.intro)}</p>
           </header>
         </FadeInSection>
@@ -105,9 +107,8 @@ export default function ProjectsDirectory({ lang }: { lang: Lang }) {
             {noDashLineStart(c.publicNote)}
           </p>
         </FadeInSection>
-      </main>
+      </div>
 
-      <SiteFooter motto={c.motto} copy={c.copy} contactEmail={null} />
     </>
   );
 }

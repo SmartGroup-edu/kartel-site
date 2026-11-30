@@ -112,7 +112,7 @@ describe("family area type scale (cycle 2 #4)", () => {
 describe("cycle 3 (2026-11-15)", () => {
   const src = (f) => readFileSync(f, "utf8");
   test("#1 family H1 on the home scale (36/44/54, leading 1.1)", () => {
-    assert.match(src("app/components/FamilyClient.tsx"), /<h1 className=\{H1\}>/);
+    assert.match(src("app/components/FamilyClient.tsx"), /<h1 className=\{`mt-2 \$\{H1\}`\}>/);
     assert.match(src("app/lib/typeScale.ts"), /export const H1 = "font-serif text-\[36px\] leading-\[1\.1\][^"]*md:text-\[44px\] lg:text-\[54px\]"/);
   });
   test("#2 desktop tree: layout-derived connectors, label 24px clear of the children's bar", () => {
@@ -160,52 +160,10 @@ describe("cycle 4 — one type system for Core and the registry (2026-11-15)", (
       assert.doesNotMatch(c, /rounded-full border px-2\.5/, f);
     }
   });
-  test("#4 snapshot label wording EN/RU (registry v14 and federation)", () => {
-    assert.ok(read("en/registry.html").includes("Snapshot v14 · data as of 26 November 2026"));
-    assert.ok(read("ru/registry.html").includes("Снимок v14 · данные на 26 ноября 2026"));
-    assert.ok(read("en/registry/federation.html").includes("Snapshot · data as of 25 November 2026"));
-    assert.ok(read("ru/registry/federation.html").includes("Снимок · данные на 25 ноября 2026"));
-    assert.doesNotMatch(read("en/registry.html"), /Updated: 2026/);
-  });
   test("#5 project cards: two-column definition list, not uppercase tags", () => {
     const d = src("app/components/RegistryDashboard.tsx");
     assert.match(d, /<dl className="mt-4 grid grid-cols-\[auto_minmax\(0,1fr\)\] items-center gap-x-4 gap-y-2">/);
     assert.match(d, /<dt className="text-\[14px\] text-\[var\(--muted\)\]">/);
-  });
-});
-
-describe("registry v11 rendered (bus 155: v9 one CEA CIC, v10 country → region, v11 Keycloak retired)", () => {
-  const text = (f) => read(f).replace(/<[^>]+>/g, " ");
-  const PAGES = ["core", "registry", "registry/layers", "registry/projects", "registry/organisations", "registry/campuses", "registry/federation"];
-  test("no page presents Keycloak as required or as the identity steward", () => {
-    for (const l of ["en", "ru"]) for (const p of PAGES) {
-      const t = text(`${l}/${p}.html`);
-      assert.doesNotMatch(t, /Keycloak realm|shared Keycloak|Keycloak\/OIDC identity|mirrored Keycloak/, `${l}/${p}`);
-    }
-  });
-  test("the gate says sign-in through Keycloak is not required (EN + RU)", () => {
-    assert.ok(text("en/registry.html").includes("Sign-in through Keycloak is not required."));
-    assert.ok(text("ru/registry.html").includes("Вход через Keycloak не требуется."));
-  });
-  test("layers: geography is countries → regions, with the v10 and v11 change notes", () => {
-    const t = text("en/registry/layers.html");
-    assert.ok(t.includes("CountryCode (ISO 3166-1 alpha-2, e.g. GB, LV)"));
-    assert.ok(t.includes("ISO 3166-2 elsewhere"));
-    assert.ok(t.includes("v10 (2026-11-15"));
-    assert.ok(t.includes("v11 (2026-11-24): Keycloak retired as an ecosystem requirement"));
-    assert.ok(t.includes("KARTEL Core (identity provider under replacement)"));
-  });
-  test("organisations: one CEA CIC, RUSJAZ-FDN only as lineage, ZNANIYE and BALTICA under CEA", () => {
-    const en = read("en/registry/organisations.html"), ru = read("ru/registry/organisations.html");
-    assert.doesNotMatch(en, />RUSJAZ-FDN</);
-    assert.ok(text("en/registry/organisations.html").includes("RUSJAZ-FDN retired"));
-    assert.ok(en.includes(">RU-ONLINE-EUREKA<"));
-    assert.ok(ru.includes("Русский Онлайн с ЭВРИКОЙ"));
-    assert.doesNotMatch(en + ru, /RusJAz Foundation/);
-  });
-  test("core: geography is countries and regions (EN + RU)", () => {
-    assert.ok(text("en/core.html").includes("countries (ISO 3166-1) and, within them, regions"));
-    assert.ok(text("ru/core.html").includes("страны (ISO 3166-1) и регионы внутри них"));
   });
 });
 
@@ -225,24 +183,9 @@ describe("cycle 5 — 404 locale, titles, one name per page, one casing (2026-11
   });
   test("#2 tab-title brand is KARTEL in both locales", () => {
     assert.doesNotMatch(src("app/[lang]/layout.tsx"), /КАРТЕЛЬ/);
-    for (const f of ["ru/core.html", "ru/registry.html", "ru/registry/layers.html"]) assert.match(read(f), /<title>[^<]* \| KARTEL<\/title>/, f);
-  });
-  test("#3 every registry subpage: subnav label == H1 == title (EN + RU)", () => {
-    const all = src("app/content/siteNav.ts");
-    const nav = all.slice(all.indexOf("const REGISTRY_SECTIONS"), all.indexOf("} as const;", all.indexOf("const REGISTRY_SECTIONS")));
-    let checked = 0;
-    for (const [lang, block] of [["en", nav.slice(nav.indexOf("EN: ["), nav.indexOf("RU: ["))], ["ru", nav.slice(nav.indexOf("RU: ["))]]) {
-      for (const m of block.matchAll(/\{ label: "([^"]+)", path: "registry\/([a-z]+)" \}/g)) {
-        const [, label, slug] = m;
-        const html = read(`${lang}/registry/${slug}.html`);
-        const h1 = html.match(/<h1[^>]*>([^<]*)<\/h1>/)?.[1];
-        const title = html.match(/<title>([^<]*)<\/title>/)?.[1];
-        assert.equal(h1, label, `${lang}/${slug} H1`);
-        assert.equal(title, `${label} | KARTEL`, `${lang}/${slug} title`);
-        checked++;
-      }
-    }
-    assert.equal(checked, 10); // 5 subpages × 2 languages
+    // bus 181 F2: Core and the registry are cabinet pages now (rendered per request); their «… | KARTEL» titles are
+    // checked in tests/e2e/cabinet-rendered.e2e.mjs. The template itself:
+    assert.match(src("app/[lang]/layout.tsx"), /template: "%s \| KARTEL"/);
   });
   test("#4–5 one dictionary, sentence case: lowercase maps, no per-page label maps", () => {
     const t = src("app/content/tokens.ts");
@@ -250,70 +193,16 @@ describe("cycle 5 — 404 locale, titles, one name per page, one casing (2026-11
     assert.match(t, /return sentence\(lang === "EN" \? \(EN_DISPLAY\[key\] \?\? key\) : \(map\[key\] \?\? key\)\);/);
     assert.doesNotMatch(src("app/content/organisations.ts"), /tierLabels/);
     assert.doesNotMatch(src("app/content/layers.ts"), /statusLabels/);
-    const ru = read("ru/registry/organisations.html"), en = read("en/registry/organisations.html");
-    assert.ok(ru.includes(">Школа<") && !ru.includes(">SCHOOL<"));
-    assert.ok(en.includes(">School<") && !en.includes(">SCHOOL<"));
-    // v12 (bus 161): no project is "Producer / Steward" any more; the mixed-case JSON token "Retired" is the case check.
-    assert.ok(read("ru/registry/projects.html").includes(">Упразднён<"));
-    assert.ok(read("en/registry/projects.html").includes(">Retired<"));
-    assert.ok(!read("en/registry/projects.html").includes(">RETIRED<"));
+    // The rendered casing (>Школа<, >Retired<) is checked on the cabinet pages: tests/e2e/cabinet-rendered.e2e.mjs.
   });
 });
 
-describe("registry v12 rendered (bus 161: federation snapshot regenerated, MoyPolk retired)", () => {
-  const text = (f) => read(f).replace(/<[^>]+>/g, " ");
-  test("projects: MoyPolk retired into Community Group; community.group serves geography (EN + RU)", () => {
-    const en = text("en/registry/projects.html"), ru = text("ru/registry/projects.html");
-    assert.ok(en.includes("Brand retired into Community Group on 3 November 2026"));
-    assert.ok(ru.includes("Бренд упразднён 3 ноября 2026 года и вошёл в Community Group"));
-    assert.ok(en.includes("Serves the canonical geography taxonomy (regions and countries)"));
-    assert.doesNotMatch(en + ru, /Produces and serves the canonical geography|first geography consumer|Производит и обслуживает каноническую/);
-  });
-  test("federation map: no RUSJAZ-FDN, all five campuses, community.group steward", () => {
-    for (const l of ["en", "ru"]) {
-      const h = read(`${l}/registry/federation.html`);
-      assert.doesNotMatch(h, /RUSJAZ-FDN|RusJAz Foundation/, l);
-      for (const c of ["ZNANIYE-CHELSEA", "ZNANIYE-EALING", "ZNANIYE-STRATFORD", "ZNANIYE-FINCHLEY", "BALTICA-LEEDS", "RU-ONLINE-EUREKA"]) assert.ok(h.includes(`>${c}<`), `${l} ${c}`);
-    }
-    assert.ok(read("ru/registry/federation.html").includes(">Упразднён<"));
-  });
-});
-
-describe("registry v13 rendered (bus 163: community.group identity off, drift fixes)", () => {
-  const text = (f) => read(f).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  test("community.group identity is off on projects and the federation map (EN + RU)", () => {
-    assert.ok(read("en/registry/projects.html").includes(">Off<"));
-    assert.ok(read("ru/registry/projects.html").includes(">Отключено<"));
-    assert.ok(text("en/registry/federation.html").includes("Community Group Steward 0 Identity: Off"));
-    assert.ok(text("ru/registry/federation.html").includes("Community Group Стюард 0 Идентичность: Отключено"));
-    assert.ok(text("en/registry/projects.html").includes("Federated sign-in has been switched off since 6 November 2026."));
-    assert.ok(text("ru/registry/projects.html").includes("Федеративный вход отключён с 6 ноября 2026 года."));
-    assert.doesNotMatch(text("en/registry/projects.html") + text("ru/registry/projects.html"), /consumes identity\. Home|потребляет идентичность\. Здесь/);
-  });
-  test("integrity: stray nodes back to 1, subjects band Active, band localised on RU", () => {
-    assert.ok(text("en/registry/federation.html").includes("Stray nodes 1 Federated subjects on non-canonical nodes Active"));
-    assert.ok(text("ru/registry/federation.html").includes("Висячие узлы 1 Федеративные субъекты на неканонических узлах Активно"));
-  });
-});
-
-describe("registry v14 rendered (bus 164: MoyPolk stewards nothing, post-v9 organisation model)", () => {
-  const text = (f) => read(f).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  test("MoyPolk is steward of no layer; audit steward is pending R0 (EN + RU)", () => {
-    for (const l of ["en", "ru"]) assert.doesNotMatch(text(`${l}/registry.html`) + text(`${l}/registry/layers.html`), /Audit Envelope contract MoyPolk|Конверт аудита контракт MoyPolk/, l);
-    assert.ok(text("en/registry.html").includes("Unknown (pending R0)"));
-    assert.ok(text("ru/registry.html").includes("не определён (ждёт решения R0)"));
-    assert.ok(read("ru/registry/projects.html").includes(">Упразднено<"));
-  });
+describe("registry v14 (bus 164): the vendored registry carries the post-v9 organisation model", () => {
   test("organisations: the vendored registry carries the post-v9 model, no Foundation tier", () => {
     const reg = JSON.parse(readFileSync("app/content/registry.public.json", "utf8"));
     assert.match(reg.organisationRegistry.authority, /one CEA CIC → School/);
     assert.doesNotMatch(reg.organisationRegistry.authority, /\(per the ratified Org Architecture CEA → Foundation → School\)/);
     assert.match(reg.layerRegistry.find((l) => l.key === "organisation").purpose, /^One canonical organisation hierarchy: CEA CIC → School → Venue/);
-  });
-  test("/core and the site description no longer list MoyPolk as a live platform (EN + RU)", () => {
-    assert.ok(text("en/core.html").includes("MoyPolk (Immortal Regiment UK memorial) was retired as a brand on 3 November 2026"));
-    assert.ok(text("ru/core.html").includes("Бренд MoyPolk (мемориал «Бессмертный полк UK») упразднён 3 ноября 2026 года"));
-    assert.doesNotMatch(read("en/core.html") + read("ru/core.html"), /shared by MoyPolk, RusJAz|для MoyPolk, RusJAz/);
   });
 });
 
@@ -345,13 +234,14 @@ describe("cycle 7 — share card, print, sign-in email (2026-11-15)", () => {
     assert.notDeepEqual(png("en/opengraph-image.body"), png("ru/opengraph-image.body"));
   });
   test("#1 RU pages point og:image and twitter:image at the RU card; EN keeps its URL", () => {
-    for (const f of ["ru.html", "ru/core.html", "ru/registry.html", "ru/registry/federation.html"]) {
+    // bus 181 F2: Core and the registry (members only) are checked in tests/e2e/cabinet-rendered.e2e.mjs.
+    for (const f of ["ru.html"]) {
       const h = read(f);
       assert.match(h, /<meta property="og:image" content="https:\/\/kartel\.org\.uk\/ru\/opengraph-image"\/>/, f);
       assert.match(h, /<meta name="twitter:image" content="https:\/\/kartel\.org\.uk\/ru\/opengraph-image"\/>/, f);
       assert.equal((h.match(/property="og:image"/g) ?? []).length, 1, `${f}: one og:image`);
     }
-    assert.match(read("en/core.html"), /<meta property="og:image" content="https:\/\/kartel\.org\.uk\/opengraph-image"\/>/);
+    assert.match(read("en.html"), /<meta property="og:image" content="https:\/\/kartel\.org\.uk\/opengraph-image"\/>/);
   });
   test("#1 card layout: serif fonts embedded (latin+cyrillic TTF), sizes for a 400px thumbnail, no names", () => {
     const c = src("app/lib/ogCard.tsx");
@@ -382,7 +272,8 @@ describe("cycle 7 — share card, print, sign-in email (2026-11-15)", () => {
 });
 
 describe("cycle 8 — accessible language, hreflang, heading outline (2026-11-15)", () => {
-  const PAGES = ["", "/core", "/registry", "/registry/layers", "/registry/projects", "/registry/federation", "/registry/campuses", "/registry/organisations"];
+  // bus 181 F2: the public pages only; Core and the registry are cabinet pages (tests/e2e/cabinet-rendered.e2e.mjs).
+  const PAGES = [""];
   const file = (lang, p) => (p ? `${lang}${p}.html` : `${lang}.html`);
   // Server HTML without scripts (RSC payload) and without the noscript fallback.
   const body = (h) => h.slice(h.indexOf("<body")).replace(/<script[\s\S]*?<\/script>/g, "").replace(/<noscript>[\s\S]*?<\/noscript>/g, "");
