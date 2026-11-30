@@ -54,10 +54,15 @@ describe("public home — the coat of arms only (EN + RU, prerendered)", () => {
       assert.match(html, lang === "ru" ? /<title>Фамильный герб Картель — Virtus et Potestas<\/title>/ : /<title>The Kartel Coat of Arms — Virtus et Potestas<\/title>/);
       assert.match(html, /<meta name="theme-color" content="#0a0908"\/>/);
     });
-    test(`${lang}: no business, project, registry or family-office word anywhere in the page (visible or in its payload)`, () => {
+    test(`${lang}: no business, project, registry or family-office word anywhere in the page (visible or in its payload) outside the JSON-LD`, () => {
       const m = visible(html).match(BUSINESS);
       assert.equal(m, null, m && m[0]);
-      const all = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "").match(BUSINESS);
+      // bus 177: the Organization JSON-LD (search-facing, not visible) is the one carrier; the RSC payload repeats the
+      // <script>'s text, so its description is removed from the payload too — anything left is a real leak
+      const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+      const org = ld.find((x) => x["@type"] === "Organization").description;
+      const rest = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "").split(org).join("");
+      const all = rest.match(BUSINESS);
       assert.equal(all, null, all && all[0]);
     });
     test(`${lang}: sections in order — hero, explorer, colours, motto, FAQ, family card`, () => {
@@ -77,13 +82,26 @@ describe("public home — the coat of arms only (EN + RU, prerendered)", () => {
       assert.equal(hots.length, 8);
       assert.ok(hots.every((h) => /tabindex="-1"/i.test(h)));
     });
-    test(`${lang}: JSON-LD is the mockup's ImageObject + FAQPage, and the FAQ matches the visible one`, () => {
-      const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
-      assert.deepEqual(ld.map((x) => x["@type"]), ["ImageObject", "FAQPage"]);
-      assert.equal(ld[0].contentUrl, "https://kartel.org.uk/crest.jpeg");
-      assert.equal(ld[1].mainEntity.length, 5);
+    test(`${lang}: JSON-LD (not visible) is WebSite + Organization (bus 177) + the mockup's ImageObject + FAQPage; the FAQ matches the visible one`, () => {
+      const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+      assert.equal(scripts.length, 1);
+      const ld = JSON.parse(scripts[0][1]);
+      assert.deepEqual(ld.map((x) => x["@type"]), ["WebSite", "Organization", "ImageObject", "FAQPage"]);
+      // schema.org shape: every node carries the context; the ids, names and URLs are the 3b1623f ones
+      for (const x of ld) assert.equal(x["@context"], "https://schema.org");
+      const [site, org, img, faq] = ld;
+      assert.deepEqual([site["@id"], site.name, site.url, site.inLanguage], ["https://kartel.org.uk/#website", "KARTEL", "https://kartel.org.uk", ["en", "ru"]]);
+      assert.deepEqual([org["@id"], org.name, org.url, org.logo, org.slogan], ["https://kartel.org.uk/#organization", "KARTEL", "https://kartel.org.uk", "https://kartel.org.uk/crest.jpeg", "Virtus et Potestas"]);
+      assert.equal(org.alternateName, lang === "ru" ? "Семья Картель" : "Kartel family");
+      assert.deepEqual(org.location, { "@type": "Place", name: "London" });
+      assert.match(org.description, lang === "ru" ? /^Семейный офис в Лондоне\. Семья ведёт проекты федерации KARTEL/ : /^A family office in London\. The family runs the KARTEL federation projects/);
+      assert.equal("sameAs" in org, false, "3b1623f had no sameAs");
+      assert.equal(img.contentUrl, "https://kartel.org.uk/crest.jpeg");
+      assert.equal(faq.mainEntity.length, 5);
+      for (const q of faq.mainEntity) assert.ok(q["@type"] === "Question" && q.name && q.acceptedAnswer["@type"] === "Answer" && q.acceptedAnswer.text);
       assert.equal((html.match(/<details/g) ?? []).length, 5);
-      assert.doesNotMatch(JSON.stringify(ld), BUSINESS);
+      // the business words live only in the Organization node; the crest and the FAQ stay crest-only
+      assert.doesNotMatch(JSON.stringify([img, faq]), BUSINESS);
     });
     test(`${lang}: the crest is optimised (next/image, high priority on the hero) and the fonts are self-hosted and preloaded`, () => {
       const hi = [...html.matchAll(/<img[^>]*fetchPriority="high"[^>]*>/gi)].map((m) => m[0]);
@@ -181,12 +199,35 @@ describe("KARTEL Core and the registry are family-only (bus 176 P1)", () => {
     assert.deepEqual([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), ["https://kartel.org.uk/en", "https://kartel.org.uk/ru"]);
     assert.match(src("public/robots.txt"), /User-agent: \*\nAllow: \//);
   });
-  test("QA: llms.txt, llms-full.txt and robots.txt do not republish the closed registry or link to it", () => {
-    for (const f of ["public/llms.txt", "public/llms-full.txt", "public/robots.txt"]) {
+  test("bus 177 (R0 2026-11-27): llms.txt and llms-full.txt lead with the crest, then describe the family, the federation and its projects", () => {
+    for (const f of ["public/llms.txt", "public/llms-full.txt"]) {
       const t = src(f);
-      assert.doesNotMatch(t, /KARTEL Core|Integration Gate|CPIF|federation|registry|RusJAz|MoyPolk|Community Group|community\.group/i, f);
-      assert.doesNotMatch(t, /kartel\.org\.uk\/(en|ru)\/(core|registry)/, f);
+      const at = [/coat of arms/i, /KARTEL Core/, /Integration Gate/, /Community Group/].map((r) => t.search(r));
+      assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[0])), `${f}: ${at}`);
+      assert.ok(t.search(/^#+ The coat of arms|^# THE COAT OF ARMS/m) < t.search(/^#+ KARTEL Core|^# KARTEL CORE/m), `${f}: crest section first`);
+      for (const k of ["CPIF", "RusJAz", "rusjaz.com", "community.group", "RusJAzz", "London", "Virtus et Potestas"]) assert.ok(t.includes(k), `${f}: ${k}`);
+      // MoyPolk is described as part of Community Group, not as a live separate platform
+      assert.match(t, /MoyPolk[^\n]*now part of Community Group/, f);
+      assert.doesNotMatch(t, /MoyPolk[^\n]*Producer/, f);
+      // cabinet-only per brief 176 P3
+      assert.doesNotMatch(t, /Craft Resin|Eco Lock/i, f);
+      // every link to /core or /registry says it is members only
+      for (const line of t.split("\n").filter((l) => /kartel\.org\.uk\/(en|ru)\/(core|registry)/.test(l))) assert.match(line, /members only/i, line);
     }
+    assert.doesNotMatch(src("public/robots.txt"), /KARTEL Core|registry|federation/i, "robots.txt unchanged");
+  });
+  test("bus 177: llms.txt parses as llms.txt — H1 first, one summary blockquote, H2 sections, well-formed links", () => {
+    const lines = src("public/llms.txt").split("\n");
+    assert.match(lines[0], /^# \S/);
+    assert.equal(lines.filter((l) => /^# /.test(l)).length, 1);
+    assert.match(lines.find((l) => l.trim()), /^# /);
+    assert.match(lines.slice(1).find((l) => l.trim()), /^> \S/, "the summary blockquote follows the H1");
+    const h2 = lines.filter((l) => /^## /.test(l)).map((l) => l.slice(3));
+    assert.deepEqual(h2, ["The coat of arms", "The Kartel family", "KARTEL Core", "Pages", "Key facts", "Contact"]);
+    assert.ok(lines.every((l) => !/^#{3,} /.test(l)), "no deeper headings");
+    const links = lines.filter((l) => /^- \[/.test(l));
+    assert.ok(links.length >= 5);
+    for (const l of links) assert.match(l, /^- \[[^\]]+\]\(https:\/\/kartel\.org\.uk\/[^)\s]*\)( — \S.*)?$/, l);
   });
   test("QA: the public pages' JS chunks carry no registry menu (the public 404s render the crest page directly)", () => {
     const chunks = new Set();
