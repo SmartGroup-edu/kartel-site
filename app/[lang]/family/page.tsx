@@ -12,7 +12,8 @@ import { heritageNames } from "@/app/lib/family-heritage";
 import FamilyHeritageNames from "../../components/FamilyHeritageNames";
 import { FamilyGateNotice } from "../../components/FamilyGateNotice";
 import { typographDict, typographRuFields } from "@/app/lib/typograph.mjs";
-import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
+import { sectionName, sectionTitle } from "@/app/lib/family-os-shell.mjs";
+import { H1 } from "@/app/lib/typeScale";
 import CabinetShell from "@/app/components/CabinetShell";
 
 // Gated area: must render per-request (auth), never statically prerender.
@@ -246,9 +247,10 @@ export default async function FamilyPage({
   // bus 179 B: the names, from the server env, only past the guard (and never for a child: childHome above sends them home).
   const names = heritageNames();
   // bus 181 F4 (audit 180 C1): the titles, tree and chronicle come from FAMILY_PRIVATE_JSON, also only past the guard.
-  // Unset or malformed → the shell renders with nothing of the family in it (no placeholder people).
+  // Unset or malformed → the shell renders with nothing of the family in it (no placeholder people), only the section's
+  // name as the H1 (the menu name, not family data; bus 181 F2 M1 holds on this branch too).
   const fp = familyPrivate();
-  if (!fp) return <CabinetShell lang={upperLang}>{null}</CabinetShell>;
+  if (!fp) return <CabinetShell lang={upperLang}><h1 className={H1}>{sectionName(upperLang, "heritage")}</h1></CabinetShell>;
 
   // bus 181 F2 (audit 180 H2): inside the one cabinet shell — the sidebar, ⌘K and «Выйти», as on every cabinet page.
   return (

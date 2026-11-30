@@ -68,7 +68,8 @@ test("the env is read on the server only: server-only module, no NEXT_PUBLIC_, o
 test("read only past the guards; missing → nothing rendered, nothing listed, no id known", () => {
   const page = code("app/[lang]/family/page.tsx");
   assert.ok(page.indexOf("familyPrivate()") > page.indexOf("childHome(lang, me)"), "after the gate and the child redirect");
-  assert.match(page, /if \(!fp\) return <CabinetShell lang=\{upperLang\}>\{null\}<\/CabinetShell>;/);
+  // acceptor (bus 181 F4): the empty branch keeps the section's H1 (M1), and nothing else.
+  assert.match(page, /if \(!fp\) return <CabinetShell lang=\{upperLang\}><h1 className=\{H1\}>\{sectionName\(upperLang, "heritage"\)\}<\/h1><\/CabinetShell>;/);
   const admin = code("app/[lang]/family/admin/page.tsx");
   assert.ok(admin.indexOf("familyPrivate()") > admin.indexOf("notFound();\n  const L"), "after the owner/editor check");
   assert.match(admin, /people=\{\(fp\?\.nodes \?\? \[\]\)\.map/);
