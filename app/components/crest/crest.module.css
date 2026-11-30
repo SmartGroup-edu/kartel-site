@@ -361,7 +361,8 @@
 .ftLede p::first-letter { float: left; font-style: normal; font-weight: 700; font-size: 3.4em; line-height: .82; margin: .06em .1em 0 0; background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ftClosing { text-align: center; }
 .ftClosing p::after { content: ""; display: block; width: 80px; height: 1px; margin: 28px auto 0; background: var(--metal); }
-.toTop { display: inline-flex; margin-top: 14px; font-size: 13.5px; color: var(--gold2); min-height: 36px; align-items: center; }
+/* bus 181 F3 acceptor (audit 180 L8): «↑ К оглавлению» is a 44 px target too (was 36). */
+.toTop { display: inline-flex; margin-top: 10px; font-size: 13.5px; color: var(--gold2); min-height: 44px; align-items: center; }
 .toTop:hover { color: var(--gold3); }
 .more { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; color: var(--gold2); font-weight: 500; font-size: 15px; min-height: 44px; }
 .more:hover { color: var(--gold3); }

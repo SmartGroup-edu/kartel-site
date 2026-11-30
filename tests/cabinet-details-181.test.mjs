@@ -108,7 +108,7 @@ test("M9 + L8: the dialog close and the small targets are 44 px", () => {
   assert.match(d, /data-dialog-close="" className="[^"]*\bsize-11\b[^"]*\bfocus-visible:outline-2\b/);
   assert.doesNotMatch(d, /opacity-70|focus:ring-1/);
   const css = src("app/components/crest/crest.module.css");
-  for (const r of [/\.back \{[^}]*min-width: 44px/, /\.tab \{ min-height: 44px/, /\.pnav button \{ min-height: 44px/, /\.sm \{[^}]*min-height: 44px/, /\.more \{[^}]*min-height: 44px/, /\.toc a \{[^}]*min-height: 44px/, /\.nav a \{ position: relative; padding: 13px 0; \}/, /\.lang a::after \{ content: ""; position: absolute; inset: -4px 0; \}/]) assert.match(css, r);
+  for (const r of [/\.back \{[^}]*min-width: 44px/, /\.tab \{ min-height: 44px/, /\.pnav button \{ min-height: 44px/, /\.sm \{[^}]*min-height: 44px/, /\.more \{[^}]*min-height: 44px/, /\.toc a \{[^}]*min-height: 44px/, /\.toTop \{[^}]*min-height: 44px/, /\.nav a \{ position: relative; padding: 13px 0; \}/, /\.lang a::after \{ content: ""; position: absolute; inset: -4px 0; \}/]) assert.match(css, r);
   assert.match(src("app/components/SiteHeader.tsx"), /"flex h-11 w-11 flex-col items-center justify-center/);
   assert.match(src("app/components/FamilyOsPerson.tsx"), /className="inline-flex min-h-11 items-center text-\[var\(--text-secondary\)\]/);
   assert.match(src("app/components/FamilyCompanies.tsx"), /rel="noopener" className="inline-flex min-h-11 items-center underline/);
