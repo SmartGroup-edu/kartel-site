@@ -81,6 +81,10 @@ describe("bus 179 A — layout rules (crest.module.css)", () => {
     assert.match(CSS, /\.wrap \{ max-width: 1180px; margin: 0 auto; padding: 0 28px; \}/);
     assert.match(CSS, /\.wrap \{ padding: 0 20px; \}/);
   });
+  test("LCP (176c gate): the long text is skipped until near the viewport, so its extra faces load after the hero", () => {
+    assert.match(CSS, /\.ftbody \{ content-visibility: auto; contain-intrinsic-size: auto 5400px; \}/);
+    assert.match(CSS, /\.ftbody \{ contain-intrinsic-size: auto 7800px; \}/);
+  });
   test("the lede has the drop cap; lede and closing are large italic", () => {
     assert.match(rule(".ftLede p::first-letter"), /float: left/);
     assert.match(rule(".ftLede p, .ftClosing p"), /font-style: italic; font-size: 24px/);

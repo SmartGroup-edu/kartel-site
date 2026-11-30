@@ -340,6 +340,10 @@
 .toc a.on { color: var(--gold3); background: rgba(201, 150, 78, .07); }
 .toc a.on::before { content: ""; position: absolute; left: -5px; top: 8px; bottom: 8px; width: 2px; background: var(--metal); }
 .ftbody { max-width: 68ch; min-width: 0; }
+/* LCP (176c gate): the long text is skipped until it nears the viewport, so its faces (Playfair 700 and italic Cyrillic)
+   are not fetched before the hero crest paints. `auto` remembers the real height once rendered; the estimate is the
+   measured 1440 px height (≈5.4k px RU), the phone one below. Fragment links and find-in-page still reach it. */
+.ftbody { content-visibility: auto; contain-intrinsic-size: auto 5400px; }
 .ftsec { scroll-margin-top: 96px; padding-bottom: 34px; }
 .ftsec + .ftsec { border-top: 1px solid var(--line); padding-top: 34px; }
 .ftsec .num { font-family: var(--fd); font-size: 14px; letter-spacing: .2em; color: var(--red); font-weight: 700; }
@@ -394,6 +398,7 @@
   .toc a i, .toc a.on::before { display: none; }
   .toc a.on { border-color: var(--gold); }
   .ftsec { scroll-margin-top: 136px; }
+  .ftbody { contain-intrinsic-size: auto 7800px; }
   .ftsec p { font-size: 17px; }
   .ftLede p, .ftClosing p { font-size: 20px; }
 }
