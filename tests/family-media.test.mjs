@@ -46,7 +46,8 @@ describe("editor API and page: the owner and editors only (bus 87)", () => {
     assert.match(a, /req\.method !== "GET" && req\.headers\.get\("origin"\) !== familyEnv\.siteOrigin\(\)/);
   });
   test("only existing people and chronicle entries can be edited", () => {
-    assert.match(a, /const known = kind === "person" \? PERSON_IDS\.has\(id\) : kind === "event" \? EVENT_IDS\.has\(id\) : false;/);
+    // bus 181 F4: the ids come from FAMILY_PRIVATE_JSON, per request; unset → none is known.
+    assert.match(a, /const known = kind === "person" \? !!fp\?\.nodes\.some\(\(n\) => n\.id === id\) : kind === "event" \? !!fp\?\.events\.some\(\(e\) => e\.id === id\) : false;/);
   });
   test("uploads: JPEG/PNG/WebP only, at most 4 MB", () => {
     assert.match(a, /\^image\\\/\(jpeg\|png\|webp\)\$/);

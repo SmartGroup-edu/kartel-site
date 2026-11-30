@@ -3,7 +3,7 @@ import { destroySession } from "@/app/lib/family-auth";
 import { familyEnv } from "@/app/lib/family-env";
 import { forward, mediaEnabled } from "@/app/lib/family-media";
 import { getOsState } from "@/app/lib/family-os";
-import { FAMILY_TREE_NODES, FAMILY_TIMELINE_EVENTS } from "@/app/content/family-private";
+import { familyPrivate } from "@/app/lib/family-private";
 
 /**
  * The family editor's API — the owner (FAMILY_ADMIN_EMAILS) and editors (FAMILY_EDITOR_EMAILS, bus 87).
@@ -19,8 +19,6 @@ import { FAMILY_TREE_NODES, FAMILY_TIMELINE_EVENTS } from "@/app/content/family-
  */
 export const dynamic = "force-dynamic";
 
-const PERSON_IDS = new Set(FAMILY_TREE_NODES.map((n) => n.id));
-const EVENT_IDS = new Set(FAMILY_TIMELINE_EVENTS.map((e) => e.id));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const json = (status: number, obj: unknown) =>
   Response.json(obj, { status, headers: { "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow" } });
@@ -70,7 +68,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ op: stri
   const g = await guard(req);
   if (g instanceof Response) return g;
   const [kind, id, ...rest] = (await params).op;
-  const known = kind === "person" ? PERSON_IDS.has(id) : kind === "event" ? EVENT_IDS.has(id) : false;
+  // bus 181 F4: the known ids come from FAMILY_PRIVATE_JSON, per request; unset → none is known (404).
+  const fp = familyPrivate();
+  const known = kind === "person" ? !!fp?.nodes.some((n) => n.id === id) : kind === "event" ? !!fp?.events.some((e) => e.id === id) : false;
   if (rest.length || !known) return json(404, { error: "not_found" });
   const body = await req.text();
   if (body.length > 64 * 1024) return json(413, { error: "too_large" });
