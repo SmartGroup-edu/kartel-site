@@ -19,6 +19,7 @@ import { TodayCouncil } from "./FamilyCouncil";
 import { TodayDocs } from "./FamilyOs";
 import FamilyHealth from "./FamilyHealth";
 import type { OsMyBoard, OsBoard, OsPerson, OsPrinciple, OsRecognition, OsKodeksPrinciple, OsReminder } from "../lib/family-os";
+import { ruPlural } from "../lib/family-routines.mjs";
 
 type Lang = "EN" | "RU";
 type Item = { key: string; type: "task" | "routine"; id: string; title: string; state?: string; kind?: string; done: boolean; checkable: boolean; nudge: boolean; time: string | null; slot: string | null; inProgress: boolean };
@@ -35,7 +36,7 @@ export type TodayModel = {
 const T = {
   RU: {
     brief: "Сводка дня", done: "сделано", toDecisions: "Разобрать решения", kpi: { open: "Открытых задач", decisions: "Ждут решения", events: "Событий на неделе", documents: "Документы скоро истекают" },
-    kpiHint: { new: (n: number) => `${n} ${n === 1 ? "новая ждёт" : n < 5 ? "новые ждут" : "новых ждут"} тебя`, none: "новых нет", decisions: "в разделе «Решения»", events: "до воскресенья", documents: "в ближайшие 3 месяца" },
+    kpiHint: { new: (n: number) => `${n} ${ruPlural(n, ["новая ждёт", "новые ждут", "новых ждут"])} тебя`, none: "новых нет", decisions: "в разделе «Решения»", events: "до воскресенья", documents: "в ближайшие 3 месяца" },
     mine: "Мои дела на сегодня", allTasks: "Все задачи", schedule: "Расписание", calendar: "Календарь", waiting: "Ждут решения", open: "Открыть",
     family: "Семья сегодня", people: "Люди", you: "ты",
     task: "задача", routine: "распорядок", chore: "дело", rotation: "по очереди", inProgress: "в работе", doneChip: "готово", parents: "решают родители",
@@ -44,11 +45,11 @@ const T = {
     emptyMine: "На сегодня у тебя ничего не запланировано.", paused: "День без ритма — распорядок на сегодня на паузе.", addOwn: "Добавить распорядок на своей странице", childHint: "Распорядок и дела составляют родители.",
     emptySchedule: "Сегодня в календаре ничего нет.", noCalendar: "Календарь сейчас недоступен.", allDay: "весь день",
     council: "Семейный совет", birthday: (age: number | null) => (age ? `день рождения · ${age}` : "день рождения"), event: "событие",
-    emptyDecisions: "Очередь пуста — решать нечего.", declined: "не может взяться", notAccepted: "не принято вовремя", plan: (n: number) => `План на завтра ждёт утверждения · ${n} ${n === 1 ? "задача" : n < 5 ? "задачи" : "задач"}`,
+    emptyDecisions: "Очередь пуста — решать нечего.", declined: "не может взяться", notAccepted: "не принято вовремя", plan: (n: number) => `План на завтра ждёт утверждения · ${n} ${ruPlural(n, ["задача", "задачи", "задач"])}`,
     emptyFamily: "На доске пока никого нет.", famLine: (o: number, d: number) => `${o} открыто · ${d} готово`, now: "сейчас", routineOf: (d: number, n: number) => `распорядок ${d} из ${n}`,
-    eventsToday: (n: number) => `${n} ${n === 1 ? "событие" : n < 5 ? "события" : "событий"} сегодня`, decisionsChip: (n: number) => `${n} ${n === 1 ? "решение ждёт" : n < 5 ? "решения ждут" : "решений ждут"}`,
+    eventsToday: (n: number) => `${n} ${ruPlural(n, ["событие", "события", "событий"])} сегодня`, decisionsChip: (n: number) => `${n} ${ruPlural(n, ["решение ждёт", "решения ждут", "решений ждут"])}`,
     noDecisionsChip: "Решений в очереди нет", progress: (d: number, n: number) => `Сделано ${d} из ${n}`,
-    hi: (n: string | null) => (n ? `Привет, ${n}!` : "Привет!"), left: (n: number) => `у тебя ${n} ${n === 1 ? "дело" : n < 5 ? "дела" : "дел"}`, allDone: "всё сделано", nothing: "дел на сегодня нет",
+    hi: (n: string | null) => (n ? `Привет, ${n}!` : "Привет!"), left: (n: number) => `у тебя ${n} ${ruPlural(n, ["дело", "дела", "дел"])}`, allDone: "всё сделано", nothing: "дел на сегодня нет",
     heroLabel: "Сегодня", heroOf: (d: number, n: number) => `${d} из ${n}`, heroLeft: (n: number) => `Ещё ${n} — и день закрыт.`, heroDone: "Все дела на сегодня сделаны. Молодец!", heroEmpty: "На сегодня дел нет.",
     myTasks: "Мои дела", myDay: "Мой день", tapHint: "Нажми на дело, когда сделаешь.", waitParents: "ждёт решения родителей",
   },

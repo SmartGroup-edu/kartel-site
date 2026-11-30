@@ -245,7 +245,8 @@ describe("cycle 7 — share card, print, sign-in email (2026-11-15)", () => {
   });
   test("#1 card layout: serif fonts embedded (latin+cyrillic TTF), sizes for a 400px thumbnail, no names", () => {
     const c = src("app/lib/ogCard.tsx");
-    for (const f of ["Regular", "SemiBold", "Italic"]) assert.match(c, new RegExp(`app/og-fonts/SourceSerif4-${f}\\.ttf`));
+    // bus 181 F3 (M13): literal path segments, so only these files are traced
+    for (const f of ["Regular", "SemiBold", "Italic"]) assert.match(c, new RegExp(`"app", "og-fonts", "SourceSerif4-${f}\\.ttf"`));
     assert.match(c, /width=\{486\} height=\{540\}/);
     assert.match(c, /fontSize: lang === "ru" \? 62 : 68/);
     assert.match(c, /fontSize: 38, fontStyle: "italic"/);

@@ -141,7 +141,7 @@ export default function SiteHeader({ lang, toggleLang, navItems, subNav, subNavL
               onClick={toggleLang}
               // The name starts with the visible "RU"/"EN" (WCAG 2.5.3, label in name) — cycle 8.
               aria-label={lang === "EN" ? "RU — switch language to Russian" : "EN — переключить язык на английский"}
-              className="relative h-8 w-9 overflow-hidden rounded-sm text-sm font-medium text-[var(--accent)] transition-opacity hover:opacity-80"
+              className="relative h-11 w-11 overflow-hidden rounded-sm text-sm font-medium text-[var(--accent)] transition-opacity hover:opacity-80"
             >
               <span
                 key={lang}
@@ -154,7 +154,7 @@ export default function SiteHeader({ lang, toggleLang, navItems, subNav, subNavL
             {/* Mobile hamburger */}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="flex h-8 w-8 flex-col items-center justify-center gap-[5px] rounded-sm md:hidden"
+              className="flex h-11 w-11 flex-col items-center justify-center gap-[5px] rounded-sm md:hidden"
               aria-label={menuOpen ? (lang === "RU" ? "Закрыть меню" : "Close menu") : lang === "RU" ? "Открыть меню" : "Open menu"}
               aria-expanded={menuOpen}
             >

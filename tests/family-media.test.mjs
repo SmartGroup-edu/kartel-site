@@ -57,7 +57,7 @@ describe("editor API and page: the owner and editors only (bus 87)", () => {
     assert.match(p, /\\\/\(en\|ru\)\\\/family\\\/admin\(\\\/\|\$\)/);
     assert.match(p, /familyRoleOf\(sub, list\(process\.env\.FAMILY_ADMIN_EMAILS\), list\(process\.env\.FAMILY_EDITOR_EMAILS\)\) === "member"\) return familyNotFound\(request, lang, pathname\);/);
     assert.match(p, /\\\/family\\\/os\\\/access\(\\\/\|\$\)\/\.test\(pathname\) && !owner\) return familyNotFound\(request, lang, pathname\);/);
-    assert.match(p, /NextResponse\.rewrite\(new URL\(`\/\$\{lang\}\/family\/not-found\/page`, request\.url\), \{ request: \{ headers: forwarded \}, status: 404 \}\)/);
+    assert.match(p, /NextResponse\.rewrite\(new URL\(`\/\$\{lang\}\/family\/not-found\/page`, request\.url\), \{ request: \{ headers \}, status: 404 \}\)/); // bus 181 F3: headers from pageHeaders() (CSP)
     assert.doesNotMatch(p, /new NextResponse\("Not found"/, "no bare-text 404 left");
     assert.match(src("app/[lang]/family/[...missing]/page.tsx"), /return <FamilyNotFound \/>;/);
   });

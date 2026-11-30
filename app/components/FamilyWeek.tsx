@@ -9,6 +9,7 @@ import type { OsPrinciple, OsSprintGoal, OsRecognition } from "../lib/family-os"
 import { BTN_PRIMARY } from "../lib/family-ui";
 import { tx } from "../lib/typograph.mjs";
 import { kodeksText } from "../lib/kodeks-text.mjs";
+import { dayText } from "../lib/date-text.mjs";
 
 type Lang = "EN" | "RU";
 type PersonWeek = { id: string; name_ru: string; name_en: string; tasks: { date: string; title: string; done: boolean }[] };
@@ -29,8 +30,7 @@ const T = {
   },
 } as const;
 
-const loc = (lang: Lang) => (lang === "EN" ? "en-GB" : "ru-RU");
-const day = (d: string, lang: Lang, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString(loc(lang), { ...o, timeZone: "UTC" });
+const day = (d: string, lang: Lang, o: Intl.DateTimeFormatOptions) => dayText(d, lang, o);
 const H2W = "font-serif text-[20px] leading-tight text-[var(--foreground)] print:text-[15pt]";
 
 export default function FamilyWeek({ lang, week, principle, goals, perPerson, birthdays, council, recognitions }: {

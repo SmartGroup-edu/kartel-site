@@ -106,7 +106,7 @@ export default function FamilyCompanies({ lang, cards, registry }: { lang: Lang;
                     <dd className="text-[var(--foreground)]">{roleLabel(lang, c.role)}</dd>
                   </>)}
                   <dt className="text-[var(--muted)]">{t.site}</dt>
-                  <dd>{c.url ? <a href={c.url} rel="noopener" className="underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]">{host(c.url)}</a> : <span className="text-[var(--muted)]">{c.source === "vault" ? t.siteUnrecorded : t.noSite}</span>}</dd>
+                  <dd>{c.url ? <a href={c.url} rel="noopener" className="inline-flex min-h-11 items-center underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]">{host(c.url)}</a> : <span className="text-[var(--muted)]">{c.source === "vault" ? t.siteUnrecorded : t.noSite}</span>}</dd>
                 </dl>
                 {c.source === "registry" && c.layers.length > 0 && (
                   <div>

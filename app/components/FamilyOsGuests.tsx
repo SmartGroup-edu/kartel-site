@@ -15,6 +15,7 @@ import { tx } from "../lib/typograph.mjs";
 import { checkEnded } from "../lib/family-ended";
 import { GUEST_SECTIONS, GUEST_MAX_DAYS, guestDate, plusDays } from "../lib/family-guest.mjs";
 import type { OsGuests, OsGuestRow } from "../lib/family-os";
+import { stampText } from "../lib/date-text.mjs";
 
 type Lang = "EN" | "RU";
 type Section = (typeof GUEST_SECTIONS)[number];
@@ -61,7 +62,7 @@ const label = "block text-[14px] font-medium text-[var(--text-secondary)]";
 const send = (method: "GET" | "POST", path: string, body?: unknown) =>
   fetch(`/api/family-os/${path}`, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined, credentials: "same-origin", cache: "no-store" }).catch(() => null).then(checkEnded);
 const day = (iso: string | null, lang: Lang) => (iso ? guestDate(iso.slice(0, 10), lang) : "");
-const stamp = (iso: string, lang: Lang) => new Date(iso).toLocaleString(lang === "EN" ? "en-GB" : "ru-RU", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+const stamp = (iso: string, lang: Lang) => stampText(iso, lang);
 
 export default function FamilyOsGuests({ lang, data }: { lang: Lang; data: OsGuests | null }) {
   const t = tx(T, lang);

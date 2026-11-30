@@ -8,6 +8,8 @@
  * the browser never receives them.
  */
 
+import { openTaskCount } from "./family-os-shell.mjs";
+
 const DONE = new Set(["done", "reviewed"]);
 const CHECKABLE = new Set(["accepted", "in_progress"]);
 
@@ -132,7 +134,8 @@ export function todayModel({ lang, me, admin, people, myBoard, routines, board, 
     current: m.current?.title ?? null, routines: m.routines ?? null, me: m.id === me?.id,
   })) : null;
   const urgentDocs = (reminders ?? []).filter((r) => r.tier === "expired" || r.tier === "lt3").length;
-  const openTasks = (myBoard?.new?.length ?? 0) + (myBoard?.mine ?? []).filter((x) => CHECKABLE.has(x.state)).length;
+  // bus 181 F3 (audit 180 M12): the same count as the «Задачи» badge, from the same function.
+  const openTasks = openTaskCount(myBoard);
 
   // KPI cards: open tasks, waiting decisions (adults), events this week; a fourth only with real data behind it.
   const kpis = [];

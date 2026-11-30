@@ -16,6 +16,7 @@ import { describeRule, streakText, weekText, anchorLabel, ifThenText, buildRule,
 import type { OsRoutine } from "../lib/family-os";
 import { BTN_PRIMARY, BTN_SECONDARY, OS_H2, OS_H3 } from "../lib/family-ui";
 import { tx } from "../lib/typograph.mjs";
+import { dayText } from "../lib/date-text.mjs";
 
 type Lang = "EN" | "RU";
 const T = {
@@ -54,8 +55,7 @@ function Titled({ r, lang }: { r: OsRoutine; lang: Lang }) {
 const kindLabel = (t: (typeof T)[Lang], r: OsRoutine) => (r.kind === "rotation" ? `${t.rotationShort}${r.members ? ` (${r.members})` : ""}` : r.kind === "chore" ? t.chore : t.routine);
 const send = (method: "POST" | "PATCH", path: string, body: unknown) =>
   fetch(`/api/family-os/${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", cache: "no-store" });
-const fmtDay = (d: string, lang: Lang) =>
-  new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === "EN" ? "en-GB" : "ru-RU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const fmtDay = (d: string, lang: Lang) => dayText(d, lang, { weekday: "short", day: "numeric", month: "short" });
 const field = "mt-1 block min-h-[46px] w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2.5 text-[16px] leading-6 text-[var(--foreground)]";
 const label = "block text-[14px] font-medium text-[var(--text-secondary)]";
 const btn = BTN_SECONDARY;

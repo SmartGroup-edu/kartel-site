@@ -11,6 +11,32 @@ import { guestLookup, guestHome, guestMayOpenPath, guestSectionOfPath } from "@/
 import { verifyConsoleToken, consoleAdmins } from "@/app/lib/console-auth.mjs";
 import { ENDED_PARAM } from "@/app/lib/family-ended";
 import { safeReturnTo } from "@/app/lib/family-safe-return.mjs";
+import { cspNonce, strictCsp } from "@/app/lib/csp.mjs";
+
+/**
+ * bus 181 F3 (audit 180 M10): a page rendered per request gets the strict CSP — scripts only with this response's
+ * nonce, or the site's own inline scripts by hash (app/lib/csp.mjs). The policy travels on the request too: Next reads
+ * the nonce from it and puts it on its own scripts. `set`: the other request headers this branch forwards (locale,
+ * route class), always overwritten, so a client cannot inject them.
+ */
+function pageHeaders(request: NextRequest, set: Record<string, string> = {}) {
+  const csp = strictCsp(cspNonce(), { dev: process.env.NODE_ENV === "development" });
+  const headers = new Headers(request.headers);
+  for (const [k, v] of Object.entries(set)) headers.set(k, v);
+  headers.set("content-security-policy", csp);
+  return { headers, csp };
+}
+function withCsp<T extends Response>(res: T, csp: string): T {
+  res.headers.set("Content-Security-Policy", csp);
+  return res;
+}
+/** Render the page asked for, with its CSP. */
+function page(request: NextRequest, set: Record<string, string> = {}) {
+  const { headers, csp } = pageHeaders(request, set);
+  return withCsp(NextResponse.next({ request: { headers } }), csp);
+}
+// The two crest homes are prerendered (no nonce possible): they keep the base CSP of next.config.ts.
+const PRERENDERED = /^\/(en|ru)\/?$/;
 
 const list = (v?: string) => (v ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 
@@ -20,10 +46,8 @@ const list = (v?: string) => (v ?? "").split(",").map((s) => s.trim().toLowerCas
  * The family layout and its reference code come from app/[lang]/family/[...missing]/page.tsx.
  */
 function familyNotFound(request: NextRequest, lang: string, pathname: string) {
-  const forwarded = new Headers(request.headers);
-  forwarded.set("x-kartel-locale", lang);
-  forwarded.set("x-family-route", routeClass(pathname));
-  return NextResponse.rewrite(new URL(`/${lang}/family/not-found/page`, request.url), { request: { headers: forwarded }, status: 404 });
+  const { headers, csp } = pageHeaders(request, { "x-kartel-locale": lang, "x-family-route": routeClass(pathname) });
+  return withCsp(NextResponse.rewrite(new URL(`/${lang}/family/not-found/page`, request.url), { request: { headers }, status: 404 }), csp);
 }
 
 /** «Завершить сеансы» reached the site (QA-156 H1): clear the cookie and say so calmly on the sign-in page. */
@@ -121,9 +145,7 @@ async function familyEdgeGate(request: NextRequest, pathname: string, area: "fam
   if (os.state === "ended") return sessionEnded(request, lang, pathname);
   if (area === "business") {
     if (os.state === "ok" && os.child) return NextResponse.redirect(new URL(`/${lang}/family/os`, request.url), 307);
-    const forwarded = new Headers(request.headers);
-    forwarded.set("x-kartel-locale", lang);
-    return NextResponse.next({ request: { headers: forwarded } });
+    return page(request, { "x-kartel-locale": lang });
   }
   if (!FAMILY_ROUTES.test(pathname)) return familyNotFound(request, lang, pathname);
   // bus 172 P3: a child's Family OS is «Мой день» + «Календарь» (and their own page). Any other family page sends them
@@ -144,10 +166,7 @@ async function familyEdgeGate(request: NextRequest, pathname: string, area: "fam
   // The family not-found page gets no params (bus 97 item 6): pass the language and a route CLASS
   // (no ids) so it can render in the right language and log its reference code. Always overwritten,
   // so a client cannot inject either header.
-  const forwarded = new Headers(request.headers);
-  forwarded.set("x-kartel-locale", lang);
-  forwarded.set("x-family-route", routeClass(pathname));
-  return NextResponse.next({ request: { headers: forwarded } });
+  return page(request, { "x-kartel-locale": lang, "x-family-route": routeClass(pathname) });
 }
 
 /**
@@ -160,10 +179,7 @@ function guestEdge(request: NextRequest, lang: string, pathname: string, area: "
   if (area === "business") return NextResponse.redirect(home, 307);
   if (!FAMILY_ROUTES.test(pathname)) return familyNotFound(request, lang, pathname);
   if (!guestMayOpenPath(pathname, sections)) return NextResponse.redirect(home, 307);
-  const forwarded = new Headers(request.headers);
-  forwarded.set("x-kartel-locale", lang);
-  forwarded.set("x-family-route", routeClass(pathname));
-  return NextResponse.next({ request: { headers: forwarded } });
+  return page(request, { "x-kartel-locale": lang, "x-family-route": routeClass(pathname) });
 }
 
 function detectLocale(request: NextRequest): Locale {
@@ -255,9 +271,9 @@ export async function proxy(request: NextRequest) {
     // Public, no-PII landings reachable without a session:
     if (/^\/(en|ru)\/family\/signin\/?$/.test(pathname)) {
       const to = await signedInDestination(request, lang);
-      return noindex(to ? NextResponse.redirect(new URL(to, request.url), 307) : NextResponse.next());
+      return noindex(to ? NextResponse.redirect(new URL(to, request.url), 307) : page(request));
     }
-    if (/^\/(en|ru)\/family\/pending\/?$/.test(pathname)) return noindex(NextResponse.next());
+    if (/^\/(en|ru)\/family\/pending\/?$/.test(pathname)) return noindex(page(request));
     return noindex(await familyEdgeGate(request, pathname));
   }
 
@@ -275,9 +291,12 @@ export async function proxy(request: NextRequest) {
   // and reads it to render the 404 in the requested language (cycle 5 #1).
   const firstSegment = pathname.split("/")[1];
   if (LOCALES.includes(firstSegment as Locale)) {
-    const forwarded = new Headers(request.headers);
-    forwarded.set("x-kartel-locale", firstSegment);
-    return NextResponse.next({ request: { headers: forwarded } });
+    if (PRERENDERED.test(pathname)) {
+      const forwarded = new Headers(request.headers);
+      forwarded.set("x-kartel-locale", firstSegment);
+      return NextResponse.next({ request: { headers: forwarded } });
+    }
+    return page(request, { "x-kartel-locale": firstSegment });
   }
 
   // Backwards compat: legacy ?lang=EN / ?lang=RU URLs → permanent redirect to /{lang}{path}

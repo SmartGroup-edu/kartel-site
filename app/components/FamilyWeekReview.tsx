@@ -16,6 +16,8 @@ import { BTN_PRIMARY, OS_H2 } from "../lib/family-ui";
 import type { OsSprint } from "../lib/family-os";
 import { osSend } from "./FamilyBoard";
 import { tx } from "../lib/typograph.mjs";
+import { dayText } from "../lib/date-text.mjs";
+import { ruPlural } from "../lib/family-routines.mjs";
 
 type Lang = "EN" | "RU";
 type Why = "late" | "carried" | "declined" | "not_accepted" | null;
@@ -28,7 +30,7 @@ const T = {
     done: "Сделано", slipWait: "Сорвалось или ждёт", slipped: "Сорвалось", waiting: "Ждёт решения",
     why: { late: "не сделано в свой день", carried: "перенесено с другого дня", declined: "«Не могу» — решают родители", not_accepted: "не принято до 12:00" } as Record<string, string>,
     noneDone: "На этой неделе пока ничего не отмечено готовым.", noneSlip: "Всё по плану: ничего не сорвалось и ничего не ждёт.",
-    partial: (n: number) => `Доска не ответила за ${n} ${n === 1 ? "день" : n < 5 ? "дня" : "дней"} — списки неполные.`,
+    partial: (n: number) => `Доска не ответила за ${n} ${ruPlural(n, ["день", "дня", "дней"])} — списки неполные.`,
     down: "Доска задач сейчас не ответила, поэтому обзор собрать не получилось. Попробуй через минуту.",
     focus: "Фокус следующей недели", focusHint: "Не больше трёх. Всё остальное — потом.", focusWeek: (r: string) => `Неделя ${r}`,
     focusLine: (n: number) => `Фокус ${n}`, focusSave: "Сохранить фокус", focusNone: "Фокус на следующую неделю пока не задан.",
@@ -54,8 +56,7 @@ type Dict = (typeof T)[Lang];
 
 const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] p-5 shadow-[var(--fos-shadow)]";
 const field = "block min-h-11 w-full rounded-[10px] border border-[var(--border)] bg-[var(--fos-panel)] px-3 py-2 text-[16px] leading-6 text-[var(--foreground)]";
-const loc = (lang: Lang) => (lang === "EN" ? "en-GB" : "ru-RU");
-const fmt = (d: string, lang: Lang, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString(loc(lang), { ...o, timeZone: "UTC" });
+const fmt = (d: string, lang: Lang, o: Intl.DateTimeFormatOptions) => dayText(d, lang, o);
 const range = (a: string, b: string, lang: Lang) => `${fmt(a, lang, { day: "numeric", month: a.slice(5, 7) === b.slice(5, 7) ? undefined : "long" })} – ${fmt(b, lang, { day: "numeric", month: "long" })}`;
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 
