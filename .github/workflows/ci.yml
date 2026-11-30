@@ -12,6 +12,10 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      # Bus 179 B: SYNTHETIC heritage names (never the real ones — this repo is public). The build runs with them set, and
+      # the leak test then proves none of them reaches a public HTML/RSC/JS file.
+      FAMILY_HERITAGE_NAMES: '{"ru":["Тестина Синтетова","Пробий Выдумкин"],"en":["Testina Syntheva","Probius Vydumkin"]}'
     steps:
       - uses: actions/checkout@v4
 

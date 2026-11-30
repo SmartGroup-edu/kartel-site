@@ -65,8 +65,8 @@ describe("public home — the coat of arms only (EN + RU, prerendered)", () => {
       const all = rest.match(BUSINESS);
       assert.equal(all, null, all && all[0]);
     });
-    test(`${lang}: sections in order — hero, explorer, colours, motto, FAQ, family card`, () => {
-      const at = ["id=\"hero\"", "id=\"explore\"", "id=\"colours\"", "id=\"motto\"", "id=\"faq\"", "id=\"fam-h\""].map((k) => html.indexOf(k));
+    test(`${lang}: sections in order — hero, explorer, description (bus 179), colours, motto, FAQ, family card`, () => {
+      const at = ["id=\"hero\"", "id=\"explore\"", "id=\"description\"", "id=\"colours\"", "id=\"motto\"", "id=\"faq\"", "id=\"fam-h\""].map((k) => html.indexOf(k));
       assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), String(at));
     });
     test(`${lang}: «Войти» in the header, the hero and the family card — one tap to the sign-in page`, () => {

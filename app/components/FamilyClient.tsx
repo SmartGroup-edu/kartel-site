@@ -7,6 +7,7 @@ import SiteHeader from "./SiteHeader";
 import FamilySubNav from "./FamilySubNav";
 import { FAMILY_MAIN, FAMILY_HEADER_MAX } from "../lib/family-nav.mjs";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import SiteFooter from "./SiteFooter";
 import FadeInSection from "./FadeInSection";
 import HeraldicDivider from "./HeraldicDivider";
@@ -28,7 +29,9 @@ export interface FamilyData {
   media: FamilyMediaContent;
 }
 
-export default function FamilyClient({ lang, data, nav = { admin: false, editor: false, os: false, member: false } }: { lang: Lang; data: FamilyData; nav?: { admin: boolean; editor?: boolean; os: boolean; member: boolean } }) {
+/** `heritageNames`: bus 179 B — the names block, rendered on the server (FamilyHeritageNames) and passed in as a slot;
+ *  absent when FAMILY_HERITAGE_NAMES is not set. */
+export default function FamilyClient({ lang, data, nav = { admin: false, editor: false, os: false, member: false }, heritageNames }: { lang: Lang; data: FamilyData; nav?: { admin: boolean; editor?: boolean; os: boolean; member: boolean }; heritageNames?: ReactNode }) {
   const toggleLang = useLangToggle(lang);
 
   const t = data.content;
@@ -90,6 +93,8 @@ export default function FamilyClient({ lang, data, nav = { admin: false, editor:
             <FamilyTimeline lang={lang} events={data.events} details={data.media.events} dims={data.media.dims} />
           </section>
         </FadeInSection>
+
+        {heritageNames && <FadeInSection>{heritageNames}</FadeInSection>}
 
         <HeraldicDivider />
 

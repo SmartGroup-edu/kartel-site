@@ -5,12 +5,15 @@ import { preloadCrestFonts } from "../lib/crestFonts";
 import { crestImgProps, HERO_SIZES } from "../components/crest/CrestChrome";
 import { ogAlt, ogImagePath } from "../lib/ogCard";
 import CrestHome from "../components/crest/CrestHome";
+import CrestDescription from "../components/crest/CrestDescription";
+import { crestDescription } from "../content/crestDescription";
 import { CREST_META, crestFaqPlain, crestHomeContent, type CrestLang } from "../content/crestHome";
 
 // HOME = the coat of arms page and nothing else (bus 176 P1, R0 2026-11-27; mockup
 // bus/assets/2026-11-27-home-crest-v6-APPROVED.html). No business, family-office, project or people information here:
 // KARTEL Core, the registry and the family area are behind the family sign-in (proxy.ts). Public and indexable; the
-// search-facing JSON-LD (not visible) is WebSite + Organization (bus 177) and the mockup's ImageObject + FAQPage. Never imports app/content/family-private.ts.
+// search-facing JSON-LD (not visible) is WebSite + Organization (bus 177) and the mockup's ImageObject + FAQPage. The full
+// description (bus 179 A) is server-rendered HTML; no Article JSON-LD, so its 16 paragraphs are not sent twice more. Never imports app/content/family-private.ts.
 // /{lang}/family/crest → 308 here (next.config.ts redirects).
 
 const LOCALES = ["en", "ru"] as const;
@@ -91,7 +94,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData(lang as CrestLang)) }} />
-      <CrestHome lang={lang as CrestLang} content={crestHomeContent(lang as CrestLang)} />
+      <CrestHome lang={lang as CrestLang} content={crestHomeContent(lang as CrestLang)} description={<CrestDescription content={crestDescription(lang as CrestLang)} />} />
     </>
   );
 }
