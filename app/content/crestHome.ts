@@ -7,6 +7,11 @@ import { CREST_ELEMENTS } from "./crest";
 
 export type CrestLang = "en" | "ru";
 
+/** The date the home's content (this file, crest.ts, crestDescription.ts) last changed — the sitemap's <lastmod>
+ *  (bus 181 L7). tests/public-crest-181.test.mjs pins a hash of those files, so a content change without a new date
+ *  fails the tests. */
+export const CREST_REVISED = "2026-11-30";
+
 const HOME = {
   ru: {
     nav: { explore: "Герб", description: "Описание", colours: "Цвета", motto: "Девиз", faq: "Вопросы" },

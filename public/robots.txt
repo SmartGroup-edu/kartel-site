@@ -9,7 +9,7 @@
 
 User-agent: *
 Allow: /
-Disallow: /_next/
+# /_next/ is not disallowed (bus 181 M7): crawlers need its CSS, JS and /_next/image (the crest) to render the page.
 
 # AI Crawlers — welcome
 User-agent: GPTBot

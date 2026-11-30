@@ -198,8 +198,10 @@ export default function CrestHome({ lang, content, description }: { lang: CrestL
               <div className={`${s.exstage} ${s.reveal}`} data-reveal="">
                 <div className={`${s.frame} ${s.corners}`}>
                   <div className={s.zoom} style={{ transformOrigin: `${el.x}% ${el.y}%`, ["--fx" as string]: `${el.x}%`, ["--fy" as string]: `${el.y}%` }}>
-                    {/* Lazy, low priority, and only after the hero has loaded: never a second download before the LCP. */}
-                    {late ? <CrestImg alt={t.altEx} sizes="(max-width: 900px) 92vw, 540px" /> : <div className={s.zoomPh} />}
+                    {/* Mounted only after the hero has loaded (late), so it never competes with the LCP. bus 181 M6: HERO_SIZES
+                        picks the hero's srcset entry, and eager, not lazy — WebKit re-downloads a lazy copy of a URL it
+                        already holds when it has no disk cache (private browsing); eager is served from memory. */}
+                    {late ? <CrestImg alt={t.altEx} sizes={HERO_SIZES} eager /> : <div className={s.zoomPh} />}
                     <div className={s.dim} />
                     <div className={s.halo} style={{ left: `${el.x}%`, top: `${el.y}%` }} />
                     {/* Pointer shortcut only: the tabs carry keyboard and screen-reader access, so the points stay out
