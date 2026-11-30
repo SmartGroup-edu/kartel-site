@@ -9,7 +9,7 @@ export type CrestLang = "en" | "ru";
 
 const HOME = {
   ru: {
-    nav: { explore: "Герб", colours: "Цвета", motto: "Девиз", faq: "Вопросы" },
+    nav: { explore: "Герб", description: "Описание", colours: "Цвета", motto: "Девиз", faq: "Вопросы" },
     signin: "Войти", menu: "Меню", sections: "Разделы", langGroup: "Язык / Language", skip: "Перейти к содержимому", brandHome: "KARTEL — на главную",
     eyebrow: "Фамильный герб · Лондон", h1: "Фамильный герб Картель", mottoTr: "Сила и Власть",
     lead: "Грифон, корона, мечи, лилии, крылья и скрещённые ключи — каждый элемент герба несёт свой смысл. Исследуйте их ниже.",
@@ -22,12 +22,12 @@ const HOME = {
     famTitle: "Для членов семьи", famText: "Семейный кабинет — дела, календарь, решения и документы семьи. Вход только по приглашению.",
     fam: ["Вход без пароля — Face ID или Touch ID", "Код на почту как запасной способ", "Только для приглашённых"],
     famEnter: "Вход для семьи", otherLang: "English", copy: "© Семья Картель · Лондон",
-    prev: "← Назад", next: "Далее →",
+    prev: "← Назад", next: "Далее →", readMore: "Читать полностью →",
     alt: "Фамильный герб Картель: золотой и серебряный грифон с жезлом на чёрно-красном щите, корона, крылья, скрещённые мечи и ключи, лента с девизом Virtus et Potestas",
     altEx: "Герб Картель — интерактивный просмотр элементов",
   },
   en: {
-    nav: { explore: "Coat of arms", colours: "Colours", motto: "Motto", faq: "Questions" },
+    nav: { explore: "Coat of arms", description: "Description", colours: "Colours", motto: "Motto", faq: "Questions" },
     signin: "Sign in", menu: "Menu", sections: "Sections", langGroup: "Language / Язык", skip: "Skip to content", brandHome: "KARTEL — home",
     eyebrow: "Family coat of arms · London", h1: "The Kartel Coat of Arms", mottoTr: "Strength and Power",
     lead: "Griffin, coronet, swords, fleur-de-lis, wings and crossed keys — every element of the arms carries its own meaning. Explore them below.",
@@ -40,7 +40,7 @@ const HOME = {
     famTitle: "For family members", famText: "The family area holds the family's tasks, calendar, decisions and documents. By invitation only.",
     fam: ["Passwordless sign-in — Face ID or Touch ID", "Email code as a fallback", "Invited members only"],
     famEnter: "Family sign-in", otherLang: "Русский", copy: "© The Kartel family · London",
-    prev: "← Previous", next: "Next →",
+    prev: "← Previous", next: "Next →", readMore: "Read in full →",
     alt: "The Kartel family coat of arms: a gold and silver griffin holding a staff on a black and red shield, with coronet, wings, crossed swords and keys, and a ribbon bearing the motto Virtus et Potestas",
     altEx: "The Kartel coat of arms — interactive view of its elements",
   },

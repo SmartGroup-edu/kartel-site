@@ -329,6 +329,32 @@
 .nf p { color: var(--ink3); max-width: 30em; margin: 0 auto; }
 .nfBtns { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 30px; }
 
+/* ---------- full description (bus 179 A, mockup v7 #description) ---------- */
+.d2 { background: linear-gradient(180deg, var(--bg2), var(--bg1)); }
+.ftx { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 56px; align-items: start; }
+.ftx > * { min-width: 0; }
+.toc { position: sticky; top: 96px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--line2); padding-left: 4px; }
+.toc a { display: flex; gap: 12px; align-items: baseline; padding: 7px 12px; border-radius: 8px; color: var(--muted); font-size: 14.5px; transition: color .15s, background .15s; position: relative; }
+.toc a i { font-style: normal; font-family: var(--fd); font-size: 12px; color: var(--goldd); min-width: 30px; }
+.toc a:hover { color: var(--ink); }
+.toc a.on { color: var(--gold3); background: rgba(201, 150, 78, .07); }
+.toc a.on::before { content: ""; position: absolute; left: -5px; top: 8px; bottom: 8px; width: 2px; background: var(--metal); }
+.ftbody { max-width: 68ch; min-width: 0; }
+.ftsec { scroll-margin-top: 96px; padding-bottom: 34px; }
+.ftsec + .ftsec { border-top: 1px solid var(--line); padding-top: 34px; }
+.ftsec .num { font-family: var(--fd); font-size: 14px; letter-spacing: .2em; color: var(--red); font-weight: 700; }
+.ftsec h3 { font-family: var(--fd); font-weight: 600; font-size: 32px; color: #f8f2e8; margin: 4px 0 14px; line-height: 1.1; }
+.ftsec p { color: var(--ink2); font-size: 18px; line-height: 1.8; hyphens: auto; -webkit-hyphens: auto; }
+.ftsec p + p { margin-top: 16px; }
+.ftLede p, .ftClosing p { font-family: var(--fd); font-style: italic; font-size: 24px; line-height: 1.55; color: #e9e1d3; font-weight: 500; hyphens: manual; -webkit-hyphens: manual; }
+.ftLede p::first-letter { float: left; font-style: normal; font-weight: 700; font-size: 3.4em; line-height: .82; margin: .06em .1em 0 0; background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ftClosing { text-align: center; }
+.ftClosing p::after { content: ""; display: block; width: 80px; height: 1px; margin: 28px auto 0; background: var(--metal); }
+.toTop { display: inline-flex; margin-top: 14px; font-size: 13.5px; color: var(--gold2); min-height: 36px; align-items: center; }
+.toTop:hover { color: var(--gold3); }
+.more { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; color: var(--gold2); font-weight: 500; font-size: 15px; min-height: 40px; }
+.more:hover { color: var(--gold3); }
+
 /* ---------- small screens ---------- */
 @media (max-width: 900px) {
   .site { font-size: 17px; }
@@ -360,6 +386,16 @@
   .main { padding: 28px 20px 60px; align-items: flex-start; }
   .card h1 { font-size: 36px; }
   .backLabel { display: none; }
+  .ftx { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .toc { top: 70px; z-index: 5; flex-direction: row; overflow-x: auto; border-left: 0; padding: 8px 28px; margin: 0 -28px; background: rgba(18, 16, 14, .92); scrollbar-width: none; }
+  :global(html[data-crest-late]) .toc { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .toc::-webkit-scrollbar { display: none; }
+  .toc a { white-space: nowrap; flex: none; border: 1px solid var(--line2); border-radius: 999px; padding: 6px 12px; }
+  .toc a i, .toc a.on::before { display: none; }
+  .toc a.on { border-color: var(--gold); }
+  .ftsec { scroll-margin-top: 136px; }
+  .ftsec p { font-size: 17px; }
+  .ftLede p, .ftClosing p { font-size: 20px; }
 }
 @media (max-width: 600px) {
   .wrap { padding: 0 20px; }
@@ -371,6 +407,8 @@
   .otp { gap: 7px; }
   .otp input { font-size: 22px; }
   .card h1 { font-size: 34px; }
+  .toc { padding: 8px 20px; margin: 0 -20px; }
+  .ftsec h3 { font-size: 26px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -92,3 +92,14 @@ export function CrestAuthHeader({ lang, langHrefs, back, signin }: { lang: Crest
     </header>
   );
 }
+
+/** The ornament divider at the top of a section, drawn on scroll. */
+export function Orn() {
+  return (
+    <svg className={`${s.orn}`} data-orn="" viewBox="0 0 560 24" aria-hidden="true" focusable="false">
+      <path d="M0 12H226" /><path d="M560 12H334" />
+      <path d="M236 12c11-11 33-11 44 0s33 11 44 0" /><path d="M236 12c11 11 33 11 44 0s33-11 44 0" />
+      <path className={s.gem} d="M280 5l7 7-7 7-7-7z" />
+    </svg>
+  );
+}

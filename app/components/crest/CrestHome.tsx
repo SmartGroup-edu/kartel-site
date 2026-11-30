@@ -9,24 +9,13 @@
  * bus 176 P1b (LCP < 2.5 s): the hero crest and the H1 are painted in the first frame — the intro is played by the hero
  * crest itself (CSS), the hero effects and the explorer crest wait until the page has loaded (afterLoad).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { latinMotto } from "../../lib/latin";
 import type { CrestHomeContent, CrestLang } from "../../content/crestHome";
-import { CrestImg, HERO_SIZES, LangSwitch, SignInIcon, Brand, Hatching, crestStyles as s } from "./CrestChrome";
+import { CrestImg, HERO_SIZES, LangSwitch, SignInIcon, Brand, Hatching, Orn, crestStyles as s } from "./CrestChrome";
 
-const SECTIONS = ["explore", "colours", "motto", "faq"] as const;
-
-/** The ornament divider at the top of a section, drawn on scroll. */
-function Orn() {
-  return (
-    <svg className={`${s.orn}`} data-orn="" viewBox="0 0 560 24" aria-hidden="true" focusable="false">
-      <path d="M0 12H226" /><path d="M560 12H334" />
-      <path d="M236 12c11-11 33-11 44 0s33 11 44 0" /><path d="M236 12c11 11 33 11 44 0s33-11 44 0" />
-      <path className={s.gem} d="M280 5l7 7-7 7-7-7z" />
-    </svg>
-  );
-}
+const SECTIONS = ["explore", "description", "colours", "motto", "faq"] as const;
 
 /** Runs `fn` once the page has loaded (the hero crest included) and the main thread is idle — never before the LCP.
  *  Returns a cancel function for the effect cleanup. */
@@ -43,7 +32,8 @@ function afterLoad(fn: () => void): () => void {
  *  hide anything (bus 176 P1b). */
 const BOOT = `(function(){var d=document.documentElement;d.setAttribute('data-crest-js','');try{if(!sessionStorage.getItem('kartel-intro')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.setAttribute('data-intro','');sessionStorage.setItem('kartel-intro','1')}}catch(e){}})()`;
 
-export default function CrestHome({ lang, content }: { lang: CrestLang; content: CrestHomeContent }) {
+/** `description`: the full text (CrestDescription, a server component, bus 179 A), placed between the explorer and the colours. */
+export default function CrestHome({ lang, content, description }: { lang: CrestLang; content: CrestHomeContent; description?: ReactNode }) {
   const { t, colours, faq, elements } = content;
   const signinHref = `/${lang}/family/signin`;
   const other: CrestLang = lang === "ru" ? "en" : "ru";
@@ -237,6 +227,7 @@ export default function CrestHome({ lang, content }: { lang: CrestLang; content:
                     <div className={s.k}><b>{el.roman}</b> · {elements[n - 1].roman}</div>
                     <h3>{el.label}</h3>
                     <p>{latinMotto(el.desc)}</p>
+                    <a className={s.more} href={`#ft-${el.id}`} data-more={el.id}>{t.readMore}</a>
                     <div className={s.pnav}>
                       <button type="button" onClick={() => pick((act + n - 1) % n, true)}>{t.prev}</button>
                       <button type="button" onClick={() => pick((act + 1) % n, true)}>{t.next}</button>
@@ -247,6 +238,8 @@ export default function CrestHome({ lang, content }: { lang: CrestLang; content:
             </div>
           </div>
         </section>
+
+        {description}
 
         <section className={`${s.s} ${s.d0}`} id="colours" aria-labelledby="colours-h">
           <Orn />

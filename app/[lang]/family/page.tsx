@@ -8,6 +8,8 @@ import { familyGateDecision, isFamilyAdmin, familyRole } from "@/app/lib/family-
 import { getOsNav } from "@/app/lib/family-os";
 import { childHome } from "@/app/lib/family-child";
 import { getPublishedMedia } from "@/app/lib/family-media";
+import { heritageNames } from "@/app/lib/family-heritage";
+import FamilyHeritageNames from "../../components/FamilyHeritageNames";
 import { FamilyGateNotice } from "../../components/FamilyGateNotice";
 import { typographDict, typographRuFields } from "@/app/lib/typograph.mjs";
 
@@ -248,6 +250,8 @@ export default async function FamilyPage({
   }
 
   const upperLang: "EN" | "RU" = locale === "en" ? "EN" : "RU";
+  // bus 179 B: the names, from the server env, only past the guard (and never for a child: childHome above sends them home).
+  const names = heritageNames();
 
   return (
     <>
@@ -258,6 +262,7 @@ export default async function FamilyPage({
       <FamilyClient
         lang={upperLang}
         nav={nav}
+        heritageNames={names ? <FamilyHeritageNames lang={upperLang} names={names} /> : undefined}
         // QA-158 N5: the written-down RU text is typographed at render; the editor's published media is what people typed, left as is.
         data={{ content: upperLang === "RU" ? typographDict(familyContent.RU) : familyContent.EN, nodes: HERITAGE_NODES, events: HERITAGE_EVENTS, media: await getPublishedMedia() }}
       />
