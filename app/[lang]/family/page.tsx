@@ -3,6 +3,7 @@ import { ogAlt, ogImagePath } from "@/app/lib/ogCard";
 import { notFound } from "next/navigation";
 import FamilyClient from "../../components/FamilyClient";
 import { familyPrivate } from "@/app/lib/family-private";
+import type { TreeNode } from "@/app/content/family";
 import { familyEnv } from "@/app/lib/family-env";
 import { familyGateDecision } from "@/app/lib/family-gate";
 import { getOsNav } from "@/app/lib/family-os";
@@ -72,143 +73,45 @@ export async function generateMetadata({
   };
 }
 
-function buildStructuredData(lang: Locale) {
+// bus 181 F4b (audit 180 C1): the Person/ItemList entries come from FAMILY_PRIVATE_JSON (fp.nodes) at request time, past the
+// guard — no family name is in the code. No env, no JSON-LD (the page returns before this is built).
+function buildStructuredData(lang: Locale, nodes: TreeNode[]) {
   const url = `https://kartel.org.uk/${lang}/family`;
   const home = `https://kartel.org.uk/${lang}`;
+  const en = lang === "en";
   return {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "BreadcrumbList",
         "itemListElement": [
-          {
-            "@type": "ListItem",
-            "position": 1,
-            "name": lang === "en" ? "Home" : "Главная",
-            "item": home,
-          },
-          {
-            "@type": "ListItem",
-            "position": 2,
-            "name": lang === "en" ? "Family" : "Семья",
-            "item": url,
-          },
+          { "@type": "ListItem", "position": 1, "name": en ? "Home" : "Главная", "item": home },
+          { "@type": "ListItem", "position": 2, "name": en ? "Family" : "Семья", "item": url },
         ],
       },
       {
         "@type": "CollectionPage",
         "@id": `${url}#page`,
         "name": pageMeta[lang].title,
-        "alternateName":
-          lang === "en" ? "Члены семьи Картель" : "Kartel Family Members",
-        "description":
-          lang === "en"
-            ? "Members of the Kartel family spanning three generations, based in London. A living line of continuity joined by name, memory, and legacy."
-            : "Члены семьи Картель, охватывающие три поколения, проживающие в Лондоне. Живая нить преемственности, связанная именем, памятью и наследием.",
+        "alternateName": en ? "Члены семьи Картель" : "Kartel Family Members",
+        "description": en
+          ? "Members of the Kartel family spanning three generations, based in London. A living line of continuity joined by name, memory, and legacy."
+          : "Члены семьи Картель, охватывающие три поколения, проживающие в Лондоне. Живая нить преемственности, связанная именем, памятью и наследием.",
         "url": url,
         "inLanguage": lang,
         "isPartOf": { "@id": "https://kartel.org.uk/#website" },
         "mainEntity": {
           "@type": "ItemList",
-          "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Piotr Kartel" },
-            { "@type": "ListItem", "position": 2, "name": "Valentina Kartel" },
-            { "@type": "ListItem", "position": 3, "name": "Igor Gor Kartel" },
-            { "@type": "ListItem", "position": 4, "name": "Diana Kartel" },
-            { "@type": "ListItem", "position": 5, "name": "Dominika Kartel" },
-            { "@type": "ListItem", "position": 6, "name": "Arina Kartel" },
-            { "@type": "ListItem", "position": 7, "name": "Igor Kaid Kartel" },
-            { "@type": "ListItem", "position": 8, "name": "Feliks Kartel" },
-          ],
+          "itemListElement": nodes.map((n, i) => ({ "@type": "ListItem", "position": i + 1, "name": en ? n.nameEN : n.nameRU })),
         },
       },
-      {
+      ...nodes.map((n) => ({
         "@type": "Person",
-        "name": "Igor Gor Kartel",
-        "alternateName": "Игорь Гор Картель",
-        "description":
-          lang === "en"
-            ? "Family representative in London. Present generation of the Kartel family."
-            : "Представитель семьи в Лондоне. Настоящее поколение семьи Картель.",
-        "url": url,
+        "name": en ? n.nameEN : n.nameRU,
+        "alternateName": en ? n.nameRU : n.nameEN,
+        "description": en ? n.roleEN : n.roleRU,
         "memberOf": { "@id": "https://kartel.org.uk/#organization" },
-      },
-      {
-        "@type": "Person",
-        "name": "Diana Kartel",
-        "alternateName": "Диана Картель",
-        "description":
-          lang === "en"
-            ? "Present generation of the Kartel family."
-            : "Настоящее поколение семьи Картель.",
-        "memberOf": { "@id": "https://kartel.org.uk/#organization" },
-      },
-      {
-        "@type": "Person",
-        "name": "Dominika Kartel",
-        "alternateName": "Доминика Картель",
-        "description":
-          lang === "en"
-            ? "Next generation of the Kartel family."
-            : "Следующее поколение семьи Картель.",
-        "memberOf": { "@id": "https://kartel.org.uk/#organization" },
-      },
-      {
-        "@type": "Person",
-        "name": "Arina Kartel",
-        "alternateName": "Арина Картель",
-        "description":
-          lang === "en"
-            ? "Next generation of the Kartel family."
-            : "Следующее поколение семьи Картель.",
-        "memberOf": { "@id": "https://kartel.org.uk/#organization" },
-      },
-      {
-        "@type": "Person",
-        "name": "Igor Kaid Kartel",
-        "alternateName": "Игорь Каид Картель",
-        "description":
-          lang === "en"
-            ? "Next generation of the Kartel family."
-            : "Следующее поколение семьи Картель.",
-        "memberOf": { "@id": "https://kartel.org.uk/#organization" },
-      },
-      {
-        "@type": "Person",
-        "name": "Feliks Kartel",
-        "alternateName": "Феликс Картель",
-        "description":
-          lang === "en"
-            ? "Next generation of the Kartel family."
-            : "Следующее поколение семьи Картель.",
-        "memberOf": { "@id": "https://kartel.org.uk/#organization" },
-      },
-      {
-        "@type": "Person",
-        "name": "Piotr Kartel",
-        "alternateName": "Пётр Картель",
-        "birthDate": "1955-02-08",
-        "deathDate": "2026-01-03",
-        "birthPlace": {
-          "@type": "Place",
-          "name": lang === "en" ? "Belarus" : "Беларусь",
-        },
-        "description":
-          lang === "en"
-            ? "Elder generation of the Kartel family. 1955–2026. In memoriam."
-            : "Старшее поколение семьи Картель. 1955–2026. Светлая память.",
-        "memberOf": { "@id": "https://kartel.org.uk/#organization" },
-      },
-      {
-        "@type": "Person",
-        "name": "Valentina Kartel",
-        "alternateName": "Валентина Картель",
-        "description":
-          lang === "en"
-            ? "Elder generation of the Kartel family."
-            : "Старшее поколение семьи Картель.",
-        "memberOf": { "@id": "https://kartel.org.uk/#organization" },
-      },
+      })),
     ],
   };
 }
@@ -257,7 +160,7 @@ export default async function FamilyPage({
     <CabinetShell lang={upperLang}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(buildStructuredData(locale)) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(buildStructuredData(locale, fp.nodes)).replace(/</g, "\\u003c") }}
       />
       <FamilyClient
         lang={upperLang}
