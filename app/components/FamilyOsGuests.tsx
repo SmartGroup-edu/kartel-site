@@ -22,7 +22,7 @@ const T = {
   RU: {
     title: "Гости — только чтение",
     intro: "Гость видит только разделы, которые ты откроешь, и ничего не может изменить: ни задач, ни событий, ни решений. У доступа есть срок — не дольше года. Людей семьи, детей, здоровье и личные документы гость не видит. Каждый вход и просмотр записываются в журнал, он хранится 12 месяцев.",
-    unread: "Список гостей сейчас не читается: Family OS не ответил. Попробуй позже.",
+    unread: "Список гостей сейчас не читается: семейный кабинет не ответил. Попробуй позже.",
     none: "Гостей пока нет.",
     section: { calendar: "Календарь", kodeks: "Документы и правила", companies: "Компании и проекты", review: "Обзор недели" } as Record<Section, string>,
     until: (d: string) => `доступ до ${d}`, ended: (d: string) => `срок закончился ${d}`, revoked: (d: string) => `отозван ${d}`,
@@ -39,7 +39,7 @@ const T = {
   EN: {
     title: "Guests — read only",
     intro: "A guest sees only the sections you open and cannot change anything: no tasks, events or decisions. Access has an end date — a year at most. A guest never sees the family's people, children, health or personal documents. Every sign-in and view is logged; the log is kept 12 months.",
-    unread: "The guest list cannot be read right now: Family OS did not answer. Try again later.",
+    unread: "The guest list cannot be read right now: the family area did not answer. Try again later.",
     none: "No guests yet.",
     section: { calendar: "Calendar", kodeks: "Documents and rules", companies: "Companies and projects", review: "Weekly review" } as Record<Section, string>,
     until: (d: string) => `access until ${d}`, ended: (d: string) => `ended ${d}`, revoked: (d: string) => `revoked ${d}`,

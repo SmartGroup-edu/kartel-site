@@ -34,7 +34,7 @@ test("routeClass: no ids, dates, numbers, queries or odd segments ever reach the
 test("family pages: not-found and error show «Код обращения» and log it; the edge gate forwards the route", () => {
   const nf = readFileSync("app/[lang]/family/not-found.tsx", "utf8");
   assert.match(nf, /newRef\(\)/); assert.match(nf, /console\.warn\(refLogLine\("not-found"/);
-  const er = readFileSync("app/[lang]/family/error.tsx", "utf8");
+  const er = readFileSync("app/components/FamilyErrorBody.tsx", "utf8"); // bus 181 F2: the body is shared with os/error.tsx
   assert.match(er, /refFromDigest\(/); assert.match(er, /Код обращения/);
   const px = readFileSync("proxy.ts", "utf8");
   assert.match(px, /x-family-route/);

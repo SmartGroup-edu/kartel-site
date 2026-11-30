@@ -18,7 +18,7 @@ test("menu: a child sees «Мой день» and «Календарь» only —
   }
   // an adult member keeps the full menu (bus 172 P6: + «Обзор недели» and «Компании и проекты»; bus 176: + «Реестр и KARTEL Core»)
   assert.equal(osShellNav({ lang: "RU", admin: false, os: true, member: true, child: false }).groups.flatMap((g) => g.items).length, 10);
-  const lay = src("app/[lang]/family/os/layout.tsx");
+  const lay = src("app/components/CabinetShell.tsx"); // bus 181 F2: the one cabinet shell decides for every cabinet page
   assert.match(lay, /child: state\.me\?\.kind === "child"/, "decided on the server, from Family OS");
 });
 
@@ -86,5 +86,5 @@ test("QA: a child's pages carry no dead-end links (Люди, Решения) and
   assert.match(cal, /canWrite=\{canWrite\} base=\{base\} child=\{child\} \/>/);
   assert.match(src("app/components/FamilyKodeks.tsx"), /\{councilLink && items\.length > 0 && <p className="mt-2"><Link prefetch=\{false\} href=\{councilHref\(lang\)\}/);
   assert.match(src("app/components/FamilyToday.tsx"), /items=\{recognitions\} councilLink=\{false\} \/>/);
-  assert.match(src("app/[lang]/family/os/page.tsx"), /child \? \(lang === "ru" \? "Мой день · Семейный кабинет" : "My day · Family area"\)/);
+  assert.match(src("app/[lang]/family/os/page.tsx"), /sectionTitle\(lang === "ru" \? "RU" : "EN", child \? "myDay" : "today"\)/);
 });

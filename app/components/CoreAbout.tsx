@@ -1,28 +1,31 @@
 "use client";
 
-import { useLangToggle, type Lang } from "./useLang";
+import type { Lang } from "./useLang";
 import { noDashLineStart } from "../lib/typography";
 import { H1, H2, PROSE, EYEBROW } from "../lib/typeScale";
-import SiteHeader from "./SiteHeader";
-import SiteFooter from "./SiteFooter";
+import RegistryTabs from "./RegistryTabs";
+import { typographDict } from "../lib/typograph.mjs";
+import { sectionName } from "../lib/family-os-shell.mjs";
 import FadeInSection from "./FadeInSection";
 import { coreAboutContent } from "../content/coreAbout";
 
+// bus 181 F2: the RU copy is typographed (no hanging prepositions, NBSP), as on every other cabinet page.
+const coreAboutContentRU = typographDict(coreAboutContent.RU);
+
 export default function CoreAbout({ lang }: { lang: Lang }) {
-  const toggleLang = useLangToggle(lang);
-  const c = coreAboutContent[lang];
+  const c = lang === "RU" ? coreAboutContentRU : coreAboutContent.EN;
 
   return (
     <>
-      <SiteHeader lang={lang} toggleLang={toggleLang} />
-
-      <main id="main" className="mx-auto w-full min-w-0 max-w-3xl px-4 pb-20 pt-12 sm:px-6 lg:px-10 lg:pt-20">
+      {/* bus 181 F2 (audit 180 H2): the cabinet shell around this page carries the menu, the language and «Выйти». */}
+      <div className="w-full min-w-0 max-w-3xl">
+        <RegistryTabs lang={lang} />
         <FadeInSection>
           <header>
-            <p className={EYEBROW}>{c.eyebrow}</p>
-            <h1 className={`mt-3 ${H1}`}>
-              {c.title}
-            </h1>
+            <p className={EYEBROW}>{sectionName(lang, "registry")}</p>
+            <h1 className={`mt-3 ${H1}`}>{sectionName(lang, "core")}</h1>
+            {/* bus 181 F2 (M1): the H1 is the tab's name; the one-line summary follows it. */}
+            <p className="mt-4 font-serif text-[22px] leading-[1.25] text-[var(--foreground)] lg:text-[26px]">{c.title}</p>
             <p className={`mt-6 max-w-[68ch] ${PROSE}`}>{noDashLineStart(c.lede)}</p>
           </header>
         </FadeInSection>
@@ -54,9 +57,8 @@ export default function CoreAbout({ lang }: { lang: Lang }) {
             </div>
           </section>
         </FadeInSection>
-      </main>
+      </div>
 
-      <SiteFooter motto={c.motto} copy={c.copy} contactEmail={null} />
     </>
   );
 }

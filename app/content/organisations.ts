@@ -5,8 +5,6 @@
 
 export const organisationsContent = {
   EN: {
-    motto: "Virtus et Potestas",
-    copy: "KARTEL Core · public registry of the federation",
     metaTitle: "Organisations",
     metaDescription:
       "Canonical institutions of the KARTEL ecosystem — CEA CIC, Znaniye, Baltica and Russian Online with EUREKA — each with a readable organisation code.",
@@ -28,11 +26,9 @@ export const organisationsContent = {
     campusesHref: "/en/registry/campuses",
     campusesLinkLabel: "Open Campuses",
     publicNote:
-      "Public registry — canonical codes, names and hierarchy only. No operational data, no internal identifiers, no personal data. Those live in the access-controlled internal surface, never here.",
+      "Canonical codes, names and hierarchy only. No operational data, no internal identifiers, no personal data. Those live in the access-controlled internal surface, never here.",
   },
   RU: {
-    motto: "Virtus et Potestas",
-    copy: "Ядро KARTEL · публичный реестр федерации",
     metaTitle: "Организации",
     metaDescription:
       "Канонические учреждения экосистемы KARTEL — CEA CIC, «Знание», «Балтика» и «Русский Онлайн с ЭВРИКОЙ» — у каждого свой читаемый код организации.",
@@ -54,6 +50,6 @@ export const organisationsContent = {
     campusesHref: "/ru/registry/campuses",
     campusesLinkLabel: "Открыть «Кампусы»",
     publicNote:
-      "Публичный реестр — только канонические коды, названия и иерархия. Без операционных данных, без внутренних идентификаторов, без персональных данных. Они находятся во внутреннем контуре с контролем доступа, не здесь.",
+      "Только канонические коды, названия и иерархия. Без операционных данных, без внутренних идентификаторов, без персональных данных. Они находятся во внутреннем контуре с контролем доступа, не здесь.",
   },
 } as const;

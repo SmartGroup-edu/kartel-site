@@ -27,37 +27,13 @@ const PRIMARY = {
   ],
 } as const;
 
-const REGISTRY_SECTIONS = {
-  EN: [
-    { label: "Overview", path: "registry" },
-    { label: "Layers", path: "registry/layers" },
-    { label: "Organisations", path: "registry/organisations" },
-    { label: "Campuses", path: "registry/campuses" },
-    { label: "Federation map", path: "registry/federation" },
-    { label: "Projects", path: "registry/projects" },
-  ],
-  RU: [
-    { label: "Обзор", path: "registry" },
-    { label: "Слои", path: "registry/layers" },
-    { label: "Организации", path: "registry/organisations" },
-    { label: "Кампусы", path: "registry/campuses" },
-    { label: "Карта федерации", path: "registry/federation" },
-    { label: "Проекты", path: "registry/projects" },
-  ],
-} as const;
-
 const build = (lang: Lang, items: readonly { label: string; path: string }[]): NavItem[] =>
   items.map((i) => ({ label: i.label, href: `/${lang.toLowerCase()}${i.path ? `/${i.path}` : ""}` }));
 
 export const primaryNav = (lang: Lang): NavItem[] => build(lang, PRIMARY[lang]);
 
-/** Family area header (/family): the one site menu plus Sign out. The coat of arms is a section of the
- *  public home page since R0's decision of 2026-11-14 (/family/crest → 308 to /{lang}). */
-export const familyNav = (lang: Lang): NavItem[] => [
-  ...primaryNav(lang),
-  { label: lang === "RU" ? "Выйти" : "Sign out", href: "/api/family-auth/logout", post: true },
-];
-export const registryNav = (lang: Lang): NavItem[] => build(lang, REGISTRY_SECTIONS[lang]);
+// bus 181 F2 (audit 180 H2): the family area and the registry have no site header of their own any more — they render
+// inside the cabinet shell (FamilyOsShell), which carries their menu, «Выйти» and the registry's tab row (RegistryTabs).
 
 /** The single item whose href is the longest prefix of `pathname` — so /en/registry/projects
  *  marks "Projects", not "Registry" as well. */

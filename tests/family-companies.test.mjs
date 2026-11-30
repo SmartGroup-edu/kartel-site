@@ -62,8 +62,10 @@ test("the page: server-side registry, no sparkline, no mockup companies or figur
 
 test("P6 acceptor QA: the subtitle says the family runs the projects, not that it owns them (as on the P5 home)", () => {
   const c = code("app/components/FamilyCompanies.tsx");
-  assert.ok(c.includes("Проекты из публичного реестра KARTEL и компании, которые ведёт семья"));
-  assert.ok(c.includes("Projects from the public KARTEL registry and the companies the family runs"));
+  // bus 181 F2 (audit 180 M2): the registry is members-only, so it is no longer called public.
+  assert.ok(c.includes("Проекты из реестра KARTEL и компании, которые ведёт семья"));
+  assert.ok(c.includes("Projects from the KARTEL registry and the companies the family runs"));
+  assert.doesNotMatch(c, /публичн|the public KARTEL registry/);
   assert.ok(!c.includes("Проекты семьи по") && !c.includes("The family's projects"));
 });
 

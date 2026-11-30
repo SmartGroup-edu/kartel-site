@@ -8,6 +8,7 @@ import FamilyOsDown from "@/app/components/FamilyOsDown";
 import { OS_DOWN_TITLE } from "@/app/lib/family-os-down";
 import { childHome } from "@/app/lib/family-child";
 import { weekDays, weekTasks, weekBirthdays } from "@/app/lib/family-week.mjs";
+import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
 
 // «Неделя семьи · PDF» (bus 84/97 item 5): one A4 sheet for the council and the fridge, printed by the browser
 // («Сохранить как PDF»). Built only from what THIS viewer may already see. No documents, health, notes or
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
-  return { title: lang === "ru" ? "Неделя семьи · Семейный кабинет" : "Family week · Family area", robots: { index: false, follow: false } };
+  return { title: sectionTitle(lang === "ru" ? "RU" : "EN", "calendar", lang === "ru" ? "Неделя семьи" : "Family week"), robots: { index: false, follow: false } };
 }
 
 export default async function FamilyWeekPage({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<{ rec?: string }> }) {

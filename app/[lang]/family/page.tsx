@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import FamilyClient from "../../components/FamilyClient";
 import { familyContent, FAMILY_TREE_NODES, FAMILY_TIMELINE_EVENTS } from "@/app/content/family-private";
 import { familyEnv } from "@/app/lib/family-env";
-import { familyGateDecision, isFamilyAdmin, familyRole } from "@/app/lib/family-gate";
+import { familyGateDecision } from "@/app/lib/family-gate";
 import { getOsNav } from "@/app/lib/family-os";
 import { childHome } from "@/app/lib/family-child";
 import { getPublishedMedia } from "@/app/lib/family-media";
@@ -12,6 +12,8 @@ import { heritageNames } from "@/app/lib/family-heritage";
 import FamilyHeritageNames from "../../components/FamilyHeritageNames";
 import { FamilyGateNotice } from "../../components/FamilyGateNotice";
 import { typographDict, typographRuFields } from "@/app/lib/typograph.mjs";
+import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
+import CabinetShell from "@/app/components/CabinetShell";
 
 const HERITAGE_NODES = typographRuFields(FAMILY_TREE_NODES), HERITAGE_EVENTS = typographRuFields(FAMILY_TIMELINE_EVENTS);
 
@@ -24,13 +26,13 @@ type Locale = (typeof LOCALES)[number];
 const pageMeta: Record<Locale, { title: string; description: string; ogDescription: string; keywords: string[] }> = {
   // No personal names here (R0 2026-11-14): metadata is emitted before the page guard runs.
   en: {
-    title: "Heritage · Family area",
+    title: sectionTitle("EN", "heritage"),
     description: "Members of the Kartel family. A living line of continuity joined by name, memory, and legacy.",
     ogDescription: "Members of the Kartel family. A living line of continuity joined by name, memory, and legacy.",
     keywords: ["Kartel family", "Kartel family London"],
   },
   ru: {
-    title: "Наследие · Семейный кабинет",
+    title: sectionTitle("RU", "heritage"),
     description: "Члены семьи Картель. Живая нить преемственности, связанная именем, памятью и наследием.",
     ogDescription: "Члены семьи Картель. Живая нить преемственности, связанная именем, памятью и наследием.",
     keywords: ["семья Картель", "семья Картель Лондон"],
@@ -228,17 +230,17 @@ export default async function FamilyPage({
   // unapproved requests; this guarantees the page NEVER renders PII without an approved
   // session even if the edge is bypassed. Return-based (not redirect()) because a
   // Server-Component redirect() does not reliably abort a force-dynamic render here.
-  let nav = { admin: false, editor: false, os: false, member: false };
+  let nav = { member: false };
   if (familyEnv.gateOn()) {
     const { decision, session } = await familyGateDecision();
     if (decision !== "allow") return <FamilyGateNotice lang={locale} returnTo={`/${lang}/family`} ttlMinutes={familyEnv.linkTtlMinutes()} />;
-    // The family sub-nav and the "Today in the family" entry need to know who this is (bus 63).
+    // The "Today in the family" entry needs to know who this is (bus 63); the menu is the cabinet shell's.
     if (session) {
-      const { me, ...os } = await getOsNav(session);
+      const { me, member } = await getOsNav(session);
       // bus 173: a child's family area is «Мой день» and «Календарь» (bus 172 P3) — the heritage page is not in their
       // menu, and its address sends them home too, on the server, before anything of it renders.
       childHome(lang, me);
-      nav = { admin: isFamilyAdmin(session.cpifSubjectId), editor: familyRole(session.cpifSubjectId) === "editor", ...os };
+      nav = { member };
     }
   }
 
@@ -246,8 +248,9 @@ export default async function FamilyPage({
   // bus 179 B: the names, from the server env, only past the guard (and never for a child: childHome above sends them home).
   const names = heritageNames();
 
+  // bus 181 F2 (audit 180 H2): inside the one cabinet shell — the sidebar, ⌘K and «Выйти», as on every cabinet page.
   return (
-    <>
+    <CabinetShell lang={upperLang}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(buildStructuredData(locale)) }}
@@ -259,6 +262,6 @@ export default async function FamilyPage({
         // QA-158 N5: the written-down RU text is typographed at render; the editor's published media is what people typed, left as is.
         data={{ content: upperLang === "RU" ? typographDict(familyContent.RU) : familyContent.EN, nodes: HERITAGE_NODES, events: HERITAGE_EVENTS, media: await getPublishedMedia() }}
       />
-    </>
+    </CabinetShell>
   );
 }

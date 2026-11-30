@@ -4,8 +4,6 @@
 
 export const campusesContent = {
   EN: {
-    motto: "Virtus et Potestas",
-    copy: "KARTEL Core · public registry of the federation",
     metaTitle: "Campuses",
     metaDescription:
       "Accredited operating centres of the KARTEL ecosystem — Znaniye Stratford, Chelsea, Ealing and Baltica Leeds — each with a readable campus code.",
@@ -23,11 +21,9 @@ export const campusesContent = {
     venueNote:
       "Campus ≠ Venue. A campus is the accredited centre itself (school-tier). A venue is a physical room, hall or building below it. Only accredited centres are registered here.",
     publicNote:
-      "Public registry — canonical codes, locations and institution only. No operational data, no internal identifiers, no personal data. Those live in the access-controlled internal surface, never here.",
+      "Canonical codes, locations and institution only. No operational data, no internal identifiers, no personal data. Those live in the access-controlled internal surface, never here.",
   },
   RU: {
-    motto: "Virtus et Potestas",
-    copy: "Ядро KARTEL · публичный реестр федерации",
     metaTitle: "Кампусы",
     metaDescription:
       "Аккредитованные центры экосистемы KARTEL — «Знание» Стратфорд, Челси, Илинг и «Балтика» Лидс — у каждого свой читаемый код кампуса.",
@@ -45,6 +41,6 @@ export const campusesContent = {
     venueNote:
       "Кампус ≠ Площадка (Venue). Кампус — это сам аккредитованный центр (уровень школы). Площадка — физическое помещение, зал или здание ниже него. Здесь регистрируются только аккредитованные центры.",
     publicNote:
-      "Публичный реестр — только канонические коды, локации и учреждение. Без операционных данных, без внутренних идентификаторов, без персональных данных. Они находятся во внутреннем контуре с контролем доступа, не здесь.",
+      "Только канонические коды, локации и учреждение. Без операционных данных, без внутренних идентификаторов, без персональных данных. Они находятся во внутреннем контуре с контролем доступа, не здесь.",
   },
 } as const;

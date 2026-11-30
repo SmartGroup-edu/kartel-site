@@ -4,15 +4,13 @@
 
 export const registryContent = {
   EN: {
-    motto: "Virtus et Potestas",
-    copy: "KARTEL Core · public registry of the federation",
     metaTitle: "KARTEL Core Registry",
     metaDescription:
       "The official registry of the KARTEL federation: canonical layers, each project's federation status and the Federation integration gate.",
     eyebrow: "KARTEL Core",
     title: "KARTEL Core Registry",
     intro:
-      "The public record of the KARTEL federation. KARTEL Core owns the canonical layers; platforms consume or steward them. This registry observes — it is not a workflow, a database, or a runtime dependency.",
+      "The KARTEL federation's record, for the family. KARTEL Core owns the canonical layers; platforms consume or steward them. This registry observes — it is not a workflow, a database, or a runtime dependency.",
     sections: {
       layers: "Canonical layers",
       layersNote: "Owned by KARTEL Core. One identity. One geography. Contracts define the rest.",
@@ -29,18 +27,16 @@ export const registryContent = {
       campus: "Campus", events: "Events", audit: "Audit",
     },
     publicNote:
-      "Public registry — status and architecture only. Operational detail, reconciliation, and any personal data live in the access-controlled internal surface, never here.",
+      "Status and architecture only. Operational detail, reconciliation, and any personal data live in the access-controlled internal surface, never here.",
   },
   RU: {
-    motto: "Virtus et Potestas",
-    copy: "Ядро KARTEL · публичный реестр федерации",
     metaTitle: "Реестр Ядра KARTEL",
     metaDescription:
       "Официальный реестр федерации KARTEL: канонические слои, статус каждого проекта в федерации и Шлюз интеграции.",
     eyebrow: "Ядро KARTEL",
     title: "Реестр Ядра KARTEL",
     intro:
-      "Публичная запись федерации KARTEL. Ядро KARTEL владеет каноническими слоями; платформы их потребляют или обслуживают. Реестр только фиксирует состояние — это не рабочий процесс, не база данных и не зависимость, от которой работают платформы.",
+      "Запись федерации KARTEL для семьи. Ядро KARTEL владеет каноническими слоями; платформы их потребляют или обслуживают. Реестр только фиксирует состояние — это не рабочий процесс, не база данных и не зависимость, от которой работают платформы.",
     sections: {
       layers: "Канонические слои",
       layersNote: "Принадлежат Ядру KARTEL. Одна идентичность. Одна география. Остальное задают контракты.",
@@ -57,6 +53,6 @@ export const registryContent = {
       campus: "Кампус", events: "События", audit: "Аудит",
     },
     publicNote:
-      "Публичный реестр — только статус и архитектура. Операционные детали, сверка и любые персональные данные находятся во внутреннем контуре с контролем доступа, не здесь.",
+      "Только статус и архитектура. Операционные детали, сверка и любые персональные данные находятся во внутреннем контуре с контролем доступа, не здесь.",
   },
 } as const;

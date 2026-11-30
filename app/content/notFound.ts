@@ -20,24 +20,20 @@ export const notFoundText = {
 export type NotFoundLang = keyof typeof notFoundText;
 
 /** Family OS (bus 97 item 6): the gate answers «not found» for pages a member may not see, so the copy
- *  says both; a reference code ties the report to one server log line. «Ты», as everywhere in Family OS. */
+ *  says both; a reference code ties the report to one server log line. «Ты», as everywhere in Family OS.
+ *  bus 181 F2 (L3): the message is the page's H1, so it ends without a full stop in both languages; the buttons take
+ *  the section names from family-os-shell.mjs. */
 export const familyRefText = {
   en: {
-    message: "This page does not exist, or it is not open to you.",
-    hint: "If you think it should be, tell the family admin and give this code:",
+    message: "This page does not exist, or it is not open to you",
+    hint: "If you think it should be, tell the head of the family and give this code:",
     error: "Something went wrong on this page. Please try again; if it happens again, give this code:",
     code: "Reference code",
-    home: "Today",
-    myDay: "My day",
-    heritage: "Heritage",
   },
   ru: {
-    message: "Такой страницы нет, или она тебе недоступна.",
-    hint: "Если она должна открываться, напиши владельцу семейного раздела и назови код:",
+    message: "Такой страницы нет, или она тебе недоступна",
+    hint: "Если она должна открываться, напиши главе семьи и назови код:",
     error: "На этой странице что-то пошло не так. Попробуй ещё раз; если повторится — назови код:",
     code: "Код обращения",
-    home: "Сегодня",
-    myDay: "Мой день",
-    heritage: "Наследие",
   },
 } as const;

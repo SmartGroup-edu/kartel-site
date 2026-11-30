@@ -51,7 +51,7 @@ test("Кодекс page: crest thumbnails, motto at the end, the approved status
   assert.match(src("app/components/FamilyToday.tsx"), /<TodayPrinciple /);
   assert.match(src("app/components/FamilyCouncil.tsx"), /<CouncilPrinciple /);
   assert.match(src("app/components/FamilyClient.tsx"), /data-kodeks-entry=""[\s\S]*family\/os\/kodeks|family\/os\/kodeks[\s\S]*data-kodeks-entry=""/);
-  assert.doesNotMatch(src("app/content/siteNav.ts") + src("app/lib/family-nav.mjs"), /kodeks/, "no tab for the Кодекс in the old sub-nav (bus 84)");
+  assert.doesNotMatch(src("app/content/siteNav.ts"), /kodeks/, "no tab for the Кодекс in the site menu (bus 84; the old sub-nav is gone, bus 181 F2)");
   // bus 171 (mockup v5, R0 26.11): the shell lists it under «Семья» as «Документы и правила» — the word «Кодекс» stays off the menu
   assert.match(src("app/lib/family-os-shell.mjs"), /kodeks: "Документы и правила"/);
   assert.doesNotMatch(k, /likes|leaderboard|рейтинг|лайк/i, "no likes or rankings");

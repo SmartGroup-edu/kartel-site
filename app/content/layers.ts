@@ -4,8 +4,6 @@
 
 export const layersContent = {
   EN: {
-    motto: "Virtus et Potestas",
-    copy: "KARTEL Core · public registry of the federation",
     metaTitle: "Layers",
     metaDescription:
       "The four canonical layers of the KARTEL ecosystem — identity, geography, organisation and federation — with owner, steward, consumers and status.",
@@ -24,11 +22,9 @@ export const layersContent = {
       note: "Change note",
     },
     publicNote:
-      "Public registry — status and architecture only. Operational detail and any personal data live in the access-controlled internal surface, never here.",
+      "Status and architecture only. Operational detail and any personal data live in the access-controlled internal surface, never here.",
   },
   RU: {
-    motto: "Virtus et Potestas",
-    copy: "Ядро KARTEL · публичный реестр федерации",
     metaTitle: "Слои",
     metaDescription:
       "Четыре канонических слоя экосистемы KARTEL — идентичность, география, организация и федерация — с владельцем, стюардом, потребителями и статусом.",
@@ -47,6 +43,6 @@ export const layersContent = {
       note: "Изменение",
     },
     publicNote:
-      "Публичный реестр — только статус и архитектура. Операционные детали и любые персональные данные — во внутреннем контуре с контролем доступа, не здесь.",
+      "Только статус и архитектура. Операционные детали и любые персональные данные — во внутреннем контуре с контролем доступа, не здесь.",
   },
 } as const;

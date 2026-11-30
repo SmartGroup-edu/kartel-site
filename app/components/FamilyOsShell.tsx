@@ -4,7 +4,8 @@
  * The Family OS app shell (bus 171, mockup v5 approved by R0 26.11): a light 248 px sidebar on desktop (brand, «Поиск и
  * команды ⌘K», the sections in four groups, the viewer with theme, language and sign-out), and below 900 px a top bar
  * plus a bottom tab bar (Сегодня · Задачи · Календарь · Решения); the other sections open from the top bar's menu.
- * Rendered once by app/[lang]/family/os/layout.tsx around every Family OS page. Which sections exist is decided on the
+ * Rendered by CabinetShell (app/components/CabinetShell.tsx) around every page of the cabinet: Family OS
+ * (app/[lang]/family/os/layout.tsx), «Наследие» and its editor, KARTEL Core and the registry, and the cabinet 404. Which sections exist is decided on the
  * server (osShellNav); this file only draws them. ⌘K is navigation and search over the sections, plus the theme
  * commands «Тема: светлая / тёмная / как в системе» (bus 176 P2). `theme` is the cookie the server read: the shell
  * carries it as data-theme, so the first HTML is already in the chosen theme (app/globals.css).
@@ -18,7 +19,7 @@ import ThemeToggle from "./ThemeToggle";
 import { useTheme, type Theme } from "./useTheme";
 import SkipToContent from "./SkipToContent";
 import { useLangToggle } from "./useLang";
-import { osShellNav, activeOsSection, searchSections } from "../lib/family-os-shell.mjs";
+import { osShellNav, activeOsSection, searchSections, ROLE_NAMES } from "../lib/family-os-shell.mjs";
 import { guestBarText, guestHome } from "../lib/family-guest.mjs";
 import { tx } from "../lib/typograph.mjs";
 
@@ -44,7 +45,7 @@ const T = {
     commands: "Команды", current: "выбрана",
     theme: { light: "Тема: светлая", dark: "Тема: тёмная", system: "Тема: как в системе" },
     close: "Закрыть", signOut: "Выйти", lang: "EN — переключить язык на английский", langShort: "EN",
-    role: { owner: "Владелец", editor: "Редактор", member: "Член семьи", child: "Ребёнок", guest: "Гость · только чтение" }, badge: (n: number) => `открытых задач: ${n}`,
+    role: ROLE_NAMES.RU, badge: (n: number) => `открытых задач: ${n}`,
     myPage: (n: string) => `${n} — моя страница`,
   },
   EN: {
@@ -53,7 +54,7 @@ const T = {
     commands: "Commands", current: "current",
     theme: { light: "Theme: light", dark: "Theme: dark", system: "Theme: match system" },
     close: "Close", signOut: "Sign out", lang: "RU — switch language to Russian", langShort: "RU",
-    role: { owner: "Owner", editor: "Editor", member: "Family member", child: "Child", guest: "Guest · read only" }, badge: (n: number) => `open tasks: ${n}`,
+    role: ROLE_NAMES.EN, badge: (n: number) => `open tasks: ${n}`,
     myPage: (n: string) => `${n} — my page`,
   },
 } as const;
@@ -115,6 +116,8 @@ function MeBlock({ me, lang, theme }: { me: OsShellMe; lang: Lang; theme: Theme 
         <ThemeToggle placement="up" initial={theme} />
         <button type="button" onClick={toggleLang} aria-label={t.lang} className="inline-flex h-11 w-9 items-center justify-center rounded-md text-[13px] font-semibold text-[var(--accent)] hover:opacity-80">{t.langShort}</button>
         <form method="post" action="/api/family-auth/logout" className="contents">
+          {/* bus 181 F2 (audit 180 L11): the language travels with the form, not in the Referer (which privacy settings drop). */}
+          <input type="hidden" name="lang" value={lang === "EN" ? "en" : "ru"} />
           <button type="submit" aria-label={t.signOut} title={t.signOut} className="inline-flex h-11 w-9 items-center justify-center rounded-md text-[var(--text-secondary)] hover:text-[var(--foreground)]">
             <LogOut aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.8} />
           </button>

@@ -189,7 +189,7 @@ describe("KARTEL Core and the registry are family-only (bus 176 P1)", () => {
   test("the edge sends them through the family gate: no session → 307 to sign-in with returnTo", () => {
     assert.match(proxy, /if \(\/\^\\\/\(en\|ru\)\\\/\(core\|registry\)\(\\\/\|\$\)\/\.test\(pathname\)\) \{/);
     assert.match(proxy, /return noindex\(await familyEdgeGate\(request, pathname, "business"\)\);/);
-    assert.match(proxy, /if \(!token\) return NextResponse\.redirect\(signin\);/);
+    assert.match(proxy, /if \(!s\) return NextResponse\.redirect\(signin\); \/\/ no, invalid or expired session/);
     assert.match(proxy, /if \(area === "business"\) \{\s*if \(os\.state === "ok" && os\.child\) return NextResponse\.redirect/);
   });
   test("never indexed, and the sitemap lists only /en and /ru", () => {
@@ -239,7 +239,8 @@ describe("KARTEL Core and the registry are family-only (bus 176 P1)", () => {
     for (const c of chunks) assert.doesNotMatch(src(`.next/static/chunks/${c}`), /Разделы реестра|Registry sections|Карта федерации|Federation map/, c);
   });
   test("they sit in the cabinet's «Бизнес» group as «Реестр и KARTEL Core»", () => {
-    assert.match(src("app/lib/family-os-shell.mjs"), /business\.push\(item\("companies"\), \{ id: "registry", href: `\/\$\{lang === "EN" \? "en" : "ru"\}\$\{REGISTRY_PATH\}`, label: t\.registry \}\);/);
+    // bus 181 F2 acceptor: after «Компании и проекты» when there is one, and for every approved viewer but a child
+    assert.match(src("app/lib/family-os-shell.mjs"), /business\.push\(item\("companies"\)\);\n  \}\n(?:  \/\/.*\n)*  business\.push\(\{ id: "registry", href: `\/\$\{lang === "EN" \? "en" : "ru"\}\$\{REGISTRY_PATH\}`, label: t\.registry \}\);/);
   });
 });
 

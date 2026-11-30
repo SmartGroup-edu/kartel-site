@@ -21,20 +21,24 @@ import FamilyPasskeys from "./FamilyPasskeys";
 import { addedSensitive, confirmGrantText } from "../lib/family-access.mjs";
 import FamilyOsGuests from "./FamilyOsGuests";
 import type { OsGuests } from "../lib/family-os";
+import { ROLE_NAMES } from "../lib/family-os-shell.mjs";
+
+/** bus 181 F2 (L2): the page map's role names, in the sentence case «Анна — глава семьи». */
+const roleNames = (L: Lang) => Object.fromEntries(Object.entries(ROLE_NAMES[L]).map(([k, v]) => [k, L === "RU" ? v.charAt(0).toLocaleLowerCase("ru") + v.slice(1) : v.charAt(0).toLowerCase() + v.slice(1)])) as Record<string, string>;
 
 type Lang = "EN" | "RU";
 const SCOPES: OsScope[] = ["routines", "health", "education", "documents"];
 const T = {
   EN: {
     title: "Access and security", jump: "On this page", rulesTab: "Rules", withUs: "Who is with us", intro: "Who sees what, and how everyone signs in.",
-    roles: "Roles", roleName: { owner: "owner", editor: "heritage editor", member: "family member", child: "child" } as Record<string, string>,
-    sees: { owner: "Everything, including access and security", editor: "Like a family member, plus the heritage editor — every change waits for the owner", parent: "Today, tasks, calendar, decisions, people, documents; decides the children's queue and approves the plan", relative: (x: string) => `Today, tasks, calendar, decisions, people, documents; for ${x}`, adult: "Today, tasks, calendar, decisions, people, documents and rules", child: "My day and the calendar" } as const,
+    roles: "Roles", roleName: roleNames("EN"),
+    sees: { owner: "Everything, including access and security", editor: "Like a family member, plus the heritage editor — every change waits for the head of the family", parent: "Today, tasks, calendar, decisions, people, documents; decides the children's queue and approves the plan", relative: (x: string) => `Today, tasks, calendar, decisions, people, documents; for ${x}`, adult: "Today, tasks, calendar, decisions, people, documents and rules", child: "My day and the calendar" } as const,
     noGuest: "Guests read only the sections you open, until a date you set: see «Guests» below.", guests: "Guests",
-    signin: "Sign-in and protection", readOnly: "Read only: these are set when the site is deployed.",
+    signin: "Sign-in and protection", readOnly: "View only: these are set in the site's settings, and the head of the family changes them.",
     pkOn: "Passkey (Face ID / Touch ID)", pkOnHint: (n: number | null, of: number | null) => (n !== null && of !== null ? `The main way in · ${n} of ${of} have one` : "The main way in"), pkOffHint: "Not switched on yet",
     code: "A letter with a link and a 6-digit code", codeHint: "The fallback, always on", on: "on", off: "off",
     letter: "Morning letter", letterHint: "Each person sets their own time on their page",
-    last: "Latest sign-in", lastHint: (n: string, d: string) => `${n} · ${d}`, lastNone: "No one has signed in yet", never: (n: number) => `${n} not signed in yet`, datesOnly: "Family OS keeps the day only — not the time or the device.",
+    last: "Latest sign-in", lastHint: (n: string, d: string) => `${n} · ${d}`, lastNone: "No one has signed in yet", never: (n: number) => `${n} not signed in yet`, datesOnly: "The family area keeps the day only — not the time or the device.",
     people: "People", adult: "Adult", child: "Child", edit: "Edit", save: "Save", cancel: "Cancel", nameEn: "Name (English)", nameRu: "Name (Russian)", email: "Email", kind: "Role",
     addPerson: "Add a person", add: "Add", grants: "Guardians and access", noGrants: "No guardians yet.", guardian: "Guardian", relation: "Relation",
     rel: { parent: "Parent", relative: "Relative" }, scope: { routines: "Routines", health: "Health", education: "School", documents: "Documents" },
@@ -43,14 +47,14 @@ const T = {
   },
   RU: {
     title: "Доступ и безопасность", jump: "На этой странице", rulesTab: "Правила", withUs: "Кто уже с нами", intro: "Кто что видит и как входит.",
-    roles: "Роли", roleName: { owner: "владелец", editor: "редактор наследия", member: "член семьи", child: "ребёнок" } as Record<string, string>,
-    sees: { owner: "Всё, включая доступ и безопасность", editor: "Как член семьи, плюс редактор наследия — каждая правка ждёт владельца", parent: "Сегодня, задачи, календарь, решения, люди, документы; решает очередь детей и утверждает план", relative: (x: string) => `Сегодня, задачи, календарь, решения, люди, документы; доступ: ${x}`, adult: "Сегодня, задачи, календарь, решения, люди, документы и правила", child: "Мой день и календарь" } as const,
+    roles: "Роли", roleName: roleNames("RU"),
+    sees: { owner: "Всё, включая доступ и безопасность", editor: "Как член семьи, плюс редактор наследия — каждая правка ждёт главу семьи", parent: "Сегодня, задачи, календарь, решения, люди, документы; решает очередь детей и утверждает план", relative: (x: string) => `Сегодня, задачи, календарь, решения, люди, документы; доступ: ${x}`, adult: "Сегодня, задачи, календарь, решения, люди, документы и правила", child: "Мой день и календарь" } as const,
     noGuest: "Гость читает только открытые тобой разделы и только до выбранной даты: ниже, в «Гости».", guests: "Гости",
-    signin: "Вход и защита", readOnly: "Только просмотр: это настраивается при выпуске сайта.",
+    signin: "Вход и защита", readOnly: "Только просмотр: это задаётся в настройках сайта, меняет глава семьи.",
     pkOn: "Ключ доступа (Face ID / Touch ID)", pkOnHint: (n: number | null, of: number | null) => (n !== null && of !== null ? `Основной способ входа · есть у ${n} из ${of}` : "Основной способ входа"), pkOffHint: "Пока не включён",
     code: "Письмо со ссылкой и 6-значным кодом", codeHint: "Запасной способ, включён всегда", on: "вкл.", off: "выкл.",
     letter: "Утреннее письмо", letterHint: "Время каждый выбирает на своей странице",
-    last: "Последний вход", lastHint: (n: string, d: string) => `${n} · ${d}`, lastNone: "Пока никто не входил", never: (n: number) => `ещё не входили: ${n}`, datesOnly: "Family OS хранит только день входа — без времени и устройства.",
+    last: "Последний вход", lastHint: (n: string, d: string) => `${n} · ${d}`, lastNone: "Пока никто не входил", never: (n: number) => `ещё не входили: ${n}`, datesOnly: "Семейный кабинет хранит только день входа — без времени и устройства.",
     people: "Люди", adult: "Взрослый", child: "Ребёнок", edit: "Изменить", save: "Сохранить", cancel: "Отмена", nameEn: "Имя (латиницей)", nameRu: "Имя (кириллицей)", email: "Почта", kind: "Роль",
     addPerson: "Добавить человека", add: "Добавить", grants: "Опекуны и доступ", noGrants: "Опекунов пока нет.", guardian: "Опекун", relation: "Кем приходится",
     rel: { parent: "Родитель", relative: "Родственник" }, scope: { routines: "Распорядок", health: "Здоровье", education: "Учёба", documents: "Документы" },

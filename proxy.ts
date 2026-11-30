@@ -10,6 +10,7 @@ import { childMayOpenPath } from "@/app/lib/family-os-shell.mjs";
 import { guestLookup, guestHome, guestMayOpenPath, guestSectionOfPath } from "@/app/lib/family-guest.mjs";
 import { verifyConsoleToken, consoleAdmins } from "@/app/lib/console-auth.mjs";
 import { ENDED_PARAM } from "@/app/lib/family-ended";
+import { safeReturnTo } from "@/app/lib/family-safe-return.mjs";
 
 const list = (v?: string) => (v ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 
@@ -41,6 +42,46 @@ const LOCALES = ["en", "ru"] as const;
 type Locale = (typeof LOCALES)[number];
 const DEFAULT_LOCALE: Locale = "en";
 
+/** The family session cookie, verified: its subject, address and issue time; null when absent, invalid or expired. */
+async function readFamilySession(request: NextRequest): Promise<{ sub: string; email: string; iat: number } | null> {
+  const token = request.cookies.get(familySessionCookie())?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(process.env.FAMILY_SESSION_SECRET ?? ""));
+    return {
+      sub: typeof payload.sub === "string" ? payload.sub : "",
+      email: typeof payload.email === "string" ? payload.email : "",
+      iat: typeof payload.iat === "number" ? payload.iat : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * bus 181 F2 (audit 180 M5): a signed-in person who opens «Вход» goes where the page map sends them — the page they
+ * came for (`returnTo`) or «Сегодня»; a child to «Мой день»; a read-only guest to their first section. null: show the
+ * form — no session, a session the owner ended, or an address still waiting for approval («Ожидает одобрения» has no
+ * «Выйти», so the form stays the way to sign in with another address). Only a same-site path is followed
+ * (safeReturnTo); the page itself is still guarded by the gate.
+ */
+async function signedInDestination(request: NextRequest, lang: string): Promise<string | null> {
+  const s = await readFamilySession(request);
+  if (!s?.sub) return null;
+  const home = `/${lang}/family/os`;
+  if (!(await isViewerApproved(s.sub, s.email))) {
+    const g = await guestLookup({ email: s.email || s.sub, sat: s.iat, section: null });
+    return g.state === "active" ? guestHome(lang, g.guest.sections) : null;
+  }
+  const owner = list(process.env.FAMILY_ADMIN_EMAILS).includes(s.sub.toLowerCase());
+  const os = await osSessionState({ email: s.email || s.sub, admin: owner, iat: s.iat });
+  if (os.state === "ended") return null;
+  if (os.state === "ok" && os.child) return home;
+  const to = safeReturnTo(request.nextUrl.searchParams.get("returnTo"), home);
+  // Back to «Вход» itself would loop.
+  return /^\/(en|ru)\/family\/signin(\/|\?|$)/.test(to) ? home : to;
+}
+
 // --- Family gate, enforced at the EDGE (fail-closed) --------------------------
 // Enforcement lives here, not in the page: in this Next build a Server-Component
 // redirect() does not reliably abort a force-dynamic render (it streamed a 200 with
@@ -59,19 +100,9 @@ async function familyEdgeGate(request: NextRequest, pathname: string, area: "fam
     `/${lang}/family/signin?returnTo=${encodeURIComponent(pathname)}`,
     request.url,
   );
-  const cookieName = familySessionCookie();
-  const token = request.cookies.get(cookieName)?.value;
-  if (!token) return NextResponse.redirect(signin);
-  let sub = "", email = "", iat = 0;
-  try {
-    const secret = new TextEncoder().encode(process.env.FAMILY_SESSION_SECRET ?? "");
-    const { payload } = await jwtVerify(token, secret);
-    sub = typeof payload.sub === "string" ? payload.sub : "";
-    email = typeof payload.email === "string" ? payload.email : "";
-    iat = typeof payload.iat === "number" ? payload.iat : 0;
-  } catch {
-    return NextResponse.redirect(signin); // invalid/expired session → re-auth
-  }
+  const s = await readFamilySession(request);
+  if (!s) return NextResponse.redirect(signin); // no, invalid or expired session → re-auth
+  const { sub, email, iat } = s;
   // Approval = admin OR Edge Config `familyAccess[sub]`/`familyAccessEmails[email]` approved OR the
   // founder email seed (FAMILY_APPROVED_EMAILS), fail-closed. R0 approves/revokes without redeploy.
   if (!sub) return NextResponse.redirect(new URL(`/${lang}/family/pending`, request.url));
@@ -95,6 +126,12 @@ async function familyEdgeGate(request: NextRequest, pathname: string, area: "fam
     return NextResponse.next({ request: { headers: forwarded } });
   }
   if (!FAMILY_ROUTES.test(pathname)) return familyNotFound(request, lang, pathname);
+  // bus 172 P3: a child's Family OS is «Мой день» + «Календарь» (and their own page). Any other family page sends them
+  // to «Мой день» here, with a real 307 — a page-level redirect() in a streamed render answers 200 with a meta tag.
+  // bus 181 F2 (audit 180 L12): before the owner/editor refusals below, so «Доступ и безопасность» and the heritage
+  // editor send a child home too, not to the 404. Only when the service answered; the pages keep the same rule
+  // (childHome) as a second wall.
+  if (os.state === "ok" && os.child && !childMayOpenPath(pathname, os.id)) return NextResponse.redirect(new URL(`/${lang}/family/os`, request.url), 307);
   // The family editor is for the owner and editors only (bus 87: FAMILY_EDITOR_EMAILS — their changes wait for
   // the owner's approval). Refused here, at the edge, with a real 404: a page-level notFound() in a streamed
   // dynamic render still answers 200 (seen 2026-11-16).
@@ -104,10 +141,6 @@ async function familyEdgeGate(request: NextRequest, pathname: string, area: "fam
   // The owner who is not a member has no board, council, calendar, Кодекс or week (QA-156 L7). Only when the
   // service answered: an outage leaves the page to say «не отвечает».
   if (MEMBER_ONLY.test(pathname) && owner && os.state === "ok" && !os.member) return familyNotFound(request, lang, pathname);
-  // bus 172 P3: a child's Family OS is «Мой день» + «Календарь» (and their own page). Any other OS page sends them
-  // to «Мой день» here, with a real 307 — a page-level redirect() in a streamed render answers 200 with a meta tag.
-  // Only when the service answered; the pages keep the same rule (childHome) as a second wall.
-  if (os.state === "ok" && os.child && !childMayOpenPath(pathname, os.id)) return NextResponse.redirect(new URL(`/${lang}/family/os`, request.url), 307);
   // The family not-found page gets no params (bus 97 item 6): pass the language and a route CLASS
   // (no ids) so it can render in the right language and log its reference code. Always overwritten,
   // so a client cannot inject either header.
@@ -220,7 +253,11 @@ export async function proxy(request: NextRequest) {
       return noindex(NextResponse.redirect(new URL(`/${lang}`, request.url)));
     }
     // Public, no-PII landings reachable without a session:
-    if (/^\/(en|ru)\/family\/(pending|signin)\/?$/.test(pathname)) return noindex(NextResponse.next());
+    if (/^\/(en|ru)\/family\/signin\/?$/.test(pathname)) {
+      const to = await signedInDestination(request, lang);
+      return noindex(to ? NextResponse.redirect(new URL(to, request.url), 307) : NextResponse.next());
+    }
+    if (/^\/(en|ru)\/family\/pending\/?$/.test(pathname)) return noindex(NextResponse.next());
     return noindex(await familyEdgeGate(request, pathname));
   }
 

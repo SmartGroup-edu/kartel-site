@@ -8,12 +8,13 @@ import FamilyOsPerson from "@/app/components/FamilyOsPerson";
 import FamilyOsDown from "@/app/components/FamilyOsDown";
 import { OS_DOWN_TITLE } from "@/app/lib/family-os-down";
 import { childHome } from "@/app/lib/family-child";
+import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string; id: string }> }): Promise<Metadata> {
   const { lang, id } = await params;
-  // "<display name> · Семейный кабинет" (bus 68 #5). Only for a signed-in, approved viewer; otherwise generic.
+  // "<display name> · Люди · Семейный кабинет" (bus 68 #5). Only for a signed-in, approved viewer; otherwise generic.
   let name: string | null = null;
   if (familyEnv.gateOn()) {
     const { decision, session } = await familyGateDecision();
@@ -24,8 +25,8 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
       if (page) name = lang === "ru" ? page.profile.person.name_ru : page.profile.person.name_en;
     }
   }
-  const family = lang === "ru" ? "Семейный кабинет" : "Family area";
-  return { title: name ? `${name} · ${family}` : family, robots: { index: false, follow: false } };
+  // bus 181 F2 (M1): «<имя> · Люди · Семейный кабинет» — the section's name from the one naming source.
+  return { title: sectionTitle(lang === "ru" ? "RU" : "EN", "people", name ?? undefined), robots: { index: false, follow: false } };
 }
 
 export default async function FamilyOsPersonPage({ params }: { params: Promise<{ lang: string; id: string }> }) {

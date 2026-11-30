@@ -8,6 +8,7 @@ import { childBoardView } from "@/app/lib/family-kanban.mjs";
 import FamilyOsDown from "@/app/components/FamilyOsDown";
 import { OS_DOWN_TITLE } from "@/app/lib/family-os-down";
 import { childHome } from "@/app/lib/family-child";
+import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
 
 // Gated like every Family OS page. The service decides what each member sees (family tasks only);
 // the plan and templates are parents-only there too, so a member simply gets null for them.
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
-  return { title: lang === "ru" ? "Доска · Семейный кабинет" : "Board · Family area", robots: { index: false, follow: false } };
+  return { title: sectionTitle(lang === "ru" ? "RU" : "EN", "board"), robots: { index: false, follow: false } };
 }
 
 export default async function FamilyBoardPage({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<{ date?: string }> }) {

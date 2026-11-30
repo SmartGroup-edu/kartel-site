@@ -40,12 +40,13 @@ test("N2: a 429 from Family OS reads «Слишком много запросо�
   assert.match(d, /\{t\[status\]\}/);
 });
 
-test("N3: the family 404 gets `member`, and the chrome passes it to the sub-nav", () => {
-  // bus 173: getOsNav also returns `me`; the 404 takes os + member, and `child` from me (QA bus 173: a child's own tabs)
-  assert.match(src("app/[lang]/family/not-found.tsx"), /const \{ os, member, me \} = await getOsNav\(session\);\s*family = \{ admin: isFamilyAdmin\(sub\), editor: familyRole\(sub\) === "editor", os, member, child: me\?\.kind === "child" \};/);
-  const c = src("app/components/FamilyChrome.tsx");
-  assert.match(c, /export type FamilyChromeNav = \{ admin: boolean; editor: boolean; os: boolean; member\?: boolean; child\?: boolean \};/);
-  assert.match(c, /<FamilySubNav [^>]*member=\{nav\.member \?\? true\} child=\{nav\.child \?\? false\} \/>/);
+test("N3 → bus 181 F2: the family 404 sits in the cabinet shell, which decides member, owner and child the same way as everywhere", () => {
+  // The shell (CabinetShell) gives the owner who is not a member the same menu as on every other page; the 404 itself
+  // only needs `child` from /me (QA bus 173: no «Наследие» button for a child).
+  const nf = src("app/[lang]/family/not-found.tsx");
+  assert.match(nf, /const \{ me \} = await getOsNav\(session\);\s*family = \{ child: me\?\.kind === "child" \};/);
+  assert.match(nf, /<CabinetShell lang=/);
+  assert.match(src("app/components/CabinetShell.tsx"), /member: Boolean\(state\.me\)/);
 });
 
 test("N4: the person index links «Вес и питание» once the section has loaded, between goals and letters", () => {
@@ -79,8 +80,8 @@ test("N5: heritage content — only the RU fields are typographed, nothing else 
 test("N5: sign-in, the family 404 and error, the editor, the week sheet and recognitions read through the typographer", () => {
   assert.match(src("app/components/FamilyGateNotice.tsx"), /const COPY_RU = typographDict\(copy\.ru\);/);
   assert.match(src("app/components/FamilyGateNotice.tsx"), /const c: Copy = lang === "ru" \? COPY_RU : copy\.en;/);
-  assert.match(src("app/components/NotFoundView.tsx"), /const f = lang === "ru" \? FAMILY_REF_RU : familyRefText\.en;/);
-  assert.match(src("app/[lang]/family/error.tsx"), /f = lang === "ru" \? FAMILY_REF_RU : familyRefText\.en;/);
+  assert.match(src("app/components/NotFoundView.tsx"), /const f = lang === "ru" \? FAMILY_REF_RU : familyRefText\.en, L = lang === "ru" \? "RU" : "EN";/);
+  assert.match(src("app/components/FamilyErrorBody.tsx"), /f = lang === "ru" \? FAMILY_REF_RU : familyRefText\.en;/);
   assert.match(src("app/components/FamilyAdmin.tsx"), /const t = tx\(T, lang\);/);
   const w = src("app/components/FamilyWeek.tsx");
   assert.match(w, /\{ty\(principle\.principle\)\}/); assert.match(w, /\{ty\(r\.principle\)\}/);

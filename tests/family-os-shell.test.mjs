@@ -46,8 +46,10 @@ test("hidden, never dead: a section shows only when its page exists for this vie
   // an editor: the heritage editor, never access
   assert.ok(ids({ admin: false, os: true, editor: true }).flatMap(([, x]) => x).includes("admin"));
   assert.ok(!ids({ admin: false, os: true, editor: true }).flatMap(([, x]) => x).includes("access"));
-  // signed in, not in Family OS: only the heritage page
-  assert.deepEqual(ids({ admin: false, os: false, member: false }), [["family", ["heritage"]]]);
+  // signed in, not in Family OS: the heritage page, and (bus 181 F2 acceptor) the registry, which the edge gate opens for
+  // every approved viewer but a child; this shell is now the only menu on those pages
+  assert.deepEqual(ids({ admin: false, os: false, member: false }), [["family", ["heritage"]], ["business", ["registry"]]]);
+  assert.deepEqual(ids({ admin: false, os: false, member: false, editor: true }), [["family", ["heritage"]], ["business", ["registry"]], ["settings", ["admin"]]]);
   // every item's page exists in the app
   for (const id of Object.keys(OS_PATHS)) {
     const p = OS_PATHS[id];
@@ -59,7 +61,9 @@ test("hidden, never dead: a section shows only when its page exists for this vie
 test("current section: /os/week belongs to Календарь, a person's page to Люди", () => {
   const cases = { "/ru/family/os": "today", "/en/family/os/": "today", "/ru/family/os/board": "board", "/ru/family/os/calendar": "calendar", "/ru/family/os/week": "calendar",
     "/ru/family/os/council": "council", "/ru/family/os/people": "people", "/ru/family/os/people/0b6f7a4e-0000-4000-8000-000000000000": "people",
-    "/ru/family/os/kodeks": "kodeks", "/ru/family/os/access": "access", "/ru/family/os/review": "review", "/ru/family/os/companies": "companies", "/ru/family": "heritage", "/ru/family/admin": "admin", "/ru/registry": null, "/ru/family/os/nope": null };
+    "/ru/family/os/kodeks": "kodeks", "/ru/family/os/access": "access", "/ru/family/os/review": "review", "/ru/family/os/companies": "companies", "/ru/family": "heritage", "/ru/family/admin": "admin", "/ru/family/os/nope": null,
+    // bus 181 F2: Core and the registry render in the shell too, under «Реестр и KARTEL Core»
+    "/ru/registry": "registry", "/en/registry/layers": "registry", "/ru/core": "registry", "/ru/registryx": null, "/ru/corex": null };
   for (const [p, want] of Object.entries(cases)) assert.equal(activeOsSection(p), want, p);
 });
 

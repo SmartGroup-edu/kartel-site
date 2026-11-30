@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { describeRule, streakText, buildRule, ruPlural } from "../app/lib/family-routines.mjs";
 import { parseRule } from "../family-os/recur.mjs";
-import { familySubNav } from "../app/lib/family-nav.mjs";
+import { osShellNav } from "../app/lib/family-os-shell.mjs";
 
 test("describeRule: plain words in both languages", () => {
   assert.equal(describeRule("FREQ=DAILY", "RU"), "Каждый день");
@@ -32,10 +32,11 @@ test("buildRule: every shape the form builds is accepted by the service parser",
   assert.equal(buildRule({ repeat: "yearly" }), null);
 });
 
-test("sub-nav: the access screen is for the admin inside Family OS only", () => {
-  assert.ok(familySubNav({ lang: "RU", admin: true, os: true }).some((x) => x.id === "access" && x.label === "Доступы"));
-  assert.ok(!familySubNav({ lang: "RU", admin: false, os: true }).some((x) => x.id === "access"));
-  assert.ok(!familySubNav({ lang: "EN", admin: true, os: false }).some((x) => x.id === "access"));
+test("menu: the access screen is for the admin inside Family OS only (the cabinet shell, bus 181 F2)", () => {
+  const items = (o) => osShellNav(o).groups.flatMap((g) => g.items);
+  assert.ok(items({ lang: "RU", admin: true, os: true }).some((x) => x.id === "access" && x.label === "Доступ и безопасность"));
+  assert.ok(!items({ lang: "RU", admin: false, os: true }).some((x) => x.id === "access"));
+  assert.ok(!items({ lang: "EN", admin: true, os: false }).some((x) => x.id === "access"));
 });
 
 test("buildRule (bus 74): every shape maps to one meaning; N only where it applies", () => {
@@ -56,7 +57,7 @@ test("scheduleSummary: the live line under the form", async () => {
 
 test("Family OS speaks «ты» in Russian: no formal address in any Family OS screen (bus 74 #3)", async () => {
   const { readFileSync } = await import("node:fs");
-  const files = ["app/components/FamilyOs.tsx", "app/components/FamilyToday.tsx", "app/components/FamilyOsShell.tsx", "app/lib/family-today.mjs", "app/lib/family-os-shell.mjs", "app/components/FamilyOsPerson.tsx", "app/components/FamilyRoutines.tsx", "app/components/FamilyOsAccess.tsx", "app/components/FamilyPrefs.tsx", "app/components/FamilyRules.tsx", "app/components/FamilyCouncil.tsx", "app/components/FamilyCalendar.tsx", "app/components/FamilyPersonExtras.tsx", "app/components/FamilyBoard.tsx", "app/lib/family-nav.mjs", "app/lib/family-docs.mjs", "app/components/FamilyOsGuests.tsx"];
+  const files = ["app/components/FamilyOs.tsx", "app/components/FamilyToday.tsx", "app/components/FamilyOsShell.tsx", "app/lib/family-today.mjs", "app/lib/family-os-shell.mjs", "app/components/FamilyOsPerson.tsx", "app/components/FamilyRoutines.tsx", "app/components/FamilyOsAccess.tsx", "app/components/FamilyPrefs.tsx", "app/components/FamilyRules.tsx", "app/components/FamilyCouncil.tsx", "app/components/FamilyCalendar.tsx", "app/components/FamilyPersonExtras.tsx", "app/components/FamilyBoard.tsx", "app/components/FamilyClient.tsx", "app/components/NotFoundView.tsx", "app/lib/family-docs.mjs", "app/components/FamilyOsGuests.tsx"];
   const formal = /(^|[^а-яё])(вы|вас|вам|вами|ваш[а-яё]*)(?=[^а-яё]|$)|(попробуйте|попросите|выберите|оставьте|проверьте|добавьте|нажмите|введите|укажите|сохраните|откройте)/i;
   const hits = [];
   for (const f of files) for (const lit of readFileSync(f, "utf8").match(/"[^"\n]*[А-Яа-яЁё][^"\n]*"|`[^`\n]*[А-Яа-яЁё][^`\n]*`/g) ?? []) if (formal.test(lit)) hits.push(`${f}: ${lit}`);

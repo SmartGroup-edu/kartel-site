@@ -7,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { H1, META } from "../lib/typeScale";
 import type { OsPrinciple, OsSprintGoal, OsRecognition } from "../lib/family-os";
 import { BTN_PRIMARY } from "../lib/family-ui";
-import { tx, typograph } from "../lib/typograph.mjs";
+import { tx } from "../lib/typograph.mjs";
+import { kodeksText } from "../lib/kodeks-text.mjs";
 
 type Lang = "EN" | "RU";
 type PersonWeek = { id: string; name_ru: string; name_en: string; tasks: { date: string; title: string; done: boolean }[] };
@@ -40,7 +41,7 @@ export default function FamilyWeek({ lang, week, principle, goals, perPerson, bi
   const router = useRouter();
   const base = `/${lang === "EN" ? "en" : "ru"}/family/os`;
   const nm = (p: { name_ru?: string; name_en?: string }) => (lang === "EN" ? p.name_en : p.name_ru) ?? "";
-  const ty = (s: string) => (lang === "RU" ? typograph(s) : s); // Кодекс text comes from the service (QA-158 N5)
+  const ty = (s: string) => kodeksText(s, lang); // Кодекс text comes from the service (QA-158 N5); EN: bus 181 F2 M3
   const sun = new Date(Date.parse(`${week}T12:00:00Z`) + 6 * 86400_000).toISOString().slice(0, 10);
   const cols3 = perPerson.length >= 5;
   const range = `${day(week, lang, { day: "numeric", month: "long" })} — ${day(sun, lang, { day: "numeric", month: "long", year: "numeric" })}`.replace(/\s*г\.$/, "");

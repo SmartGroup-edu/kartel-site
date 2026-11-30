@@ -15,16 +15,19 @@ import Disclosure from "./Disclosure";
 import { CREST_MARKERS } from "../content/crest";
 import { H1, META } from "../lib/typeScale";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD_LABEL, OS_H2, OS_H3, RULE_VALUES } from "../lib/family-ui";
-import { tx, typograph } from "../lib/typograph.mjs";
+import { tx } from "../lib/typograph.mjs";
+import { sectionName } from "../lib/family-os-shell.mjs";
+import { kodeksText, kodeksElement } from "../lib/kodeks-text.mjs";
 import type { OsKodeks, OsKodeksBody, OsPerson, OsPrinciple, OsRecognition } from "../lib/family-os";
 
 /** A principle's wording comes from the family's Кодекс (service data): typographed for display only, never in a form. */
-const ty = (s: string, lang: Lang) => (lang === "RU" ? typograph(s) : s);
+// bus 181 F2 (M3): in EN, version 1's English (app/lib/kodeks-text.mjs).
+const ty = (s: string, lang: Lang) => kodeksText(s, lang);
 
 type Lang = "EN" | "RU";
 const T = {
   EN: {
-    title: "The Kartel family code", lead: "An agreement of the family, not rules for punishment. Each principle grew out of an element of the coat of arms.",
+    title: sectionName("EN", "kodeks"), doc: "The Kartel family code", lead: "An agreement of the family, not rules for punishment. Each principle grew out of an element of the coat of arms.",
     approved: (d: string) => `Approved ${d}`, draft: (v: number) => `Draft · version ${v}`, practice: "Practice of the day", meaning: "On the crest",
     history: "Versions", v: (n: number) => `Version ${n}`, by: "by", seed: "ratified by the family",
     propose: "Propose a new wording", principle: "Principle", practiceL: "Practice of the day", motto: "Motto", approvedOn: "Approved at the council on (leave empty for a draft)",
@@ -35,7 +38,7 @@ const T = {
     recCouncil: "Recognitions of the week", pick: "Next week's principle", pickSave: "Choose", picked: "Chosen.", thisWeek: "This week", nextWeek: "Next week", auto: "in turn", chosen: "chosen by a parent",
   },
   RU: {
-    title: "Кодекс семьи Картель", lead: "Договорённость семьи, а не правила для наказаний. Каждый принцип вырос из элемента герба.",
+    title: sectionName("RU", "kodeks"), doc: "Кодекс семьи Картель", lead: "Договорённость семьи, а не правила для наказаний. Каждый принцип вырос из элемента герба.",
     approved: (d: string) => `Утверждён ${d}`, draft: (v: number) => `Черновик · версия ${v}`, practice: "Практика дня", meaning: "На гербе",
     history: "Редакции", v: (n: number) => `Редакция ${n}`, by: "—", seed: "утверждено семьёй",
     propose: "Предложить новую редакцию", principle: "Принцип", practiceL: "Практика дня", motto: "Девиз", approvedOn: "Утверждён на совете (пусто — черновик)",
@@ -99,7 +102,9 @@ export default function FamilyKodeks({ lang, kodeks, principle }: { lang: Lang; 
         <div className="max-w-3xl pb-8">
           {!cur ? <><h1 className={H1}>{t.title}</h1><p role="status" className="mt-6 max-w-[60ch] rounded-lg border border-[var(--border)] px-4 py-3 text-[16px]">{t.empty}</p></> : (
             <>
-              <h1 className={`${H1} flex items-center gap-3`}><KodeksIcon size={28} />{t.title}</h1>
+              {/* bus 181 F2 (M1): the H1 is the section's name; the Кодекс is the document in it. */}
+              <h1 className={H1}>{t.title}</h1>
+              <h2 className={`${OS_H2} mt-6 flex items-center gap-3`}><KodeksIcon size={28} />{t.doc}</h2>
               <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span data-kodeks-status={cur.status} className="inline-flex min-h-8 items-center rounded-full border border-[var(--pillar-kodeks)] px-3 text-[14px] text-[var(--foreground)]">
                   {cur.status === "approved" && cur.approved_on ? t.approved(fmtDate(cur.approved_on, lang)) : t.draft(cur.version)}
@@ -114,7 +119,7 @@ export default function FamilyKodeks({ lang, kodeks, principle }: { lang: Lang; 
                     <CrestThumb element={p.element} size={64} />
                     <div className="min-w-0 flex-1">
                       <p className="text-[14px] font-medium uppercase tracking-[0.06em] text-[var(--muted)]">
-                        {i + 1} · {p.element_ru}{principle?.index === i && <span className="ml-2 normal-case tracking-normal text-[var(--foreground)]">· {t.week.toLowerCase()}</span>}
+                        {i + 1} · {kodeksElement(p, lang)}{principle?.index === i && <span className="ml-2 normal-case tracking-normal text-[var(--foreground)]">· {t.week.toLowerCase()}</span>}
                       </p>
                       <p className="mt-1 font-serif text-[20px] leading-snug text-[var(--foreground)] sm:text-[22px]">{ty(p.principle, lang)}</p>
                       <p className="mt-1.5 text-[16px] text-[var(--text-body)]"><span className="text-[var(--text-secondary)]">{t.practice}:</span> {ty(p.practice, lang)}</p>
@@ -125,8 +130,8 @@ export default function FamilyKodeks({ lang, kodeks, principle }: { lang: Lang; 
               </ol>
 
               <figure data-motto="" className="mt-10 border-t border-[var(--border)] pt-6 text-center">
-                <p className="font-serif text-[24px] italic tracking-wide text-[var(--accent)]" lang="la">{cur.body.motto.split(".")[0]}</p>
-                <figcaption className="mx-auto mt-2 max-w-[52ch] text-[16px] leading-[1.6] text-[var(--text-body)]">{cur.body.motto.split(".").slice(1).join(".").trim()}</figcaption>
+                <p className="font-serif text-[24px] italic tracking-wide text-[var(--accent)]" lang="la">{ty(cur.body.motto, lang).split(".")[0]}</p>
+                <figcaption className="mx-auto mt-2 max-w-[52ch] text-[16px] leading-[1.6] text-[var(--text-body)]">{ty(cur.body.motto, lang).split(".").slice(1).join(".").trim()}</figcaption>
               </figure>
 
               <Disclosure summary={`${t.history} (${kodeks!.history.length})`} className="mt-10" variant="inline" summaryClassName="w-fit font-serif text-[20px] text-[var(--foreground)]">
@@ -168,7 +173,7 @@ function KodeksEdit({ lang, body }: { lang: Lang; body: OsKodeksBody }) {
       <form onSubmit={submit} className="mt-4 space-y-5">
         {body.principles.map((p, i) => (
           <fieldset key={p.element} className="grid gap-3 sm:grid-cols-2">
-            <legend className="text-[15px] font-medium text-[var(--foreground)]">{i + 1} · {p.element_ru}</legend>
+            <legend className="text-[15px] font-medium text-[var(--foreground)]">{i + 1} · {kodeksElement(p, lang)}</legend>
             <label className={label}>{t.principle}<input name={`principle-${i}`} required maxLength={160} defaultValue={p.principle} className={field} /></label>
             <label className={label}>{t.practiceL}<input name={`practice-${i}`} required maxLength={160} defaultValue={p.practice} className={field} /></label>
           </fieldset>
