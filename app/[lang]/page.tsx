@@ -13,7 +13,7 @@ import { CREST_META, crestFaqPlain, crestHomeContent, type CrestLang } from "../
 // bus/assets/2026-11-27-home-crest-v6-APPROVED.html). No business, family-office, project or people information here:
 // KARTEL Core, the registry and the family area are behind the family sign-in (proxy.ts). Public and indexable; the
 // search-facing JSON-LD (not visible) is WebSite + Organization (bus 177) and the mockup's ImageObject + FAQPage. The full
-// description (bus 179 A) is server-rendered HTML; no Article JSON-LD, so its 16 paragraphs are not sent twice more. Never imports app/content/family-private.ts.
+// description (bus 179 A) is server-rendered HTML; no Article JSON-LD, so its 16 paragraphs are not sent twice more. Never reads the family content (FAMILY_PRIVATE_JSON, app/lib/family-private.ts).
 // /{lang}/family/crest → 308 here (next.config.ts redirects).
 
 const LOCALES = ["en", "ru"] as const;

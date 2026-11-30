@@ -73,8 +73,8 @@ test("N5: the QA-158 lines no longer end on a short word", () => {
 test("N5: heritage content — only the RU fields are typographed, nothing else changes", () => {
   const nodes = [{ id: "a", nameEN: "and in", nameRU: "Пётр", descEN: "a to b", descRU: "род от его корней", nested: { textRU: "и в доме" } }];
   assert.deepEqual(typographRuFields(nodes), [{ id: "a", nameEN: "and in", nameRU: "Пётр", descEN: "a to b", descRU: `род от${NB}его${NB}корней`, nested: { textRU: `и${NB}в${NB}доме` } }]);
-  assert.match(src("app/[lang]/family/page.tsx"), /const HERITAGE_NODES = typographRuFields\(FAMILY_TREE_NODES\), HERITAGE_EVENTS = typographRuFields\(FAMILY_TIMELINE_EVENTS\);/);
-  assert.match(src("app/[lang]/family/page.tsx"), /content: upperLang === "RU" \? typographDict\(familyContent\.RU\) : familyContent\.EN/);
+  assert.match(src("app/[lang]/family/page.tsx"), /nodes: typographRuFields\(fp\.nodes\), events: typographRuFields\(fp\.events\)/);
+  assert.match(src("app/[lang]/family/page.tsx"), /content: upperLang === "RU" \? typographDict\(fp\.content\.RU\) : fp\.content\.EN/);
 });
 
 test("N5: sign-in, the family 404 and error, the editor, the week sheet and recognitions read through the typographer", () => {

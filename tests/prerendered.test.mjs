@@ -7,7 +7,7 @@
 //   /family/crest  → 308 to /{lang} (next.config.ts redirects)
 //
 // The public home carries NO personal data: family names live only in the gated /family area
-// (app/content/family-private.ts, server-only). The "no family names" tests below scan the home
+// (FAMILY_PRIVATE_JSON, read server-side by app/lib/family-private.ts — bus 181 F4). The "no family names" tests below scan the home
 // HTML and every client static file.
 //
 // Run with: npm test  (after npm run build)
@@ -16,6 +16,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { GENERATIONS } from "../app/lib/family-private-data.mjs";
 
 const APP = ".next/server/app";
 
@@ -360,12 +361,8 @@ describe("cycle 11 — family tree readability (2026-11-15)", () => {
     assert.match(t, /return role\.trim\(\)\.toLowerCase\(\) === generic\.toLowerCase\(\) \? null : role;/);
     assert.equal((t.match(/const role = distinctRole\(node, lang\);/g) ?? []).length, 2);
     assert.match(t, /\{role && <p className="mt-1 text-\[14px\] text-\[var\(--muted\)\]">\{role\}<\/p>\}/);
-    // the default roles cover every level the data uses, in both languages
-    const fp = readFileSync("app/content/family-private.ts", "utf8");
-    for (const g of ["root", "founder", "ancestor", "grandparent", "elder", "current", "next"]) {
-      assert.match(t, new RegExp(`${g}: \\{ en: "[^"]+", ru: "[^"]+" \\}`), g);
-      assert.match(fp, new RegExp(`generation: "${g}"`), g);
-    }
+    // the default roles cover every level the data may use (the parser's list, bus 181 F4), in both languages
+    for (const g of GENERATIONS) assert.match(t, new RegExp(`${g}: \\{ en: "[^"]+", ru: "[^"]+" \\}`), g);
   });
   test("#2 desktop: equal widths per level (two 1fr columns in a fit-content grid), long names wrap", () => {
     assert.match(t, /mx-auto grid w-fit max-w-full grid-cols-\[1fr_2\.5rem_1fr\] items-stretch/);
@@ -389,32 +386,8 @@ describe("cycle 12 — chronicle memorial block (2026-11-15)", () => {
   // Approved strings. RU: the original from main (cycle 12). EN: R0 decision 2026-11-15 — the closing
   // words are "In loving memory." (was "In cherished memory."); nothing else in the sentence changed.
   // Any other change to wording, dates or names fails here and needs its own recorded decision.
-  test("memorial moved into data fields verbatim: rebuilding the old sentence matches the original's hash", async () => {
-    const { createHash } = await import("node:crypto");
-    const src = readFileSync("app/content/family-private.ts", "utf8");
-    const entry = src.slice(src.indexOf('id: "elders"'), src.indexOf("memorial: {", src.indexOf('id: "elders"')) + 2000);
-    const str = (k, from = entry) => JSON.parse(from.match(new RegExp(`${k}: ("(?:[^"\\\\]|\\\\.)*")`))[1]);
-    const mem = (lang) => {
-      const blk = entry.slice(entry.indexOf(`${lang}: { name:`));
-      const pair = (k) => JSON.parse(blk.match(new RegExp(`${k}: (\\["[^\\]]*\\])`))[1]);
-      return { name: str("name", blk), born: pair("born"), died: pair("died"), burial: str("burial", blk), words: str("words", blk) };
-    };
-    const sha = (x) => createHash("sha256").update(x, "utf8").digest("hex");
-    for (const [lang, key, want] of [["en", "descEN", "d26f712fe20fa696dc74da964687183ed66f2797dc8f0a6329750e15e8fdb324"], ["ru", "descRU", "8a7859972305629e97ff3de7f84335f9eea545a42827a01e25b9086454ec39e1"]]) {
-      const m = mem(lang);
-      const rebuilt = `${str(key)} ${m.name}: ${m.born[0]}, ${m.born[1]} — ${m.died[0]}, ${m.died[1]}. ${m.burial} ${m.words}`;
-      assert.equal(sha(rebuilt), want, lang);
-      assert.doesNotMatch(str(key), /\d{4}/, `${lang}: dates left the entry paragraph`);
-    }
-  });
-  test("one spelling per person: every memorial name is, verbatim, a tree-card name (R0 2026-11-15)", () => {
-    const src = readFileSync("app/content/family-private.ts", "utf8");
-    const tree = src.slice(src.indexOf("FAMILY_TREE_NODES"), src.indexOf("];", src.indexOf("FAMILY_TREE_NODES")));
-    const names = { en: [...tree.matchAll(/nameEN: ("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1])), ru: [...tree.matchAll(/nameRU: ("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1])) };
-    const mems = [...src.matchAll(/(en|ru): \{ name: ("(?:[^"\\]|\\.)*")/g)];
-    assert.ok(mems.length >= 2);
-    for (const [, lang, raw] of mems) assert.ok(names[lang].includes(JSON.parse(raw)), `${lang} memorial name is not spelled as on the tree`);
-  });
+  // The two data checks (the memorial's hash, one spelling per person) moved to tests/family-private-181.test.mjs with
+  // the data itself (bus 181 F4): they run against the local copy of FAMILY_PRIVATE_JSON, never against the repo.
   test("rendered as its own quiet block: left rule, whole date groups, italic serif close, no icons", () => {
     const tl = readFileSync("app/components/FamilyTimeline.tsx", "utf8");
     const at = tl.indexOf("{event.memorial && ");

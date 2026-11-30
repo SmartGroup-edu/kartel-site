@@ -70,12 +70,6 @@ describe("family page", () => {
     assert.doesNotMatch(fc, /groupByGeneration/);
     assert.doesNotMatch(fc, /schema\.org\/Person/);
   });
-  test("no placeholder generation label used as body text", () => {
-    const fp = src("app/content/family-private.ts");
-    assert.doesNotMatch(fp, /description: "Next generation\."/);
-    assert.doesNotMatch(fp, /description: "\\u041d|description: "Новое поколение\."/);
-    assert.doesNotMatch(fp, /Representative of the older generation of the Kartel family\./);
-  });
   test("auth pages carry no registry line (bus 176: the crest sign-in and pending pages)", () => {
     for (const f of ["app/components/FamilyGateNotice.tsx", "app/[lang]/family/pending/page.tsx", "app/components/crest/CrestChrome.tsx", "app/components/crest/CrestAside.tsx"]) assert.doesNotMatch(src(f), /public registry of the federation|публичный реестр федерации/, f);
   });

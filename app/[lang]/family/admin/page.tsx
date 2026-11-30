@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { familyGateDecision, familyRole } from "@/app/lib/family-gate";
 import { familyEnv } from "@/app/lib/family-env";
 import { mediaEnabled } from "@/app/lib/family-media";
-import { FAMILY_TREE_NODES, FAMILY_TIMELINE_EVENTS } from "@/app/content/family-private";
+import { familyPrivate } from "@/app/lib/family-private";
 import FamilyAdmin from "@/app/components/FamilyAdmin";
 import CabinetShell from "@/app/components/CabinetShell";
 import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
@@ -25,6 +25,8 @@ export default async function FamilyAdminPage({ params }: { params: Promise<{ la
   const role = session ? familyRole(session.cpifSubjectId) : "member";
   if (decision !== "allow" || !session || role === "member") notFound();
   const L = lang === "ru" ? "RU" : "EN";
+  // bus 181 F4 (audit 180 C1): the people and entries come from FAMILY_PRIVATE_JSON; unset → none listed.
+  const fp = familyPrivate();
   // bus 181 F2 (audit 180 H2): inside the one cabinet shell, like every cabinet page.
   return (
     <CabinetShell lang={L}>
@@ -32,8 +34,8 @@ export default async function FamilyAdminPage({ params }: { params: Promise<{ la
       lang={L}
       role={role}
       enabled={mediaEnabled()}
-      people={FAMILY_TREE_NODES.map((n) => ({ id: n.id, nameEN: n.nameEN, nameRU: n.nameRU }))}
-      entries={FAMILY_TIMELINE_EVENTS.map((e) => ({ id: e.id, titleEN: e.titleEN, titleRU: e.titleRU, yearEN: e.yearEN, yearRU: e.yearRU }))}
+      people={(fp?.nodes ?? []).map((n) => ({ id: n.id, nameEN: n.nameEN, nameRU: n.nameRU }))}
+      entries={(fp?.events ?? []).map((e) => ({ id: e.id, titleEN: e.titleEN, titleRU: e.titleRU, yearEN: e.yearEN, yearRU: e.yearRU }))}
     />
     </CabinetShell>
   );

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ogAlt, ogImagePath } from "@/app/lib/ogCard";
 import { notFound } from "next/navigation";
 import FamilyClient from "../../components/FamilyClient";
-import { familyContent, FAMILY_TREE_NODES, FAMILY_TIMELINE_EVENTS } from "@/app/content/family-private";
+import { familyPrivate } from "@/app/lib/family-private";
 import { familyEnv } from "@/app/lib/family-env";
 import { familyGateDecision } from "@/app/lib/family-gate";
 import { getOsNav } from "@/app/lib/family-os";
@@ -14,8 +14,6 @@ import { FamilyGateNotice } from "../../components/FamilyGateNotice";
 import { typographDict, typographRuFields } from "@/app/lib/typograph.mjs";
 import { sectionTitle } from "@/app/lib/family-os-shell.mjs";
 import CabinetShell from "@/app/components/CabinetShell";
-
-const HERITAGE_NODES = typographRuFields(FAMILY_TREE_NODES), HERITAGE_EVENTS = typographRuFields(FAMILY_TIMELINE_EVENTS);
 
 // Gated area: must render per-request (auth), never statically prerender.
 export const dynamic = "force-dynamic";
@@ -247,6 +245,10 @@ export default async function FamilyPage({
   const upperLang: "EN" | "RU" = locale === "en" ? "EN" : "RU";
   // bus 179 B: the names, from the server env, only past the guard (and never for a child: childHome above sends them home).
   const names = heritageNames();
+  // bus 181 F4 (audit 180 C1): the titles, tree and chronicle come from FAMILY_PRIVATE_JSON, also only past the guard.
+  // Unset or malformed → the shell renders with nothing of the family in it (no placeholder people).
+  const fp = familyPrivate();
+  if (!fp) return <CabinetShell lang={upperLang}>{null}</CabinetShell>;
 
   // bus 181 F2 (audit 180 H2): inside the one cabinet shell — the sidebar, ⌘K and «Выйти», as on every cabinet page.
   return (
@@ -260,7 +262,7 @@ export default async function FamilyPage({
         nav={nav}
         heritageNames={names ? <FamilyHeritageNames lang={upperLang} names={names} /> : undefined}
         // QA-158 N5: the written-down RU text is typographed at render; the editor's published media is what people typed, left as is.
-        data={{ content: upperLang === "RU" ? typographDict(familyContent.RU) : familyContent.EN, nodes: HERITAGE_NODES, events: HERITAGE_EVENTS, media: await getPublishedMedia() }}
+        data={{ content: upperLang === "RU" ? typographDict(fp.content.RU) : fp.content.EN, nodes: typographRuFields(fp.nodes), events: typographRuFields(fp.events), media: await getPublishedMedia() }}
       />
     </CabinetShell>
   );

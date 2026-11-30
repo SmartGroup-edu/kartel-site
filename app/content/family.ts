@@ -1,5 +1,5 @@
-// Types and pure helpers only. The family's names live in ./family-private.ts (server-only):
-// client components receive them as props from the gated pages, so they never ship in public JS.
+// Types and pure helpers only. The family's names are not in the repo: the gated pages read them from the server env
+// FAMILY_PRIVATE_JSON (app/lib/family-private.ts, bus 181 F4) and pass them down as props, so they never ship in public JS.
 export type Generation = "root" | "founder" | "ancestor" | "grandparent" | "elder" | "current" | "next";
 
 export interface TreeNode {
@@ -30,4 +30,14 @@ export interface Memorial {
   died: [date: string, place: string];
   burial: string;
   words: string;
+}
+
+/** The heritage page's titles and footer, one per language (from FAMILY_PRIVATE_JSON). */
+export interface FamilyContent {
+  title: string;
+  intro: string;
+  homeLabel: string;
+  familyLabel: string;
+  footerMotto: string;
+  footerCopy: string;
 }

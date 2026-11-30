@@ -11,14 +11,13 @@ import HeraldicDivider from "./HeraldicDivider";
 import BackToTop from "./BackToTop";
 import FamilyTree from "./FamilyTree";
 import FamilyTimeline from "./FamilyTimeline";
-import type { TreeNode, TimelineEvent } from "../content/family";
+import type { FamilyContent, TreeNode, TimelineEvent } from "../content/family";
 import type { FamilyMediaContent } from "../lib/family-media";
-import type { familyContent } from "../content/family-private";
 
 /** Everything personal arrives as props from the gated server page (app/[lang]/family/page.tsx),
  *  never from a client-side import — so no name is ever in the public JS bundle. */
 export interface FamilyData {
-  content: (typeof familyContent)[Lang];
+  content: FamilyContent;
   nodes: TreeNode[];
   events: TimelineEvent[];
   /** Published portraits, dates, places, professions, stories and photos from the family editor. */
