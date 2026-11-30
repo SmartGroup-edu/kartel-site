@@ -56,7 +56,8 @@ function DialogContent({
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute top-4 right-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-1 focus:ring-ring disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:size-4">
+        {/* bus 181 F3 (audit 180 M9): a 44×44 target, full opacity, a 2 px focus ring; the 16 px icon stays centred. */}
+        <DialogPrimitive.Close data-dialog-close="" className="absolute top-1.5 right-1.5 grid size-11 place-items-center rounded-md transition-colors hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:size-4">
           <XIcon />
           <span className="sr-only">{closeLabel}</span>
         </DialogPrimitive.Close>

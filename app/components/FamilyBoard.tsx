@@ -20,6 +20,7 @@ import { tx, typograph } from "../lib/typograph.mjs";
 import { sectionName } from "../lib/family-os-shell.mjs";
 import { avatars as avatarsOf } from "../lib/family-avatars.mjs";
 import { KANBAN_COLS, kanbanColumns, moveAction, MOVE_STATE, canDrag, tasksOf } from "../lib/family-kanban.mjs";
+import { dayText } from "../lib/date-text.mjs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import type { OsBoard, OsBoardMember, OsBoardTask, OsPlan, OsTemplate, OsSprint, OsSprintGoal, OsMyBoard, OsApprovalStamp, OsWhenSlot, OsDeclineCode, OsTaskHistory, OsTaskState } from "../lib/family-os";
 
@@ -32,6 +33,7 @@ const T = {
     barText: (p: OsBoard["progress"]) => `Готово ${p.done} из ${p.total}: в работе ${p.in_progress}, принято ${p.accepted}, ждёт ${p.waiting}`,
     legend: { done: "Готово", in_progress: "В работе", accepted: "Принято", waiting: "Ждёт принятия" },
     stamp: (who: string, at: string) => `План утверждён — ${who} в ${at}`, stampAuto: (at: string) => `Утверждён автоматически по шаблону в ${at}`,
+    later: "Решения совета на тебе", dueBy: (d: string) => `до ${d}`,
     strip: "Кто чем занят", showTasks: (n: number) => `Задачи: ${n}`, hideTasks: "Свернуть задачи", since: "с", nothing: "Сейчас ничего", waitingN: (n: number) => `Ждёт принятия: ${n}`, acceptBy: "принять до 12:00", doneOf: (d: number, n: number) => `готово ${d} из ${n}`, noTasks: "Сегодня задач нет", nearest: "ближайшее",
     who: "Кто", adult: "взрослый", child: "ребёнок", empty: "—", with: "вместе с", routineLine: (d: number, n: number) => `Распорядок ${d}\u00a0из\u00a0${n}`, routineNote: "видят только сам ребёнок и родители",
     tag: { sprint: "Спринт", rotation: "Очередь", council: "Совет" }, cant: "Не могу", decide: "решают родители", reviewedBy: (n: string) => `Проверено · ${n}`, reviewed: "Проверено", needsReview: "с проверкой", newT: "новая", by: "до", est: (m: number) => `~${m} мин`,
@@ -73,6 +75,7 @@ const T = {
     barText: (p: OsBoard["progress"]) => `Done ${p.done} of ${p.total}: in progress ${p.in_progress}, accepted ${p.accepted}, waiting ${p.waiting}`,
     legend: { done: "Done", in_progress: "In progress", accepted: "Accepted", waiting: "Waiting" },
     stamp: (who: string, at: string) => `Plan approved — ${who} at ${at}`, stampAuto: (at: string) => `Approved automatically from the templates at ${at}`,
+    later: "Council decisions on you", dueBy: (d: string) => `by ${d}`,
     strip: "Who is doing what", showTasks: (n: number) => `Tasks: ${n}`, hideTasks: "Hide the tasks", since: "since", nothing: "Nothing right now", waitingN: (n: number) => `Waiting to accept: ${n}`, acceptBy: "accept by 12:00", doneOf: (d: number, n: number) => `${d} of ${n} done`, noTasks: "No tasks today", nearest: "next",
     who: "Who", adult: "adult", child: "child", empty: "—", with: "with", routineLine: (d: number, n: number) => `Routine ${d}\u00a0of\u00a0${n}`, routineNote: "seen only by the child and the parents",
     tag: { sprint: "Sprint", rotation: "Rota", council: "Council" }, cant: "Can't", decide: "parents decide", reviewedBy: (n: string) => `Checked · ${n}`, reviewed: "Checked", needsReview: "to check", newT: "new", by: "by", est: (m: number) => `~${m} min`,
@@ -131,7 +134,7 @@ export const osSend = (method: "POST" | "PUT" | "PATCH", path: string, body: unk
   fetch(`/api/family-os/${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", cache: "no-store" }).catch(() => null);
 const hhmm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }) : "");
 const longDate = (d: string, lang: Lang) => { const s = new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === "EN" ? "en-GB" : "ru-RU", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }); return s.charAt(0).toUpperCase() + s.slice(1); };
-const shortDate = (d: string, lang: Lang) => new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === "EN" ? "en-GB" : "ru-RU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const shortDate = (d: string, lang: Lang) => dayText(d, lang, { weekday: "short", day: "numeric", month: "short" });
 const nameOfM = (m: { name_en: string; name_ru: string } | undefined, lang: Lang) => (!m ? "—" : lang === "EN" ? m.name_en : m.name_ru);
 const maskText = (mask: string, t: Dict) => (mask === "1111111" ? t.everyDay : t.dayNames.filter((_, i) => mask[i] === "1").join(", "));
 /** «до 19:30» · «после ужина» — human times, never a bare machine time. */
@@ -156,7 +159,7 @@ function Tag({ task, t }: { task: { kind: string; origin?: string }; t: Dict }) 
 type Ctx = { t: Dict; lang: Lang; me: { id: string; kind: string } | null; people: Person[]; av: Avatars; parent: boolean; onChange: () => void; open: (id: string, decline?: boolean) => void };
 const withText = (task: OsBoardTask, lane: string | null, c: Ctx) => { const others = parts(task).filter((x) => x !== lane); return others.length ? `${c.t.with} ${others.map((x) => nameOfM(c.people.find((p) => p.id === x), c.lang)).join(", ")}` : ""; };
 
-export default function FamilyBoard({ lang, initial, plan, templates, me }: { lang: Lang; initial: OsBoard | null; plan: OsPlan | null; templates: OsTemplate[] | null; me: { id: string; kind: string } | null }) {
+export default function FamilyBoard({ lang, initial, plan, templates, me, later = [] }: { lang: Lang; initial: OsBoard | null; plan: OsPlan | null; templates: OsTemplate[] | null; me: { id: string; kind: string } | null; later?: OsBoardTask[] }) {
   const t = tx(T, lang);
   const [board, setBoard] = useState(initial);
   // A server refresh (router.refresh after a write) brings a new `initial`: take it over.
@@ -204,6 +207,7 @@ export default function FamilyBoard({ lang, initial, plan, templates, me }: { la
             {/* A child's board holds only their own tasks (server-side, family-kanban.mjs childBoardView): no person chips. */}
             {!child && <PersonChips c={c} who={who} setWho={setWho} members={board.members} />}
             <Kanban c={c} tasks={tasks} decisionIds={new Set((board.needs_decision ?? []).map((x) => x.id))} />
+            {board.date === board.today && later.length > 0 && <Later c={c} tasks={later} />}
             <Strip c={c} members={board.members.filter((m) => !m.peer && shown(m))} />
             {board.carry_offer && board.carry_offer.length > 0 && <CarryOffer c={c} tasks={board.carry_offer} />}
             <div className={`mt-8 grid gap-5 ${parent && board.plan ? "lg:grid-cols-[1.35fr_1fr]" : ""}`}>
@@ -216,6 +220,28 @@ export default function FamilyBoard({ lang, initial, plan, templates, me }: { la
         {drawer && board && <Drawer key={drawer.id} c={c} id={drawer.id} decline={drawer.decline} onClose={() => setDrawer(null)} />}
       </div>
     </>
+  );
+}
+
+/**
+ * bus 181 F3 (audit 180 M12): my open tasks dated another day — council decisions due later. /my-tasks counts them in
+ * the «Задачи» badge and in «Открытых задач» on «Сегодня» (openTaskCount), so the board the badge opens shows them too.
+ */
+function Later({ c, tasks }: { c: Ctx; tasks: OsBoardTask[] }) {
+  const ru = c.lang === "EN" ? "en" : "ru";
+  return (
+    <section aria-labelledby="later-h" data-later="" className="mt-8">
+      <h2 id="later-h" className={OS_H2}>{c.t.later}</h2>
+      <ul className="mt-3 grid gap-2">
+        {tasks.map((x) => (
+          <li key={x.id} data-later-task={x.state} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg border border-[var(--border)] p-3.5">
+            <span className="font-semibold text-[var(--foreground)]"><Tag task={x} t={c.t} />{ty(x.title, c.lang)}</span>
+            <span className={`${META} text-[15px]`}>{c.t.dueBy(shortDate(x.plan_date, c.lang))}</span>
+          </li>
+        ))}
+      </ul>
+      <Link prefetch={false} href={`/${ru}/family/os/council`} className="mt-1 inline-flex min-h-11 items-center text-[15px] underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]">{c.t.toCouncil}</Link>
+    </section>
   );
 }
 

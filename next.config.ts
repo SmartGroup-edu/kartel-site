@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { BASE_CSP } from "./app/lib/csp.mjs";
 
 const securityHeaders = [
   {
@@ -21,19 +22,15 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=()",
   },
+  // bus 181 F3 (audit 180 M10): the base policy — static files, the two prerendered crest homes and the /m/ mockup.
+  // Every page rendered per request gets the strict nonce policy from proxy.ts instead (app/lib/csp.mjs).
   {
     key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
-      "font-src 'self'",
-      "connect-src 'self'",
-      "frame-ancestors 'self'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join("; "),
+    value: BASE_CSP,
+  },
+  {
+    key: "Cross-Origin-Opener-Policy",
+    value: "same-origin",
   },
   {
     key: "Strict-Transport-Security",

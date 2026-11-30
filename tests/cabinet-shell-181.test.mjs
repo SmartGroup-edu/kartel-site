@@ -95,7 +95,7 @@ test("M5: a signed-in person on «Вход» is sent on at the edge (a real 307)
   const p = src("proxy.ts");
   const at = p.indexOf("if (/^\\/(en|ru)\\/family\\/signin\\/?$/.test(pathname)) {");
   assert.ok(at > 0, "the sign-in branch asks signedInDestination");
-  assert.match(p, /const to = await signedInDestination\(request, lang\);\s*return noindex\(to \? NextResponse\.redirect\(new URL\(to, request\.url\), 307\) : NextResponse\.next\(\)\);/);
+  assert.match(p, /const to = await signedInDestination\(request, lang\);\s*return noindex\(to \? NextResponse\.redirect\(new URL\(to, request\.url\), 307\) : page\(request\)\);/); // bus 181 F3: page() adds the CSP
   const fn = p.slice(p.indexOf("async function signedInDestination"), p.indexOf("// --- Family gate, enforced at the EDGE"));
   assert.match(fn, /return g\.state === "active" \? guestHome\(lang, g\.guest\.sections\) : null;/, "a guest → their first section; pending → the form");
   assert.match(fn, /if \(os\.state === "ended"\) return null;/);

@@ -233,7 +233,7 @@ export default function FamilyOsShell({ lang, nav, badges, me, theme: serverThem
 
         <div className="min-w-0">
           <header data-fos-topbar="" className="sticky top-0 z-20 flex items-center gap-2 border-b border-[var(--border)] bg-[var(--fos-panel)] px-4 py-2 min-[900px]:hidden print:hidden">
-            <Link prefetch={false} href={home} className="flex items-center gap-2 rounded-[10px] py-1"><Logo /><b className="text-[13px] tracking-[0.14em]">KARTEL</b></Link>
+            <Link prefetch={false} href={home} className="flex min-h-11 items-center gap-2 rounded-[10px]"><Logo /><b className="text-[13px] tracking-[0.14em]">KARTEL</b></Link>
             <button type="button" onClick={() => { remember(); setPalette(true); }} aria-label={t.searchShort} className="ml-auto grid h-11 w-11 place-items-center rounded-[10px] border border-[var(--border)] bg-[var(--fos-panel)] text-[var(--text-secondary)]">
               <Search aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.8} />
             </button>

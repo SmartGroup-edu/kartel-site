@@ -236,3 +236,36 @@ describe("bus 181 F2 — sign-in, sign-out, heritage, the editor and the 404", (
     }
   });
 });
+
+describe("bus 181 F3: per-request pages — strict CSP with a nonce on every script (M10), never shared-cached (M8)", () => {
+  test("cabinet pages: one strict policy, a fresh nonce per response, the nonce on each executable <script>", async () => {
+    const seen = new Set();
+    for (const path of ["/ru/core", "/en/registry/layers", "/ru/family/signin"]) {
+      const r = await get(path, path.includes("signin") ? null : MEMBER);
+      assert.equal(r.status, 200, path);
+      const csp = r.headers.get("content-security-policy") ?? "";
+      const script = csp.split("; ").find((d) => d.startsWith("script-src ")) ?? "";
+      const nonce = script.match(/'nonce-([A-Za-z0-9+/=]+)'/)?.[1];
+      assert.ok(nonce && script.includes("'strict-dynamic'"), path);
+      assert.doesNotMatch(script, /unsafe-inline|unsafe-eval/, path);
+      assert.ok(!seen.has(nonce), "a nonce is never reused"); seen.add(nonce);
+      const html = await r.text();
+      const tags = [...html.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1]).filter((a) => !/type="application\/ld\+json"/.test(a));
+      assert.ok(tags.length > 3, path);
+      // every script either carries the nonce or is one of the site's own, allowed by hash (theme boot, service worker)
+      const bare = tags.filter((a) => !a.includes(`nonce="${nonce}"`));
+      assert.ok(bare.length <= 2, `${path}: ${bare.length} scripts without the nonce`);
+    }
+  });
+  test("Core, the registry and the cabinet answer Cache-Control private, no-store — no shared cache may keep them", async () => {
+    for (const path of ["/ru/core", "/en/registry", "/ru/registry/federation", "/ru/family"]) {
+      const cc = (await get(path)).headers.get("cache-control") ?? "";
+      assert.match(cc, /private/, path); assert.match(cc, /no-store/, path); assert.doesNotMatch(cc, /s-maxage|public/, path);
+    }
+  });
+  test("the prerendered crest home keeps the base policy (no nonce is possible there)", async () => {
+    const r = await get("/ru", null);
+    assert.match(r.headers.get("content-security-policy") ?? "", /script-src 'self' 'unsafe-inline'/);
+    assert.equal(r.headers.get("cross-origin-opener-policy"), "same-origin");
+  });
+});

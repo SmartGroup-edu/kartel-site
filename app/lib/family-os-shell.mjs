@@ -198,9 +198,20 @@ export function childMayOpenPath(pathname, ownId) {
   return Boolean(ownId) && rest === `/people/${ownId}`;
 }
 
-/** Open tasks for the «Задачи» badge: new (waiting for me to accept) + accepted + in progress. Done and declined do not count. */
+/**
+ * Open tasks for the «Задачи» badge and «Открытых задач» on «Сегодня»: new (waiting for me to accept) + accepted + in
+ * progress. Done and declined do not count. bus 181 F3 (audit 180 M12): the board shows every one of them — today's in
+ * its columns, the rest under «Решения совета на тебе» (laterOpenTasks) — so the badge never opens an empty board.
+ */
 export function openTaskCount(myBoard) {
   if (!myBoard) return 0;
   const open = (myBoard.mine ?? []).filter((x) => x.state === "accepted" || x.state === "in_progress").length;
   return (myBoard.new ?? []).length + open;
+}
+
+/** The open tasks openTaskCount counts that are dated another day than today (open council decisions), by date. */
+export function laterOpenTasks(myBoard) {
+  if (!myBoard) return [];
+  const open = [...(myBoard.new ?? []), ...(myBoard.mine ?? []).filter((x) => x.state === "accepted" || x.state === "in_progress")];
+  return open.filter((x) => x.plan_date && x.plan_date !== myBoard.today).sort((a, b) => a.plan_date.localeCompare(b.plan_date));
 }

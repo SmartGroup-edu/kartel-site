@@ -20,6 +20,7 @@ import { tx } from "../lib/typograph.mjs";
 import type { OsCalendar, OsCalItem } from "../lib/family-os";
 import { ruPlural } from "../lib/family-routines.mjs";
 import { fmtFamilyDate } from "../lib/family-docs.mjs";
+import { dayText } from "../lib/date-text.mjs";
 import { byDay, chips, inWindow, weekOf, monthGrid, monthOf, mondayOf, monthsInWindow, weeksInWindow, hourRange, minutesFrom, weekdayMon } from "../lib/family-calendar.mjs";
 
 type Lang = "EN" | "RU";
@@ -54,7 +55,7 @@ const TONE: Record<OsCalItem["kind"], { fg: string; bg: string }> = {
 };
 const loc = (lang: Lang) => (lang === "EN" ? "en-GB" : "ru-RU");
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const fmt = (d: string, lang: Lang, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString(loc(lang), { ...o, timeZone: "UTC" });
+const fmt = (d: string, lang: Lang, o: Intl.DateTimeFormatOptions) => dayText(d, lang, o);
 const dayHead = (d: string, lang: Lang) => cap(fmt(d, lang, { weekday: "long", day: "numeric", month: "long" }));
 const weekRange = (days: string[], lang: Lang) => `${fmt(days[0], lang, { day: "numeric", month: days[0].slice(5, 7) === days[6].slice(5, 7) ? undefined : "long" })}–${fmt(days[6], lang, { day: "numeric", month: "long" })}`;
 const monthTitle = (ym: string, lang: Lang) => cap(new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(loc(lang), { month: "long", year: "numeric", timeZone: "UTC" }));
@@ -202,11 +203,14 @@ function WeekGrid({ t, lang, days, items, today, onDay }: { t: Dict; lang: Lang;
                 style={{ height: (H1 - H0) * HOUR, backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${HOUR - 1}px, var(--border) ${HOUR - 1}px ${HOUR}px)` }}>
                 {timed.map((x, n) => {
                   const same = timed.filter((y) => y.time!.slice(0, 2) === x.time!.slice(0, 2)), k = same.indexOf(x);
+                  // bus 181 F3 (audit 180 M11): the time first, so it is never cut; the title at most two lines with an
+                  // ellipsis; the full text in the tooltip, the day panel and the button's name.
                   return (
-                    <button key={n} type="button" onClick={() => onDay(d)} data-cal={x.kind}
-                      className="absolute overflow-hidden rounded-[8px] border-l-[3px] px-1.5 py-1 text-left text-[12px] font-semibold leading-tight"
+                    <button key={n} type="button" onClick={() => onDay(d)} data-cal={x.kind} title={`${x.time} ${itemText(x, t, lang)}`}
+                      className="absolute overflow-hidden rounded-[8px] border-l-[3px] px-1.5 py-0.5 text-left text-[12px] font-semibold"
                       style={{ top: (minutesFrom(x.time!, H0) * HOUR) / 60 + 2, height: HOUR - 4, left: `calc(${(k / same.length) * 100}% + 3px)`, width: `calc(${100 / same.length}% - 6px)`, background: TONE[x.kind].bg, borderColor: TONE[x.kind].fg, color: TONE[x.kind].fg }}>
-                      {itemText(x, t, lang)}<span className="block text-[11px] font-medium opacity-90">{x.time}</span>
+                      <span data-cal-time="" className="block text-[11px] font-medium leading-3 tabular-nums opacity-90">{x.time}</span>
+                      <span data-cal-title="" className="line-clamp-2 break-words leading-[14px]">{itemText(x, t, lang)}</span>
                     </button>
                   );
                 })}
@@ -229,7 +233,7 @@ function Chip({ t, lang, i, onClick, bar = false }: { t: Dict; lang: Lang; i: Os
   const s = { background: TONE[i.kind].bg, borderColor: TONE[i.kind].fg, color: TONE[i.kind].fg };
   const cls = `block w-full truncate rounded-[5px] border-l-[3px] px-1.5 py-0.5 text-left text-[11px] font-semibold ${bar ? "max-[899px]:h-[5px] max-[899px]:border-l-0 max-[899px]:p-0 max-[899px]:text-[0px] max-[899px]:bg-current!" : ""}`;
   const text = `${i.time ? `${i.time} ` : ""}${itemText(i, t, lang)}`;
-  return onClick ? <button type="button" onClick={onClick} className={cls} style={s}>{text}</button> : <span className={cls} style={s}>{text}</span>;
+  return onClick ? <button type="button" onClick={onClick} title={text} className={cls} style={s}>{text}</button> : <span title={text} className={cls} style={s}>{text}</span>;
 }
 
 /** Month: 6×7 from the Monday on or before the 1st; up to 3 chips, then «+N ещё». Every cell is one button. */

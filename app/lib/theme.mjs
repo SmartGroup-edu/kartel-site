@@ -26,6 +26,9 @@ export function themeCookie(name, value, secure) {
   return `${name}=${value}; Path=/; Max-Age=${THEME_MAX_AGE}; SameSite=Lax${secure ? "; Secure" : ""}`;
 }
 
+/** The service worker registration at the end of every page (app/[lang]/layout.tsx); hashed into the CSP (app/lib/csp.mjs). */
+export const SW_REGISTER_SCRIPT = "if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'))";
+
 /**
  * The inline script in <head> of every page that has the cabinet stylesheet: reads both cookies (copying a legacy
  * localStorage choice into them once), then sets .hc and .dark on <html> and the theme-color, before the first paint.

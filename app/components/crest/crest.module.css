@@ -52,15 +52,18 @@
 .brand img { width: 34px; height: 38px; object-fit: cover; object-position: 50% 45%; border-radius: 6px; }
 .brand b { font-family: var(--fd); letter-spacing: .34em; font-size: 15px; font-weight: 600; }
 .nav { display: flex; gap: 26px; margin-left: 24px; font-size: 14px; color: var(--ink2); font-weight: 500; }
-.nav a { position: relative; padding: 6px 0; }
-.nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--metal); transform: scaleX(0); transition: transform .25s; }
+.nav a { position: relative; padding: 13px 0; }
+.nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: 7px; height: 1px; background: var(--metal); transform: scaleX(0); transition: transform .25s; }
 .nav a:hover { color: var(--gold3); }
 .nav a:hover::after { transform: scaleX(1); }
 .right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-.back { color: var(--ink2); min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+/* bus 181 F3 (audit 180 L8): every target here is at least 44 × 44 — «←» alone on a phone included. */
+.back { color: var(--ink2); min-height: 44px; min-width: 44px; justify-content: center; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 .back:hover { color: var(--gold3); }
 .lang { display: flex; border: 1px solid var(--line2); border-radius: 999px; padding: 3px; font-size: 13px; font-weight: 600; }
-.lang a { min-width: 40px; min-height: 36px; padding: 0 10px; border-radius: 999px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+.lang a { position: relative; min-width: 44px; min-height: 36px; padding: 0 10px; border-radius: 999px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+/* The pill keeps its 36 px look; the link answers over the pill's full 44 px height. */
+.lang a::after { content: ""; position: absolute; inset: -4px 0; }
 .lang a[aria-current] { background: var(--panel); color: var(--ink); }
 .lang a:not([aria-current]):hover { color: var(--gold3); }
 .burger { display: none; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line2); place-items: center; }
@@ -81,7 +84,7 @@
 @keyframes sheen { 0%, 72% { transform: translateX(0) skewX(var(--sk)); } 88%, 100% { transform: translateX(var(--sx)) skewX(var(--sk)); } }
 .ghost { border: 1px solid var(--line2); color: var(--ink); }
 .ghost:hover { border-color: var(--gold); color: var(--gold3); }
-.sm { padding: 0 16px; min-height: 40px; font-size: 14px; border-radius: 10px; }
+.sm { padding: 0 16px; min-height: 44px; font-size: 14px; border-radius: 10px; }
 
 /* ---------- hero ---------- */
 .hero { position: relative; overflow: hidden; background: radial-gradient(70% 60% at 70% 40%, #1a1510 0%, var(--bg0) 70%); }
@@ -159,7 +162,7 @@
 .hot.on i::after { display: none; }
 @keyframes pulse { 0% { transform: scale(.9); opacity: 1; } 70% { transform: scale(1.7); opacity: 0; } 100% { opacity: 0; } }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
-.tab { min-height: 40px; padding: 0 16px; border: 1px solid var(--line2); border-radius: 999px; font-size: 14px; color: var(--ink2); transition: all .15s; }
+.tab { min-height: 44px; padding: 0 16px; border: 1px solid var(--line2); border-radius: 999px; font-size: 14px; color: var(--ink2); transition: all .15s; }
 .tab:hover { border-color: var(--goldd); color: var(--ink); }
 .tab[aria-selected="true"] { background: var(--metal); border-color: transparent; color: #1a1206; font-weight: 600; box-shadow: 0 0 0 2px var(--wine); }
 .panel { background: linear-gradient(160deg, var(--panel), var(--bg1)); border: 1px solid var(--line); border-radius: 20px; padding: 34px; min-height: 270px; }
@@ -169,7 +172,7 @@
 .k { font-family: var(--fd); font-size: 15px; letter-spacing: .22em; color: var(--gold); }
 .k b { color: #dc6168; font-weight: 700; }
 .pnav { display: flex; gap: 8px; margin-top: 22px; }
-.pnav button { min-height: 40px; border: 1px solid var(--line2); border-radius: 10px; padding: 0 14px; font-size: 14px; color: var(--ink2); }
+.pnav button { min-height: 44px; border: 1px solid var(--line2); border-radius: 10px; padding: 0 14px; font-size: 14px; color: var(--ink2); }
 .pnav button:hover { border-color: var(--gold); color: var(--gold3); }
 .fade { animation: fadeUp .4s ease; }
 @keyframes fadeUp { from { transform: translateY(6px); } to { transform: none; } }
@@ -337,8 +340,9 @@
 .ftx { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 56px; align-items: start; }
 .ftx > * { min-width: 0; }
 .toc { position: sticky; top: 96px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--line2); padding-left: 4px; }
-.toc a { display: flex; gap: 12px; align-items: baseline; padding: 7px 12px; border-radius: 8px; color: var(--muted); font-size: 14.5px; transition: color .15s, background .15s; position: relative; }
-.toc a i { font-style: normal; font-family: var(--fd); font-size: 12px; color: var(--goldd); min-width: 30px; }
+.toc a { display: flex; gap: 12px; align-items: center; min-height: 44px; padding: 7px 12px; border-radius: 8px; color: var(--muted); font-size: 14.5px; transition: color .15s, background .15s; position: relative; }
+/* bus 181 F3 (audit 180 L4): the decorative numerals reach AA too — ≥ 5.1:1 on every crest background (was 3.7–4.0:1 and 2.5–2.7:1). */
+.toc a i { font-style: normal; font-family: var(--fd); font-size: 12px; color: #a88445; min-width: 30px; }
 .toc a:hover { color: var(--ink); }
 .toc a.on { color: var(--gold3); background: rgba(201, 150, 78, .07); }
 .toc a.on::before { content: ""; position: absolute; left: -5px; top: 8px; bottom: 8px; width: 2px; background: var(--metal); }
@@ -349,7 +353,7 @@
 .ftbody { content-visibility: auto; contain-intrinsic-size: auto 5400px; }
 .ftsec { scroll-margin-top: 96px; padding-bottom: 34px; }
 .ftsec + .ftsec { border-top: 1px solid var(--line); padding-top: 34px; }
-.ftsec .num { font-family: var(--fd); font-size: 14px; letter-spacing: .2em; color: var(--red); font-weight: 700; }
+.ftsec .num { font-family: var(--fd); font-size: 14px; letter-spacing: .2em; color: #dd5a58; font-weight: 700; }
 .ftsec h3 { font-family: var(--fd); font-weight: 600; font-size: 32px; color: #f8f2e8; margin: 4px 0 14px; line-height: 1.1; }
 .ftsec p { color: var(--ink2); font-size: 18px; line-height: 1.8; hyphens: auto; -webkit-hyphens: auto; }
 .ftsec p + p { margin-top: 16px; }
@@ -357,9 +361,10 @@
 .ftLede p::first-letter { float: left; font-style: normal; font-weight: 700; font-size: 3.4em; line-height: .82; margin: .06em .1em 0 0; background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ftClosing { text-align: center; }
 .ftClosing p::after { content: ""; display: block; width: 80px; height: 1px; margin: 28px auto 0; background: var(--metal); }
-.toTop { display: inline-flex; margin-top: 14px; font-size: 13.5px; color: var(--gold2); min-height: 36px; align-items: center; }
+/* bus 181 F3 acceptor (audit 180 L8): «↑ К оглавлению» is a 44 px target too (was 36). */
+.toTop { display: inline-flex; margin-top: 10px; font-size: 13.5px; color: var(--gold2); min-height: 44px; align-items: center; }
 .toTop:hover { color: var(--gold3); }
-.more { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; color: var(--gold2); font-weight: 500; font-size: 15px; min-height: 40px; }
+.more { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; color: var(--gold2); font-weight: 500; font-size: 15px; min-height: 44px; }
 .more:hover { color: var(--gold3); }
 
 /* ---------- small screens ---------- */

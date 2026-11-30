@@ -26,12 +26,13 @@ const MUTED = "#6f685c";
 
 export async function renderOgCard(lang: OgLang): Promise<ImageResponse> {
   const c = COPY[lang];
-  const file = (p: string) => readFile(join(process.cwd(), p));
+  // bus 181 F3 (audit 180 M13): every path is a literal, so the build traces these four files only — a path built at
+  // run time made Turbopack copy the whole project into the server output.
   const [crest, regular, semibold, italic] = await Promise.all([
-    file("public/crest.jpeg"),
-    file("app/og-fonts/SourceSerif4-Regular.ttf"),
-    file("app/og-fonts/SourceSerif4-SemiBold.ttf"),
-    file("app/og-fonts/SourceSerif4-Italic.ttf"),
+    readFile(join(process.cwd(), "public", "crest.jpeg")),
+    readFile(join(process.cwd(), "app", "og-fonts", "SourceSerif4-Regular.ttf")),
+    readFile(join(process.cwd(), "app", "og-fonts", "SourceSerif4-SemiBold.ttf")),
+    readFile(join(process.cwd(), "app", "og-fonts", "SourceSerif4-Italic.ttf")),
   ]);
   const crestSrc = `data:image/jpeg;base64,${crest.toString("base64")}`;
 

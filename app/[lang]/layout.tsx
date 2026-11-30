@@ -4,7 +4,7 @@ import { ogAlt, ogImagePath } from "../lib/ogCard";
 import { notFound } from "next/navigation";
 import LateVitals from "../components/LateVitals";
 import { crestFontFaces } from "../lib/crestFonts";
-import { THEME_COLOR, themeBootScript } from "../lib/theme.mjs";
+import { THEME_COLOR, themeBootScript, SW_REGISTER_SCRIPT } from "../lib/theme.mjs";
 import "../crest-base.css";
 
 // bus 176 P2: no next/font faces any more — the cabinet uses the same self-hosted Playfair Display + Manrope as the crest
@@ -166,7 +166,7 @@ export default async function RootLayout({
         <LateVitals />
         <script
           dangerouslySetInnerHTML={{
-            __html: `if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'))`,
+            __html: SW_REGISTER_SCRIPT,
           }}
         />
         <noscript>
