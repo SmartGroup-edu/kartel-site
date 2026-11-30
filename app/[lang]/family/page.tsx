@@ -51,14 +51,7 @@ export async function generateMetadata({
     description: m.description,
     keywords: m.keywords,
     robots: { index: false, follow: false },
-    alternates: {
-      canonical: `/${lang}/family`,
-      languages: {
-        en: "https://kartel.org.uk/en/family",
-        ru: "https://kartel.org.uk/ru/family",
-        "x-default": "https://kartel.org.uk/en/family",
-      },
-    },
+    // noindex: no canonical, no hreflang (bus 181 L5; the family layout sets alternates: null).
     openGraph: {
       type: "website",
       locale: lang === "en" ? "en_GB" : "ru_RU",

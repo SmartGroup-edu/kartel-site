@@ -5,10 +5,10 @@ const VERSION =
 
 const SW_CONTENT = `// KARTEL Service Worker — Offline-first caching
 const CACHE_NAME = "kartel-${VERSION}";
+// No raw crest files here (bus 181 M6): the pages show the crest through /_next/image, so pre-caching the 180 KB JPEG and
+// the 112 KB WebP was a second crest download on every first visit.
 const STATIC_ASSETS = [
   "/",
-  "/crest.jpeg",
-  "/crest.webp",
   "/icon.svg",
   "/manifest.json",
 ];
@@ -28,7 +28,8 @@ self.addEventListener("activate", (event) => {
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
   );
-  self.clients.claim();
+  // No clients.claim() (bus 181 M6): the page that installed the worker stays uncontrolled, so in WebKit its later
+  // copy of the crest (the explorer) comes from the memory cache instead of a second download through the worker.
 });
 
 // Fetch — network-first for pages, cache-first for assets
@@ -56,13 +57,17 @@ self.addEventListener("fetch", (event) => {
   // Static assets: cache-first
   if (
     url.pathname.match(/\\.(jpeg|webp|png|svg|ico|js|css|woff2?)$/) ||
-    url.pathname.startsWith("/_next/static/")
+    url.pathname.startsWith("/_next/static/") ||
+    // the optimised public crest only (bus 181 M6) — never a cabinet image: WebKit re-downloads it on every visit through
+    // the worker otherwise; the cache is per deploy (CACHE_NAME), so a new crest arrives with the next release
+    (url.pathname === "/_next/image" && url.searchParams.get("url") === "/crest.jpeg")
   ) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>
           cached ||
           fetch(request).then((response) => {
+            if (!response.ok) return response;
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
             return response;

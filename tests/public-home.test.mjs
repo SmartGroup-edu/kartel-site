@@ -144,9 +144,9 @@ describe("public home — the coat of arms only (EN + RU, prerendered)", () => {
     assert.doesNotMatch(kf("lift"), /opacity/);
     assert.match(css, /\.rise \{ animation: lift /);
     assert.doesNotMatch(css, /\.intro \{|introOut/);
-    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n  \.site \*, \.site \*::before, \.site \*::after \{ animation: none;/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n  \.site \*, \.site \*::before, \.site \*::after \{ animation: none !important; transition: none !important;/);
   });
-  test("P1b: hero effects, the explorer crest and the intro timer wait for load + idle; the explorer crest is lazy and low", () => {
+  test("P1b: hero effects, the explorer crest and the intro timer wait for load + idle; the explorer crest mounts only after load (bus 181 M6: eager then, from the cache)", () => {
     const h = src("app/components/crest/CrestHome.tsx"), c = src("app/components/crest/CrestChrome.tsx");
     assert.match(h, /const cancel = afterLoad\(\(\) => \{[\s\S]*setFine\([\s\S]*setLate\(true\)[\s\S]*removeAttribute\("data-intro"\)/);
     assert.match(h, /\{late \? <CrestImg alt=\{t\.altEx\}/);

@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { crestStyles as s } from "./CrestChrome";
 
 export default function CrestToc({ label, items }: { label: string; items: { id: string; name: string; roman: string }[] }) {
-  const [on, setOn] = useState<string | null>(null);
+  // The first item («Вступление» / Introduction) is active from the start, as in the v7 mockup (bus 181 L13).
+  const [on, setOn] = useState<string | null>(items[0]?.id ?? null);
   const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {

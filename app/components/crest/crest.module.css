@@ -86,7 +86,9 @@
 /* ---------- hero ---------- */
 .hero { position: relative; overflow: hidden; background: radial-gradient(70% 60% at 70% 40%, #1a1510 0%, var(--bg0) 70%); }
 .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(420px circle at var(--mx) var(--my), rgba(224, 183, 110, .10), transparent 60%); }
-.hgrid { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; min-height: min(calc(100vh - 70px), 860px); padding: 40px 0 70px; }
+/* padding-block only (bus 181 M14): the side padding is the page grid's (.wrap), and .wrap never resets the hero's
+   bottom padding, which keeps the CTAs clear of the ornament at the top of #explore. */
+.hgrid { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; min-height: min(calc(100vh - 70px), 860px); padding-block: 40px 70px; }
 /* The hero text rises by transform only — never hidden at first paint (bus 176 P1b: the H1 is painted in frame one). */
 .rise { animation: lift .9s cubic-bezier(.2, .7, .2, 1) both; }
 .eyebrow { display: inline-flex; align-items: center; gap: 10px; font-size: 12.5px; letter-spacing: .24em; text-transform: uppercase; color: var(--gold); font-weight: 500; }
@@ -110,7 +112,8 @@
 /* tilt, gloss and sheen: desktop with a fine pointer only (set by CrestHome) */
 .fine .gloss { opacity: 1; }
 .fine .shine { display: block; }
-.scrollhint { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); color: var(--muted); font-size: 12px; letter-spacing: .18em; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+/* bottom 40px (bus 181 M14): the hint clears the ornament line at the top of #explore by 28 px, not 14. */
+.scrollhint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); color: var(--muted); font-size: 12px; letter-spacing: .18em; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .scrollhint i { width: 1px; height: 30px; background: linear-gradient(var(--gold), transparent); animation: drip 1.8s infinite; }
 @keyframes drip { 0% { transform: scaleY(0); transform-origin: top; } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
 
@@ -364,7 +367,7 @@
   .site { font-size: 17px; }
   .nav, .langDesk { display: none; }
   .burger { display: grid; }
-  .hgrid { grid-template-columns: 1fr; min-height: auto; padding: 24px 0 70px; text-align: center; }
+  .hgrid { grid-template-columns: 1fr; min-height: auto; padding-block: 24px 70px; text-align: center; }
   .crestbox { order: -1; width: min(340px, 86%); }
   .crestbox::before { background: radial-gradient(closest-side, rgba(163, 120, 76, 0.307) 0%, rgba(163, 118, 76, 0.294) 10%, rgba(163, 117, 75, 0.268) 20%, rgba(163, 105, 74, 0.229) 30%, rgba(163, 102, 68, 0.183) 40%, rgba(163, 93, 69, 0.131) 50%, rgba(163, 75, 63, 0.091) 60%, rgba(163, 60, 59, 0.059) 70%, rgba(163, 70, 69, 0.033) 80%, rgba(163, 86, 85, 0.013) 90%, transparent 100%); }
   .lead { margin-left: auto; margin-right: auto; font-size: 18px; }
@@ -403,7 +406,7 @@
   .ftLede p, .ftClosing p { font-size: 20px; }
 }
 @media (max-width: 600px) {
-  .wrap { padding: 0 20px; }
+  .wrap { padding-inline: 20px; }
   .h1 { font-size: 42px; }
   .h2 { font-size: 32px; }
   .colt b, .two b { font-size: 22px; }
@@ -416,8 +419,10 @@
   .ftsec h3 { font-size: 26px; }
 }
 
+/* Reduced motion (bus 181 H1): !important, so no selector above — `.scrollhint i`, `.touch .lit`, `.aside.touch .lit` —
+   outranks it by specificity; nothing in this file sets an animation or a transition with !important. */
 @media (prefers-reduced-motion: reduce) {
-  .site *, .site *::before, .site *::after { animation: none; transition: none; scroll-behavior: auto; }
+  .site *, .site *::before, .site *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   :global(html[data-crest-js]) .reveal { opacity: 1; transform: none; }
   :global(html[data-crest-js]) .orn path { stroke-dashoffset: 0; }
   :global(html[data-crest-js]) .orn .gem { opacity: 1; }

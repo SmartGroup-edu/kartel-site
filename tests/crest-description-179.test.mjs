@@ -79,7 +79,7 @@ describe("bus 179 A — layout rules (crest.module.css)", () => {
     assert.match(CSS, /\.toc \{ top: 70px;[^}]*flex-direction: row; overflow-x: auto;[^}]*padding: 8px 28px; margin: 0 -28px;/);
     assert.match(CSS, /\.toc \{ padding: 8px 20px; margin: 0 -20px; \}/);
     assert.match(CSS, /\.wrap \{ max-width: 1180px; margin: 0 auto; padding: 0 28px; \}/);
-    assert.match(CSS, /\.wrap \{ padding: 0 20px; \}/);
+    assert.match(CSS, /\.wrap \{ padding-inline: 20px; \}/);
   });
   test("LCP (176c gate): the long text is skipped until near the viewport, so its extra faces load after the hero", () => {
     assert.match(CSS, /\.ftbody \{ content-visibility: auto; contain-intrinsic-size: auto 5400px; \}/);
