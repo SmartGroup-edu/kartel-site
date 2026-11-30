@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readdirSync, statSync, existsSync } from "node:fs";
+import { tx } from "../app/lib/typograph.mjs";
 import { companyCards, lastChange, stateCounts, longDate, privateCompanyCards, mergeCards } from "../app/lib/family-companies.mjs";
 
 const registry = JSON.parse(readFileSync("app/content/registry.public.json", "utf8"));
@@ -75,11 +76,46 @@ function privateList() {
   return Function(`return ${body}`)();
 }
 const list = privateList();
-/** Strings that must never reach a public file: the names, their hosts and keys, every lead. */
+/** Bus 178: the old home's family-office intro (as of 3b1623f), now cabinet only — read from the component source. */
+function introCopy() {
+  const s = src("app/components/FamilyCompanies.tsx");
+  return ["RU", "EN"].map((l) => {
+    const block = s.slice(s.indexOf(`  ${l}: {`)).match(/intro: \{([\s\S]*?)\n    \}/)[1];
+    return Object.fromEntries([...block.matchAll(/(pill|title|lead): "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+  });
+}
+const [introRU, introEN] = introCopy();
+/** Strings that must never reach a public file: the names, their hosts and keys, every lead, the bus 178 intro. */
 const SECRET = [...new Set([
   "Craft Resin", "Eco Lock", "craft-resin", "eco-lock-hd", "ecolockhd",
   ...list.flatMap((c) => [c.lead.EN, c.lead.RU]),
+  ...[introRU, introEN].flatMap((i) => [i.pill, i.title, i.lead]),
+  // and the distinctive pieces, in case a public file carries them typographed or split
+  "дело на поколения", "work that lasts for generations", "Семейный офис · Лондон", "Family office · London",
+  "KARTEL объединяет проекты федерации", "KARTEL brings together the federation projects",
 ])];
+
+test("bus 178: the old home's intro above the cards — the 3b1623f text, Playfair heading, Manrope text, theme tokens, RU typographed", () => {
+  assert.deepEqual(introRU, {
+    pill: "Семейный офис · Лондон",
+    title: "Семья KARTEL — дело на поколения.",
+    lead: "KARTEL объединяет проекты федерации, которые ведёт семья, — в образовании, культуре и сообществах — общими правилами, решениями и ответственностью.",
+  });
+  assert.deepEqual(introEN, {
+    pill: "Family office · London",
+    title: "The KARTEL family — work that lasts for generations.",
+    lead: "KARTEL brings together the federation projects the family runs — in education, culture and communities — under shared rules, decisions and responsibility.",
+  });
+  const c = code("app/components/FamilyCompanies.tsx");
+  const intro = c.slice(c.indexOf("data-companies-intro"), c.indexOf("</section>", c.indexOf("data-companies-intro")));
+  assert.ok(c.indexOf("data-companies-intro") < c.indexOf("data-companies-grid"), "above the cards");
+  assert.match(intro, /<h2 id="companies-intro-h" className="[^"]*font-serif/, "Playfair heading");
+  assert.doesNotMatch(intro, /font-serif[^"]*"\>\{noDashLineStart/, "the lead is body text (Manrope)");
+  assert.doesNotMatch(intro, /#[0-9a-fA-F]{3,6}\b|text-white|bg-white/, "theme tokens only, so both themes hold");
+  assert.match(c, /const t = tx\(T, lang\);/, "RU through the typographer (non-breaking spaces)");
+  const ru = tx({ EN: introEN, RU: introRU }, "RU");
+  assert.ok(ru.lead.includes("\u00a0") && ru.title.includes("\u00a0"), "non-breaking spaces in the RU intro");
+});
 
 test("P3 data: server-only; exactly Craft Resin, Eco Lock HD and KARTEL; only recorded fields, no figures", () => {
   assert.match(src(PRIVATE), /^import "server-only";/);
@@ -119,7 +155,7 @@ test("P3 cards: name, lead, state, website and the recorded date; merged active 
   assert.ok(merged.filter((c) => c.source === "registry").every((c) => "layers" in c));
 });
 
-test("P3 public build: no public HTML, RSC payload, client chunk or public file names these companies", { skip: !existsSync(".next/static") && "needs npm run build" }, () => {
+test("P3 + bus 178 public build: no public HTML, RSC payload, client chunk or public file names these companies or carries the cabinet intro", { skip: !existsSync(".next/static") && "needs npm run build" }, () => {
   const walk = (d) => (existsSync(d) ? readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; }) : []);
   const unescape = (s) => s.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
   const prerendered = walk(".next/server/app").filter((f) => /\.(html|rsc|body|meta|txt|xml|json)$/.test(f));

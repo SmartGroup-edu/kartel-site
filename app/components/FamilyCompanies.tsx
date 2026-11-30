@@ -5,6 +5,7 @@
  * and the date the Vault recorded the project's state; no role or layers, which are registry terms.
  * A server component: neither source reaches the client. No sparklines and no business figures: the registry is one
  * snapshot, not a time series, and there is no other source of company figures yet (see the bus 172 P6 reply).
+ * Bus 178: above the cards, the old home's family-office intro — cabinet only, like everything on this page.
  */
 import Link from "next/link";
 import { H1 } from "../lib/typeScale";
@@ -13,6 +14,7 @@ import { projectSummaries } from "../content/federationCopy";
 import { layerKeyLabel, roleLabel, statusLabel } from "../content/tokens";
 import { longDate, stateCounts } from "../lib/family-companies.mjs";
 import { tx } from "../lib/typograph.mjs";
+import { noDashLineStart } from "../lib/typography";
 
 type Lang = "EN" | "RU";
 type State = "active" | "retired" | "planned";
@@ -34,6 +36,12 @@ const T = {
     stamp: (v: number, d: string) => `Реестр — версия ${v} от ${d}. Здесь только статус и архитектура: без финансов, продаж и других цифр.`,
     vaultStamp: "Компании вне реестра — по записям о состоянии проектов в архиве KARTEL. Видны только в кабинете.",
     empty: "В реестре пока нет проектов.",
+    // bus 178 (R0 2026-11-30): the old home's family-office hero and lead (as of 3b1623f), now in the cabinet only.
+    intro: {
+      pill: "Семейный офис · Лондон",
+      title: "Семья KARTEL — дело на поколения.",
+      lead: "KARTEL объединяет проекты федерации, которые ведёт семья, — в образовании, культуре и сообществах — общими правилами, решениями и ответственностью.",
+    },
   },
   EN: {
     title: "Companies and projects", sub: "Projects from the public KARTEL registry and the companies the family runs", registry: "Full registry",
@@ -45,6 +53,11 @@ const T = {
     stamp: (v: number, d: string) => `Registry version ${v}, ${d}. Status and architecture only: no finance, sales or other figures.`,
     vaultStamp: "The companies outside the registry come from the project-state records in the KARTEL archive. They are shown only in the family area.",
     empty: "The registry lists no projects yet.",
+    intro: {
+      pill: "Family office · London",
+      title: "The KARTEL family — work that lasts for generations.",
+      lead: "KARTEL brings together the federation projects the family runs — in education, culture and communities — under shared rules, decisions and responsibility.",
+    },
   },
 } as const;
 
@@ -68,6 +81,11 @@ export default function FamilyCompanies({ lang, cards, registry }: { lang: Lang;
         </div>
         <Link prefetch={false} href={`/${ru ? "ru" : "en"}/registry/projects`} className={BTN_SECONDARY}>{t.registry}</Link>
       </div>
+      <section aria-labelledby="companies-intro-h" data-companies-intro="" className="mt-6 rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] px-5 py-6 shadow-[var(--fos-shadow)] min-[900px]:px-8 min-[900px]:py-7">
+        <span className="inline-flex min-h-7 items-center rounded-full bg-[var(--ok-soft)] px-3 text-[13px] font-semibold text-[var(--ok)]">{t.intro.pill}</span>
+        <h2 id="companies-intro-h" className="mt-4 font-serif text-[26px] leading-[1.15] text-balance text-[var(--foreground)] min-[900px]:text-[34px]">{t.intro.title}</h2>
+        <p className="mt-3 max-w-[60ch] text-[16px] leading-[1.6] text-[var(--muted)] min-[900px]:text-[17px]">{noDashLineStart(t.intro.lead)}</p>
+      </section>
       {cards.length === 0 ? <p className="mt-6 text-[15px] text-[var(--muted)]">{t.empty}</p> : (
         <ul data-companies-grid="" className="mt-6 grid grid-cols-1 gap-[18px] min-[700px]:grid-cols-2 min-[1200px]:grid-cols-3">
           {cards.map((c, i) => {
