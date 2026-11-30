@@ -157,7 +157,8 @@ test("P3 cards: name, lead, state, website and the recorded date; merged active 
 
 test("P3 + bus 178 public build: no public HTML, RSC payload, client chunk or public file names these companies or carries the cabinet intro", { skip: !existsSync(".next/static") && "needs npm run build" }, () => {
   const walk = (d) => (existsSync(d) ? readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; }) : []);
-  const unescape = (s) => s.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  // bus 178 acceptor: RU renders typographed, so fold NBSP (raw, escaped or as an HTML entity) back to a space before matching
+  const unescape = (s) => s.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/&nbsp;|&#160;|&#xa0;/gi, " ").replace(/\u00a0/g, " ");
   const prerendered = walk(".next/server/app").filter((f) => /\.(html|rsc|body|meta|txt|xml|json)$/.test(f));
   const files = [...walk(".next/static"), ...walk("public"), ...prerendered];
   assert.ok(files.some((f) => f.endsWith("en.html")) && files.some((f) => f.startsWith(".next/static/chunks")), "the scan saw the build");
