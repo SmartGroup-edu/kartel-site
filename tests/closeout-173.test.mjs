@@ -43,15 +43,20 @@ test("naming: «Семейный кабинет» / “Family area” in the men
 });
 
 // bus 176 P1 supersedes the bus 173 family-office home: the public home is the coat of arms only (R0 2026-11-27).
-test("home (bus 176 supersedes 173): the coat of arms; the share card and JSON-LD name the crest, never the family office", () => {
+// bus 177: the search-facing Organization JSON-LD is back (R0 2026-11-27 «Для поисковиков можешь оставить»); the
+// title, the description and the share card stay the crest.
+test("home (bus 176 supersedes 173, bus 177): the title and share card name the crest; only the Organization JSON-LD names the family office", () => {
   const og = src("app/lib/ogCard.tsx");
   assert.match(og, /headline: \["Фамильный герб", "Картель"\]/);
   assert.match(og, /headline: \["The Kartel", "Coat of Arms"\]/);
   assert.doesNotMatch(og, /headline: \[[^\]]*(Family office|Семейный офис)/);
-  const page = src("app/[lang]/page.tsx") + src("app/content/crestHome.ts");
-  assert.match(page, /title: "Фамильный герб Картель — Virtus et Potestas",/);
+  const page = src("app/[lang]/page.tsx"), meta = src("app/content/crestHome.ts");
+  assert.match(meta, /title: "Фамильный герб Картель — Virtus et Potestas",/);
   assert.match(page, /"@type": "ImageObject"/);
-  assert.doesNotMatch(page, /семейный офис|family office|#organization/i);
+  assert.doesNotMatch(meta, /семейный офис|family office|#organization/i);
+  const org = page.slice(page.indexOf('"@type": "Organization"'), page.indexOf('"@type": "ImageObject"'));
+  assert.match(org, /"@id": "https:\/\/kartel\.org\.uk\/#organization"/);
+  assert.doesNotMatch(page.replace(org, ""), /семейный офис|family office|#organization/i);
 });
 
 test("MoyPolk: «MoyPolkUK — теперь часть Community Group», linked to the registry's Community Group url — never moypolk.uk", () => {
