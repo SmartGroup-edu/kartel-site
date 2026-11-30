@@ -64,7 +64,7 @@ test("server: the page does not fetch the family board for a child, and the comp
 test("no mockup data: the component and the model carry no sample names or numbers", () => {
   for (const f of ["app/components/FamilyToday.tsx", "app/lib/family-today.mjs", "app/components/FamilyOsShell.tsx", "app/lib/family-os-shell.mjs"]) {
     const s = readFileSync(f, "utf8");
-    assert.doesNotMatch(s, /Игорь|Доминика|Бухгалтер|Craft Resin|RusJAz|Community Group|Лондон 7°|3 \/ 4|Созвон|Бюджет на праздники/, f);
+    assert.doesNotMatch(s, /Игорь|Тестина|Бухгалтер|Craft Resin|RusJAz|Community Group|Лондон 7°|3 \/ 4|Созвон|Бюджет на праздники/, f);
   }
 });
 

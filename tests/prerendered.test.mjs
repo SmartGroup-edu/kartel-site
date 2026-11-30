@@ -17,6 +17,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { GENERATIONS } from "../app/lib/family-private-data.mjs";
+import { FAMILY_NAMES, FAMILY_ID_LITERAL } from "./family-names.mjs";
 
 const APP = ".next/server/app";
 
@@ -24,9 +25,8 @@ function read(file) {
   return readFileSync(`${APP}/${file}`, "utf8");
 }
 
-// Given names, second names and maiden names of the family (EN + RU). The surname is the
-// crest's name and is allowed. This list lives in a test file, which is never served.
-const FAMILY_NAMES = /Piotr|Pi[eo]tr Nikola|Andrey Petrovich|Poloneya|Aleksandr Andreyevich|Lyubov|Nikolai Aleksandrovich|Valentina|Igor Gor|Diana Zenonovna|Diana Kartel|Dominika|Arina|Igor Kaid|Feliks|Subach|Kirey|Mikhal|Chizhevsk|Пётр Картель|Петр Николаевич|Пётр Николаевич|Андрей Петрович|Полонея|Александр Андреевич|Любовь Петровна|Николай Александрович|Валентина|Игорь Гор|Диана|Доминика|Арина|Игорь Каид|Феликс|Субоч|Кирей|Михаль|Чижевск/;
+// The family's names (bus 181 F4b): built at runtime from FAMILY_PRIVATE_JSON or the local key file, else synthetic CI
+// names — never written in this repo. The surname is the crest's name and is allowed.
 
 function walk(dir) {
   return readdirSync(dir).flatMap((f) => {
@@ -406,8 +406,7 @@ describe("client static files — no family names", () => {
     assert.deepEqual(hits, []);
   });
   test("no lowercase given-name id literal in any client chunk (cycle 3 finding)", () => {
-    const ID = /["'](piotr|andrey|poloneya|aleksandr|lyubov|nikolai|valentina|igor|diana|dominika|arina|feliks)(_[a-z]+)?["']/i;
-    const hits = walk(".next/static").filter((f) => ID.test(readFileSync(f, "utf8")));
+    const hits = walk(".next/static").filter((f) => FAMILY_ID_LITERAL.test(readFileSync(f, "utf8")));
     assert.deepEqual(hits, []);
   });
 });
