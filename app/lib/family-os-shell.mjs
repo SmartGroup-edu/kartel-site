@@ -134,8 +134,12 @@ export function osShellNav({ lang, admin, os, editor = false, member = true, chi
     if (member) main.push(item("board"), item("calendar"), item("council"), item("review"));
     family.push(item("people"));
     if (member) family.push(item("kodeks"));
-    business.push(item("companies"), { id: "registry", href: `/${lang === "EN" ? "en" : "ru"}${REGISTRY_PATH}`, label: t.registry });
+    business.push(item("companies"));
   }
+  // bus 181 F2 acceptor: KARTEL Core and the registry open for every approved viewer but a child (proxy.ts, area
+  // "business"), Family OS record or not — and since this shell is the cabinet's only menu, an editor who is not in
+  // Family OS reaches them from here too.
+  business.push({ id: "registry", href: `/${lang === "EN" ? "en" : "ru"}${REGISTRY_PATH}`, label: t.registry });
   family.push(item("heritage"));
   if (admin && os) settings.push(item("access"));
   if (admin || editor) settings.push(item("admin"));

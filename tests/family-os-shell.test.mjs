@@ -46,8 +46,10 @@ test("hidden, never dead: a section shows only when its page exists for this vie
   // an editor: the heritage editor, never access
   assert.ok(ids({ admin: false, os: true, editor: true }).flatMap(([, x]) => x).includes("admin"));
   assert.ok(!ids({ admin: false, os: true, editor: true }).flatMap(([, x]) => x).includes("access"));
-  // signed in, not in Family OS: only the heritage page
-  assert.deepEqual(ids({ admin: false, os: false, member: false }), [["family", ["heritage"]]]);
+  // signed in, not in Family OS: the heritage page, and (bus 181 F2 acceptor) the registry, which the edge gate opens for
+  // every approved viewer but a child; this shell is now the only menu on those pages
+  assert.deepEqual(ids({ admin: false, os: false, member: false }), [["family", ["heritage"]], ["business", ["registry"]]]);
+  assert.deepEqual(ids({ admin: false, os: false, member: false, editor: true }), [["family", ["heritage"]], ["business", ["registry"]], ["settings", ["admin"]]]);
   // every item's page exists in the app
   for (const id of Object.keys(OS_PATHS)) {
     const p = OS_PATHS[id];
