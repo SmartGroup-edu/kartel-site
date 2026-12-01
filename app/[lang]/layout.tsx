@@ -102,17 +102,14 @@ export async function generateMetadata({
     },
     icons: {
       icon: [
-        // Vector variant for browsers that support it. Has the K mark inline.
-        { url: "/icon.svg", type: "image/svg+xml" },
-        // Generated at app/icon.tsx — clean K mark for tab/address-bar use.
-        { url: "/icon", type: "image/png", sizes: "32x32" },
-        // Full coat of arms for PWA install (referenced by manifest too).
-        { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+        // The family crest (R0 rule 2026-12-01: never the letter «K»).
+        { url: "/crest-mark-64.png", type: "image/png", sizes: "64x64" },
+        { url: "/crest-icon-192.png", sizes: "192x192", type: "image/png" },
       ],
       apple: [
-        // Generated at app/apple-icon.tsx — K mark on dark, no rounded corners
-        // (iOS rounds them itself).
-        { url: "/apple-icon", sizes: "180x180", type: "image/png" },
+        // iOS home-screen icon: the crest on its dark ground, square, no alpha
+        // (iOS rounds the corners itself).
+        { url: "/crest-apple-touch-180.png", sizes: "180x180", type: "image/png" },
       ],
     },
     robots: {

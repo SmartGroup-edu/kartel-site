@@ -70,9 +70,9 @@ describe("/en — Coat of Arms home", () => {
     assert.doesNotMatch(html, /gor@kartel\.org\.uk/);
   });
 
-  test("favicon and apple-touch-icon link tags reference generated routes", () => {
-    assert.match(html, /<link rel="icon" href="\/icon"/);
-    assert.match(html, /<link rel="apple-touch-icon" href="\/apple-icon"/);
+  test("favicon and apple-touch-icon link tags reference the crest (never «K»)", () => {
+    assert.match(html, /<link rel="icon" href="\/crest-mark-64\.png"/);
+    assert.match(html, /<link rel="apple-touch-icon" href="\/crest-apple-touch-180\.png"/);
   });
 });
 
