@@ -72,7 +72,7 @@ describe("/en — Coat of Arms home", () => {
 
   test("favicon and apple-touch-icon link tags reference generated routes", () => {
     assert.match(html, /<link rel="icon" href="\/icon"/);
-    assert.match(html, /<link rel="apple-touch-icon" href="\/apple-icon"/);
+    assert.match(html, /<link rel="apple-touch-icon" href="\/crest-apple-touch-180\.png"/);
   });
 });
 
