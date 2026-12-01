@@ -59,17 +59,20 @@ test("Кодекс page: crest thumbnails, motto at the end, the approved status
   assert.match(src("app/content/crest.ts"), /id: "fleurdelis",[\s\S]{0,800}?y: 19,/, "explorer marker unchanged");
 });
 
-test("Today (bus 95): recognition collapsed behind «Отметить хорошее», ≤ 3 items + «Все — на совете»; section order", () => {
+test("Today (bus 95; bus 182 G2): recognition behind «Отметить хорошее» on the principle line, ≤ 3 items + «Все — на совете»; section order", () => {
   const k = src("app/components/FamilyKodeks.tsx");
   assert.match(k, /const \[open, setOpen\] = useState\(false\)/, "the form starts closed");
   assert.match(k, /open: "Отметить хорошее"/); assert.match(k, /allAtCouncil: "Все — на совете"/);
   assert.match(k, /TODAY_RECOGNITIONS = 3/); assert.match(k, /items\.slice\(-TODAY_RECOGNITIONS\)/);
-  // bus 171 (mockup v5): my tasks and routine are one list at the top («Мои дела на сегодня»), new tasks right after the
-  // first row of cards; the principle, recognition and documents follow below the cards, in their old order.
+  // bus 182 G2 (approved mockup «Компактнее»): «Мои дела», new tasks under it, the right column, then «Принцип недели» as
+  // one line at the bottom with «Отметить хорошее» on it.
   const o = src("app/components/FamilyToday.tsx");
-  const at = (re) => { const i = o.search(re); assert.ok(i > 0, String(re)); return i; };
-  const order = [/data-my-day=""/, /<TodayBoard /, /<TodayPrinciple /, /<TodayRecognition /, /<TodayDocs /].map(at);
-  assert.deepEqual([...order].sort((a, b) => a - b), order, "my things → new tasks → principle → recognition → documents");
+  const main = o.slice(o.indexOf("export default function FamilyToday"), o.indexOf("function ChildDay("));
+  const at = (re) => { const i = main.search(re); assert.ok(i > 0, String(re)); return i; };
+  const order = [/data-my-day=""/, /<TodayBoard /, /data-schedule=""/, /data-decisions=""/, /<DocsCard /, /data-family-today=""/, /<TodayPrinciple /].map(at);
+  assert.deepEqual([...order].sort((a, b) => a - b), order, "my things → new tasks → schedule → decisions → documents → family → principle");
+  assert.match(main, /<TodayPrinciple lang=\{lang\} principle=\{principle\}>\{recognition\}<\/TodayPrinciple>/, "recognition sits on the principle line");
+  assert.match(k, /return !open \? \(\n\s*<span data-recognition=""/, "closed: one link-sized button on the line");
 });
 
 test("heraldic accents: pillar tokens in light, dark and print; used as rules/icons, never fills", () => {

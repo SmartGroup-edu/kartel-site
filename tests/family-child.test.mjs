@@ -45,7 +45,7 @@ test("«Мой день»: big tick cards on the existing routes, the schedule, 
   assert.match(kid, /role="checkbox" aria-checked=\{x\.done\} aria-label=\{t\.check\(x\.title\)\}[^>]*onClick=\{\(\) => tick\(x\)\} data-kid-task=""/);
   assert.match(c, /osSend\("POST", `tasks\/\$\{x\.id\}\/done`\)/, "the tick is the existing «Готово»");
   assert.doesNotMatch(kid, /★|☆|stars?\b|звёзд|streak|подряд/i, "no star counter — Family OS has none");
-  assert.match(kid, /<TodayPrinciple lang=\{lang\} principle=\{principle\} link=\{false\} \/>/, "no link to the Кодекс");
+  assert.match(kid, /<TodayPrinciple lang=\{lang\} principle=\{principle\} link=\{false\}>\{recognition\}<\/TodayPrinciple>/, "no link to the Кодекс");
   assert.doesNotMatch(kid, /TodayCouncil|\/board|\/council|\/people`|\/kodeks|\/week/, "nothing that would send the child back home");
   assert.match(kid, /href=\{`\$\{base\}\/calendar`\}/);
   const cal = src("app/components/FamilyCalendar.tsx");

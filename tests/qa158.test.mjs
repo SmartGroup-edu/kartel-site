@@ -51,7 +51,8 @@ test("N3 → bus 181 F2: the family 404 sits in the cabinet shell, which decides
 
 test("N4: the person index links «Вес и питание» once the section has loaded, between goals and letters", () => {
   const p = src("app/components/FamilyOsPerson.tsx");
-  assert.match(p, /\.\.\.\(goalsShown \? \[\["#goals", t\.goals\][^\n]*\n\s*\.\.\.\(bodyShown \? \[\["#body", t\.body\][^\n]*\n\s*\.\.\.\(prefs && pauses/);
+  // bus 182 G2: «Здоровье» (moved from «Сегодня») sits between goals and «Вес и питание», on the same load rule
+  assert.match(p, /\.\.\.\(goalsShown \? \[\["#goals", t\.goals\][^\n]*\n\s*\.\.\.\(healthShown \? \[\["#health", t\.health\][^\n]*\n\s*\.\.\.\(bodyShown \? \[\["#body", t\.body\][^\n]*\n\s*\.\.\.\(prefs && pauses/);
   assert.match(p, /<FamilyBody lang=\{lang\} onShown=\{setBodyShown\} \/>/);
   assert.match(p, /body: "Вес и питание"/);
   const b = src("app/components/FamilyBody.tsx");

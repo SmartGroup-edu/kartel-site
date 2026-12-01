@@ -37,10 +37,14 @@ test("proxy: GET /health and /evening (JSON), POST /health/tick, PUT /health/pre
   assert.doesNotMatch(p, /people\/\$\{ID\}\/(health|evening)/, "no route reads someone else's health");
 });
 
-test("Today shows «Здоровье» for members, after recognition and before documents", () => {
-  // bus 171: «Сегодня» is FamilyToday; a member is someone with a person id (meId)
+test("bus 182 G2: «Здоровье» and «Вечерний вопрос» live on the person's own page, not on «Сегодня»", () => {
   const f = src("app/components/FamilyToday.tsx");
-  const i = f.indexOf("<TodayRecognition"), j = f.indexOf("<FamilyHealth lang={lang} />"), k = f.indexOf("<TodayDocs ");
-  assert.ok(i > 0 && j > i && k > j);
-  assert.match(f, /\{meId && <FamilyHealth lang=\{lang\} \/>\}/);
+  assert.doesNotMatch(f, /FamilyHealth|data-health|data-evening/, "nothing of it left on «Сегодня» or «Мой день»");
+  const p = src("app/components/FamilyOsPerson.tsx");
+  assert.match(p, /const own = "me" in state && state\.me\?\.id === p\.id;/);
+  assert.match(p, /\{own && <FamilyHealth lang=\{lang\} onShown=\{setHealthShown\} \/>\}/, "own page only — child or adult");
+  const h = src("app/components/FamilyHealth.tsx");
+  assert.match(h, /<section id="health" aria-labelledby="health-h" data-health=""/, "the index can link it");
+  assert.match(h, /useEffect\(\(\) => \{ onShown\?\.\(Boolean\(h\)\); \}, \[h, onShown\]\);/);
+  assert.match(h, /data-evening=""/, "the evening question comes along, same features");
 });
