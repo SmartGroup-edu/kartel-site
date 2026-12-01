@@ -83,7 +83,7 @@ export default function FamilyOs({ lang, state, cards = [], invite = null }: { l
 }
 
 const CARD_H = "text-[16px] font-semibold leading-snug text-[var(--foreground)]";
-const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] p-5 shadow-[var(--fos-shadow)]";
+const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] px-4 py-3.5 shadow-[var(--fos-shadow)]";
 const PILL = { g: "bg-[var(--ok-soft)] text-[var(--ok)]", b: "bg-[var(--fos-blue-soft)] text-[var(--fos-blue)]", a: "bg-[var(--warn-soft)] text-[var(--fos-amber)]" };
 
 /**

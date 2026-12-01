@@ -15,7 +15,7 @@ export const sentenceCase = (s: string) => (s ? s.charAt(0).toLocaleUpperCase() 
 
 export default function Pill({ tone, children }: { tone: PillTone; children: string }) {
   return (
-    <span className={`inline-flex min-h-6 items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[14px] leading-none ${TONES[tone]}`}>
+    <span className={`inline-flex min-h-6 items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[14px] font-medium leading-none ${TONES[tone]}`}>
       {sentenceCase(children)}
     </span>
   );

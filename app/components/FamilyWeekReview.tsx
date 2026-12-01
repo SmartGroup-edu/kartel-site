@@ -54,7 +54,7 @@ const T = {
 } as const;
 type Dict = (typeof T)[Lang];
 
-const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] p-5 shadow-[var(--fos-shadow)]";
+const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] px-4 py-3.5 shadow-[var(--fos-shadow)]";
 const field = "block min-h-11 w-full rounded-[10px] border border-[var(--border)] bg-[var(--fos-panel)] px-3 py-2 text-[16px] leading-6 text-[var(--foreground)]";
 const fmt = (d: string, lang: Lang, o: Intl.DateTimeFormatOptions) => dayText(d, lang, o);
 const range = (a: string, b: string, lang: Lang) => `${fmt(a, lang, { day: "numeric", month: a.slice(5, 7) === b.slice(5, 7) ? undefined : "long" })} – ${fmt(b, lang, { day: "numeric", month: "long" })}`;

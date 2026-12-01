@@ -95,7 +95,7 @@ const longDate = (d: string, lang: Lang) => { const s = new Date(`${d}T12:00:00Z
 const dayMonth = (d: string, lang: Lang) => new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === "EN" ? "en-GB" : "ru-RU", { day: "numeric", month: "long", timeZone: "UTC" });
 
 /** The mockup's card, row and pill (the same as «Сегодня», bus 171). */
-const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] p-5 shadow-[var(--fos-shadow)]";
+const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] px-4 py-3.5 shadow-[var(--fos-shadow)]";
 const CARD_H = "text-[15px] font-semibold text-[var(--foreground)] outline-none";
 const ROW = "flex items-center gap-3 border-t border-[var(--border)] px-1.5 py-2.5 first:border-t-0";
 const EMPTY = "px-1.5 py-5 text-center text-[14px] text-[var(--muted)]";

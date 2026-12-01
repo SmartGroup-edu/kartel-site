@@ -61,7 +61,7 @@ const T = {
   },
 } as const;
 
-const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] p-5 shadow-[var(--fos-shadow)]";
+const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] px-4 py-3.5 shadow-[var(--fos-shadow)]";
 const PILL: Record<State, string> = { active: "bg-[var(--ok-soft)] text-[var(--ok)]", retired: "bg-[var(--fos-panel-2)] text-[var(--muted)]", planned: "bg-[var(--fos-blue-soft)] text-[var(--fos-blue)]" };
 /** The monogram square: a fixed colour per position, decoration only (aria-hidden). */
 const SQ = ["#2B5C9E", "#8E4570", "#7B1E2D", "#74747E", "#9C6118"];

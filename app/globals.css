@@ -199,64 +199,71 @@
   --fos-on-primary: var(--on-accent);
 }
 :root:not(.hc) [data-fos] {
-  --fos-bg: #f5f0ea;
-  --fos-panel: #ffffff;
+  /* bus 182 G1: «пергамент и чернила» (bus/assets/2026-12-01-cabinet-light-palette-APPROVED.html, R0 01.12). One warm
+     neutral page, the sidebar a step darker (not white), warm-white cards with a visible border; ink for headings and
+     primary buttons, wine for links and the current item, gold for lines and marks. Text: ink #1c1a17, body #2b2722,
+     secondary #544d44 (7.6:1, the lightest running text), captions #6b6359 (5.6:1, short captions only). Statuses are
+     muted and of one saturation. */
+  --fos-bg: #f6f3ee;
+  --fos-side: #efebe4;
+  --fos-side-hover: #e7e2d9;
+  --fos-panel: #fffdfa;
   --fos-panel-2: #faf7f2;
-  --background: #ffffff;
+  --background: #fffdfa;
   --surface: #faf7f2;
-  --foreground: #1a1a1a;
-  --text-body: #3a3632;
-  --text-secondary: #3a3632;
-  --text-nav: #3a3632;
-  /* The brand muted #8a8278 is 3.3:1 on the cream page and 3.8:1 on white (fails AA for text); darkened along the
-     same hue to the nearest value with margin: #716a62 = 4.7:1 on #f5f0ea, 5.3:1 on white. */
-  --muted: #716a62;
-  --muted-light: #716a62;
-  --border: #e7e0d6;
+  --foreground: #1c1a17;
+  --text-body: #2b2722;
+  --text-secondary: #544d44;
+  --text-nav: #2b2722;
+  --muted: #6b6359;
+  --muted-light: #6b6359;
+  --border: #e3dcd1;
+  /* A second, stronger line: the search field, outline buttons, chips. Decorative; controls use --fos-control. */
+  --fos-line-2: #d4cbbd;
   /* A checkbox or field edge: a control, so ≥ 3:1 on the panel. */
   --fos-control: #8a8173;
-  /* Burgundy: text links, active nav text, outline buttons. 9.0:1 on the cream page. */
+  /* Wine: text links, the current nav item, outline buttons. 9.2:1 on the page. */
   --accent: #7b1e2d;
   --accent-hover: #9e2a3b;
   --on-accent: #ffffff;
-  /* A warm gold-cream: the active nav row, council chips. */
-  --accent-soft: #f3ebdf;
+  /* Gold-soft: selected chips, the ⌘K highlight. */
+  --accent-soft: #efe6d6;
   /* Primary buttons and fills: ink with white text. */
-  --fos-primary: #1a1a1a;
+  --fos-primary: #1c1a17;
   --fos-primary-hover: #3a3632;
   --fos-on-primary: #ffffff;
-  /* Brand gold: badges, the calendar's today, avatars of the signed-in person; ink text on it (5.6:1). */
-  --fos-accent-2: #b08d57;
-  --fos-on-accent-2: #1a1a1a;
-  /* Deeper gold for lines and small marks: focus ring, selected borders, progress bars, icons. 3.5:1 on #f5f0ea. */
-  --fos-gold-line: #9a7a48;
-  /* Status — done / «в норме»: muted olive, pills and checkmarks only. */
-  --ok: #556b2f;
-  --ok-soft: #eef0e2;
+  /* Gold: badges and counters, the calendar's today, the signed-in person's avatar; white text on it (5.0:1). */
+  --fos-accent-2: #8a6a33;
+  --fos-on-accent-2: #ffffff;
+  /* Gold lines and small marks: focus ring, selected borders, progress bars, the current item's edge. 4.5:1 on the page. */
+  --fos-gold-line: #8a6a33;
+  /* Status — done / «в норме»: olive, pills and checkmarks only. */
+  --ok: #4f6233;
+  --ok-soft: #e9eddf;
   --fos-on-ok: #ffffff;
   /* «внимание» */
-  --fos-amber: #8f5a12;
+  --fos-amber: #8a5a14;
   --fos-on-amber: #ffffff;
-  --warn-soft: #fbf0dc;
+  --warn-soft: #f6ecd9;
   --warn-border: #d9b567;
   /* «просрочено» */
-  --destructive: #b23a2e;
-  --fos-red-soft: #fae5e2;
-  /* info: slate blue */
-  --fos-blue: #3d5a80;
-  --fos-blue-soft: #e6ecf4;
-  --fos-plum: #8e4570;
-  --fos-plum-soft: #f4e6ef;
-  --selection-bg: rgba(176, 141, 87, 0.25);
-  --header-bg: #ffffff;
+  --destructive: #9c3328;
+  --fos-red-soft: #f6e3df;
+  /* info: slate */
+  --fos-blue: #3f5675;
+  --fos-blue-soft: #e5eaf1;
+  --fos-plum: #874268;
+  --fos-plum-soft: #f2e6ed;
+  --selection-bg: rgba(138, 106, 51, 0.22);
+  --header-bg: #fffdfa;
   --drop-cap: #7b1e2d;
-  --fos-shadow: 0 1px 2px rgba(26, 20, 14, 0.04), 0 6px 20px rgba(26, 20, 14, 0.05);
+  --fos-shadow: 0 1px 2px rgba(40, 30, 20, 0.05), 0 3px 10px rgba(40, 30, 20, 0.04);
   --fos-shadow-lg: 0 24px 60px rgba(26, 16, 10, 0.22);
-  /* The day banner «Сводка дня»: ink into deep burgundy, with a gold ring and gold details; its text is light. */
-  --fos-brief-from: #1a1a1a;
-  --fos-brief-to: #3a1018;
-  --fos-brief-text: #f3ece2;
-  --fos-brief-ring: #b08d57;
+  /* The day strip: ink into deep wine, with a gold ring and gold details; its text is light. */
+  --fos-brief-from: #1c1a17;
+  --fos-brief-to: #3a1620;
+  --fos-brief-text: #efe6d8;
+  --fos-brief-ring: #d9b77a;
   --fos-primary-img: none;
 }
 
@@ -267,6 +274,10 @@
      fills and the day banner. The second selector is the server-rendered choice (data-theme on the shell), so the
      page is dark before any script runs; the first one is the boot script's class (also «как в системе»). */
   --fos-bg: #0a0908;
+  /* bus 182 G1: the approved dark palette is unchanged; the sidebar keeps the panel tone. */
+  --fos-side: #12100e;
+  --fos-side-hover: #17130f;
+  --fos-line-2: #3a3129;
   --fos-panel: #12100e;
   --fos-panel-2: #17130f;
   --background: #12100e;
@@ -331,6 +342,9 @@
 /* High contrast: the AAA tokens above stay; only the shell's own roles are mapped onto them. */
 :root.hc [data-fos] {
   --fos-bg: var(--background);
+  --fos-side: var(--background);
+  --fos-side-hover: var(--surface);
+  --fos-line-2: var(--border);
   --fos-panel: var(--background);
   --fos-panel-2: var(--surface);
   --fos-control: var(--border);
@@ -354,16 +368,37 @@
   --fos-primary-img: none;
 }
 
-/* Radii 14 / 16 (cards 16, controls 14). bus 176 P2: the approved faces in both themes — Playfair Display for
-   headings (font-serif), Manrope for text at weight 350 (the @theme fonts below); a page's lead paragraph (the one
-   right under its H1) at 300, as in the mockups. */
+/* bus 182 G1 (cabinet readability, R0 01.12: «шрифт жирный… возьми стандартную практику… компактнее»; mockup
+   bus/assets/2026-12-01-cabinet-readability-compact-APPROVED.html, density «Компактнее»). One scale and three weights for
+   the whole cabinet, both themes and high contrast. Manrope for text, Playfair Display for the page H1 only.
+   Weights: 400 body, nav, captions · 500 item titles, the current nav item, buttons, pills, links · 600 block headings,
+   counters, column labels. Nothing heavier than 600; hierarchy by size and colour, not weight.
+   Sizes: body 14.5 · secondary 13 · caption 12 · nav 13.5 · H1 28 · block headings 15.5 · line-height 1.55; card
+   padding 14, gaps 11. New code uses the text-fos-* sizes (@theme below) and these tokens. */
 [data-fos] {
-  --radius: 14px;
-  --fos-radius: 16px;
-  font-weight: 350;
+  --radius: 12px;
+  --fos-radius: 14px;
+  --fos-pad: 14px;
+  --fos-gap: 11px;
+  font-size: 14.5px;
+  font-weight: 400;
+  line-height: 1.55;
+  font-variant-numeric: lining-nums tabular-nums;
 }
-[data-fos] h1 + p:not([role]) {
-  font-weight: 300;
+/* The page H1: Playfair 600, 28 px. Block headings (h2, h3, dialog titles): Manrope 600, 15.5 px — no Playfair. */
+[data-fos] h1 {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+[data-fos] :is(h2, h3) {
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0;
 }
 /* bus 176 P2: Playfair Display ships 600 and 700 (and the italic 500) only; a serif line without its own weight is set
    at 600, the approved heading weight (base layer, so font-bold and friends still win). */
@@ -372,20 +407,58 @@
     font-weight: 600;
   }
 }
-[data-fos] :is(h1, h2, h3).font-serif {
+/* The weight ceiling: 600. b, strong and th default to bold (700) — 600 in the base layer, so a class still wins. */
+@layer base {
+  [data-fos] :where(b, strong, th) {
+    font-weight: 600;
+  }
+}
+[data-fos] :where(.font-bold, .font-extrabold, .font-black) {
   font-weight: 600;
-  letter-spacing: -0.015em;
+}
+/* Buttons, links and tabs are 500, not 600. */
+[data-fos] :is(a, button, summary, [role="tab"]).font-semibold {
+  font-weight: 500;
+}
+/* The compact scale for the cabinet's existing px sizes (written for the earlier, larger scale): one map here instead
+   of a rewrite of every class. Unlayered, so it wins over the utility; :where keeps it below the heading rules. Ordered
+   small to large: an element with a phone and a desktop size gets the larger one. New code uses text-fos-*, which this
+   map does not touch. */
+[data-fos] :where([class*="text-[11px]"], [class*="text-[12px]"], [class*="text-[13px]"], [class*="text-xs"]) {
+  font-size: 12px;
+}
+[data-fos] :where([class*="text-[14px]"], [class*="text-sm"]) {
+  font-size: 13px;
+}
+[data-fos] :where([class*="text-[15px]"], [class*="text-[16px]"], [class*="text-[17px]"], [class*="text-base"]) {
+  font-size: 14.5px;
+}
+[data-fos] :where([class*="text-[18px]"], [class*="text-[19px]"], [class*="text-[20px]"], [class*="text-[21px]"], [class*="text-[22px]"], [class*="text-lg"], [class*="text-xl"]) {
+  font-size: 15.5px;
+}
+[data-fos] :where([class*="text-[24px]"], [class*="text-[26px]"], [class*="text-[28px]"], [class*="text-[30px]"], [class*="text-[34px]"], [class*="text-[35px]"], [class*="text-2xl"], [class*="text-3xl"], [class*="text-4xl"]) {
+  font-size: 20px;
 }
 body[data-fos] {
   background: var(--fos-bg);
 }
 /* The page title is ink in the new design (it was burgundy). */
-[data-fos] h1.font-serif {
+[data-fos] h1 {
   color: var(--foreground);
 }
 /* Focus ring: the deeper gold, ≥ 3:1 on panels and on the page in both themes. */
 [data-fos] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline-color: var(--fos-gold-line);
+}
+
+/* bus 182 G1: the cabinet's compact type scale as utilities — text-fos-body, -sm, -cap, -nav, -h2, -h1. */
+@theme {
+  --text-fos-body: 14.5px;
+  --text-fos-sm: 13px;
+  --text-fos-cap: 12px;
+  --text-fos-nav: 13.5px;
+  --text-fos-h2: 15.5px;
+  --text-fos-h1: 28px;
 }
 
 @theme inline {

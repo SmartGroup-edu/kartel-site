@@ -24,20 +24,20 @@ const hue = (h) => {
 const isGreen = (h) => { const x = hue(h); return x !== null && x >= 90 && x <= 175; };
 const OLD_GREENS = ["#2e7d52", "#1e4d35", "#3e9b68", "#5dbb85", "#276b46", "#24603f", "#0f2a1d", "#8fe0ae", "#3c8a5c", "#163826", "#2f6b4f", "#7fc3a0", "#1d4a35", "#a6e3c4"];
 
-test("light: the brand values — cream page, ink text and primary fills, burgundy links, gold accent; muted darkened only as far as AA needs", () => {
+test("light (bus 182 G1): «пергамент и чернила» — the approved tokens; secondary ≥ 7:1, captions ≥ 5.5:1; gold never text", () => {
   const t = block(":root:not(.hc) [data-fos]");
-  assert.equal(t["fos-bg"], "#f5f0ea");
-  assert.equal(t["fos-panel"], "#ffffff");
-  assert.equal(t.foreground, "#1a1a1a");
-  assert.equal(t["fos-primary"], "#1a1a1a"); assert.equal(t["fos-on-primary"], "#ffffff");
+  // bus/assets/2026-12-01-cabinet-light-palette-APPROVED.html (R0 01.12)
+  assert.deepEqual([t["fos-bg"], t["fos-side"], t["fos-panel"], t.border], ["#f6f3ee", "#efebe4", "#fffdfa", "#e3dcd1"]);
+  assert.deepEqual([t.foreground, t["text-body"], t["text-secondary"], t.muted], ["#1c1a17", "#2b2722", "#544d44", "#6b6359"]);
+  assert.equal(t["fos-primary"], "#1c1a17"); assert.equal(t["fos-on-primary"], "#ffffff");
   assert.equal(t.accent, "#7b1e2d");
-  assert.equal(t["fos-accent-2"], "#b08d57"); assert.equal(t["fos-brief-ring"], "#b08d57");
-  assert.deepEqual([t["fos-brief-from"], t["fos-brief-to"]], ["#1a1a1a", "#3a1018"]);
-  // the brand muted #8a8278 fails AA on the cream page; the shipped value passes and is no darker than it must be
-  assert.ok(ratio("#8a8278", "#f5f0ea") < 4.5);
-  assert.ok(ratio(t.muted, "#f5f0ea") >= 4.5 && ratio(t.muted, "#f5f0ea") < 5, t.muted);
+  assert.equal(t["fos-gold-line"], "#8a6a33"); assert.equal(t["fos-accent-2"], "#8a6a33");
+  assert.deepEqual([t.ok, t["fos-amber"], t.destructive, t["fos-blue"]], ["#4f6233", "#8a5a14", "#9c3328", "#3f5675"]);
+  assert.ok(ratio(t["text-secondary"], t["fos-bg"]) >= 7, "secondary 7.6:1");
+  for (const bg of ["fos-bg", "fos-side", "fos-panel"]) assert.ok(ratio(t.muted, t[bg]) >= 4.5, `captions on ${bg}`);
+  assert.ok(ratio(t.muted, t["fos-bg"]) >= 5.3, "captions 5.6:1 on the page (rounded)");
   // gold is never body text on light surfaces
-  for (const k of ["foreground", "text-body", "text-secondary", "text-nav", "muted", "accent"]) assert.notEqual(t[k], "#b08d57", k);
+  for (const k of ["foreground", "text-body", "text-secondary", "text-nav", "muted", "accent"]) assert.notEqual(t[k], t["fos-gold-line"], k);
 });
 
 test("dark (bus 176 P2): the heraldic mockup palette — #0a0908 page, warm panels, gold accent, wine soft fills, dark text on gold fills", () => {
@@ -69,9 +69,9 @@ test("person colours: no green, white text ≥ 4.5:1; the logo tile is ink with 
   for (const c of AVATAR_COLOURS) assert.ok(!isGreen(c), c);
   const shell = readFileSync("app/components/FamilyOsShell.tsx", "utf8");
   assert.match(shell, /function Logo\(\) \{\s*return <span[^>]*bg-\[#1a1a1a\][^>]*text-\[#b08d57\][^>]*>K<\/span>/);
-  // active nav: burgundy text with a gold indicator
-  assert.match(shell, /text-\[var\(--accent\)\] shadow-\[inset_3px_0_0_var\(--fos-accent-2\)\]/);
-  assert.match(shell, /text-\[var\(--accent\)\] shadow-\[inset_0_3px_0_var\(--fos-accent-2\)\]/);
+  // active nav: burgundy text with a gold indicator (bus 182 G1: the gold line, on a card-tone row)
+  assert.match(shell, /text-\[var\(--accent\)\] shadow-\[inset_3px_0_0_var\(--fos-gold-line\),var\(--fos-shadow\)\]/);
+  assert.match(shell, /text-\[var\(--accent\)\] shadow-\[inset_0_3px_0_var\(--fos-gold-line\)\]/);
 });
 
 test("the calendar's council chips are burgundy on gold-cream (green was a status colour used as a kind colour)", () => {

@@ -93,7 +93,7 @@ type Dict = (typeof T)[Lang];
 const field = "mt-1 block min-h-[46px] w-full rounded-[var(--fos-control,10px)] border border-[var(--border)] bg-[var(--background)] px-3 py-2.5 text-[16px] leading-6 text-[var(--foreground)] aria-[invalid=true]:border-[var(--destructive)]";
 const label = "block text-[14px] font-medium text-[var(--text-secondary)]";
 const ERR = "mt-1 text-[14px] text-[var(--destructive)]";
-const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] p-5 shadow-[var(--fos-shadow)]";
+const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] px-4 py-3.5 shadow-[var(--fos-shadow)]";
 const post = (method: "POST" | "DELETE", path: string, body?: unknown) =>
   fetch(`/api/${path}`, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), credentials: "same-origin", cache: "no-store" }).catch(() => null).then(checkEnded);
 const empty = (): Draft => ({ name_ru: "", name_en: "", email: "", role: "adult", children: [], parents: [], scopes: ["routines"] });
