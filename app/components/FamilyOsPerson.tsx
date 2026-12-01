@@ -148,9 +148,7 @@ export default function FamilyOsPerson({ passkeys = null, lang, state, profile, 
             <h2 id="docs-h" className={OS_H2}>{t.documents}</h2>
             {documents === null ? (
               <p className={`${META} mt-4`}>{t.noAccess}</p>
-            ) : documents.length === 0 ? (
-              <p className={`${META} mt-4`}>{t.noDocs}</p>
-            ) : (
+            ) : documents.length === 0 ? null : (
               <ul className="mt-4 divide-y divide-[var(--border)] border-y border-[var(--border)]">
                 {documents.map((d) => <DocRow key={d.id} t={t} lang={lang} d={d} canRetype={profile.can.retype_documents} />)}
               </ul>

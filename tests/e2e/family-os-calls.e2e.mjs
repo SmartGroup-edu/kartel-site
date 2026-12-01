@@ -92,7 +92,8 @@ for (const p of ["/ru/family/os/council", "/ru/family/os/board", "/ru/family/os/
 
 // ── bus 172 P6: «Обзор недели» and «Компании и проекты» ──
 const rv = await page("member", member, "/ru/family/os/review");
-check("P6 review: the three blocks render", ["data-review=\"done\"", "data-review=\"slipped\"", "data-review=\"focus\""].every((x) => rv.html.includes(x)));
+// bus 182 G3: an empty card is not shown — the focus block always is; done/slipped only with rows, else one calm line
+check("P6 review: the focus block renders; done/slipped show only with rows, else the calm line", rv.html.includes("data-review=\"focus\"") && (rv.html.includes("data-review=\"done\"") || rv.html.includes("data-review=\"slipped\"") || rv.html.includes("data-review-calm")));
 check("P6 review: reads only boards, /sprint and the shell's reads", rv.calls.every((c) => ["/me", "/people", "/my-tasks", "/board", "/sprint"].includes(c)) && rv.calls.filter((c) => c === "/sprint").length === 1, rv.calls.join(" "));
 const co = await page("member", member, "/ru/family/os/companies");
 check("P6 companies: one card per registry project, no Family OS data of its own", (co.html.match(/data-source="registry"/g) ?? []).length === JSON.parse(readFileSync("app/content/registry.public.json", "utf8")).projects.length && co.calls.every((c) => ["/me", "/people", "/my-tasks"].includes(c)), co.calls.join(" "));

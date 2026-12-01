@@ -112,16 +112,17 @@ test("L6: an H1 above the one line for the owner (Доска/Совет/Кале
   assert.match(comp("FamilyErrorBody.tsx"), /<h1 className=\{H1\}>/, "the error page has its H1");
 });
 
-test("L6 heading order + D7: the board has one people list; H2 strip → H3 name, no accordion; tasks live in the Kanban (bus 172 P2)", () => {
+test("L6 + D7 → bus 182 G3: the board has one people list; «Кто чем занят» is one named line, no accordion; tasks live in the Kanban (bus 172 P2)", () => {
   const b = comp("FamilyBoard.tsx");
   assert.doesNotMatch(b, /<details|data-accordion/, "the per-person accordion list is gone");
   const strip = b.slice(b.indexOf("function Strip("), b.indexOf("/**\n * The Kanban"));
-  const order = ["<h2 id=\"strip-h\"", "<h3 className={`${OS_H3}"].map((x) => strip.indexOf(x));
-  assert.ok(order.every((i) => i > 0), "strip H2, card H3");
-  assert.deepEqual([...order].sort((a, c) => a - c), order);
+  // bus 182 G3 §5: the per-person cards became one compact line — a named region, no heading, nobody listed with nothing today
+  assert.match(strip, /<section aria-label=\{t\.strip\} data-strip-line="" className="mt-3 text-fos-sm">/);
+  assert.doesNotMatch(strip, /<h2|<h3/, "a line, not a block with headings");
+  assert.match(strip, /const busy = members\.filter\(\(m\) => m\.current \|\| m\.waiting \|\| m\.total \|\| m\.routines\?\.total\);\s*if \(!busy\.length\) return null;/);
   // bus 172 P2: the tasks are in the four Kanban columns at every width — the strip is a summary, never a second task list
   assert.doesNotMatch(strip, /<KCard |<Card |data-strip-toggle/, "no second per-person task list");
-  assert.match(b, /<section aria-label=\{t\.kanbanAria\} className="mt-6">/);
+  assert.match(b, /<section aria-label=\{t\.kanbanAria\} className="mt-4">/);
   assert.doesNotMatch(b, /function Lanes\(|function ListView\(/, "one task layout");
 });
 

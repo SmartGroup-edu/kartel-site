@@ -53,7 +53,7 @@ test("R1 UI: the owner's «Завершить все сеансы» on «Кто 
   assert.match(k, /`\/api\/family-os\/people\/\$\{personId\}\/end-sessions`/);
   assert.match(k, /ended: "Сеанс завершён главой семьи\. Войди заново по ссылке из письма\."/); // bus 181 F2 L2: the page map's role name
   assert.match(k, /\{self \? t\.lead : data\?\.can\.clear \? t\.leadOwner : t\.leadOther\}/, "the owner's lead points to the button; a parent keeps the 8-hour sentence");
-  assert.match(k, /leadOwner: "[^"]*Открытые сеансы можно завершить кнопкой ниже\."/);
+  assert.match(k, /leadOwner: "[^"]*Открытые сеансы завершает кнопка ниже\."/); // bus 182 G3: shorter copy, same pointer to the button
   assert.doesNotMatch(a + k, /text-\[1[0-3]px\]/, "text ≥ 14 px");
 });
 

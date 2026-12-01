@@ -108,7 +108,8 @@ check("guest calendar: the menu holds only their sections", ["/ru/family/os/cale
 check("guest calendar: no «Добавить событие» form", !cal.html.includes('name="on_date"'));
 check("guest calendar: no /people read", !cal.calls.includes("/people"), cal.calls.join(" "));
 const rv = await page("guest", guest, "/ru/family/os/review");
-check("guest review: renders, without the child or the child's task, no «Фокус» form", rv.html.includes('data-review="done"') && !rv.html.includes("QA secret child task") && !rv.html.includes("QA ребёнок") && !rv.html.includes("data-focus-form"));
+// bus 182 G3: empty done/slipped cards are hidden, so «renders» is the always-present focus block
+check("guest review: renders, without the child or the child's task, no «Фокус» form", rv.html.includes('data-review="focus"') && !rv.html.includes("QA secret child task") && !rv.html.includes("QA ребёнок") && !rv.html.includes("data-focus-form"));
 const co = await page("guest", guest, "/ru/family/os/companies");
 check("guest companies: the cards render", co.html.includes('data-source="vault"'));
 check("guest: «Гость · только чтение» in the user block", co.html.includes("Гость · только чтение"));

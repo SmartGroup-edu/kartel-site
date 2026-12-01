@@ -91,7 +91,7 @@ export default function FamilyPrefs({ lang, personId, prefs, pauses, today, adul
 
       <h3 className={`mt-10 ${OS_H3}`}>{t.pauses}</h3>
       <p className="mt-1 text-[15px] text-[var(--text-secondary)]">{t.pauseHint}</p>
-      {pauses.length === 0 ? <p className="mt-3 text-[14px] text-[var(--muted)]">{t.none}</p> : (
+      {pauses.length > 0 && (
         <ul data-pauses="" className="mt-3 divide-y divide-[var(--border)] border-y border-[var(--border)]">
           {pauses.map((x) => (
             <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">

@@ -343,7 +343,8 @@ export function CouncilPrinciple({ lang, principle, canPick, principles }: { lan
               {principles.map((p, i) => <option key={i} value={i}>{i + 1} · {p.principle}</option>)}
             </select>
           </label>
-          <button type="submit" className={primary}>{t.pickSave}</button>
+          {/* bus 182 G3: on «Решения» the one primary is «+ Предложить решение» */}
+          <button type="submit" className={BTN_SECONDARY}>{t.pickSave}</button>
           <span role="status" aria-live="polite" className="text-[14px] text-[var(--muted)]">{status}</span>
         </form>
       )}

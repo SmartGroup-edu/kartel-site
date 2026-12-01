@@ -129,10 +129,11 @@ export function Agenda({ lang, routines }: { lang: Lang; routines: OsRoutine[] }
   const byDay = new Map<string, OsRoutine[]>();
   for (const r of routines) for (const d of r.next.slice(0, 7)) byDay.set(d, [...(byDay.get(d) ?? []), r]);
   const days = [...byDay.keys()].sort().slice(0, 7);
+  if (!days.length) return null; // bus 182 G3: nothing ahead → no block
   return (
     <section aria-labelledby="agenda-h" className="mt-10">
       <h3 id="agenda-h" className={OS_H3}>{t.agenda}</h3>
-      {days.length === 0 ? <p className="mt-2 text-[14px] text-[var(--muted)]">{t.nothingAhead}</p> : (
+      {(
         <dl data-agenda="" className="mt-3 grid grid-cols-[7.5rem_1fr] gap-x-4 gap-y-2 text-[15px]">
           {days.map((d) => (
             <div key={d} className="contents">
@@ -157,10 +158,12 @@ export function RoutineList({ lang, routines, canManage }: { lang: Lang; routine
     const r = await send("PATCH", `${kind === "rotation" ? "rotations" : "routines"}/${id}`, { archived: true }).catch(() => null);
     setAsk(null); setMsg(r?.ok ? t.removed : t.saveError); if (r?.ok) router.refresh();
   };
+  // bus 182 G3: no items → no «Все пункты (0)» fold-out (the add form is its own block)
+  if (!routines.length) return null;
   return (
     // Folded by default (bus 78 #7): today's list and the agenda are what people read every day.
     <Disclosure summary={`${t.all} (${routines.length})`} className="mt-10" variant="inline" summaryClassName="w-fit font-serif text-[20px] text-[var(--foreground)]">
-      {routines.length === 0 ? <p className="mt-2 text-[14px] text-[var(--muted)]">{t.none}</p> : (
+      {(
         <ul className="mt-3 divide-y divide-[var(--border)] border-y border-[var(--border)]">
           {routines.map((r) => (
             <li key={r.id} data-routine-row={r.kind} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
@@ -228,7 +231,7 @@ export function AddRoutine({ lang, personId, today, routines = [] }: { lang: Lan
         {anchorSel === "__text" && <label className={label}>{t.anchorText}<input name="anchor_text" maxLength={60} placeholder={t.anchorHint} value={anchorText} onChange={(e) => setAnchorText(e.target.value)} className={field} /></label>}
         {ifThenText(anchorShown, title, lang) && <p data-if-then="" aria-live="polite" className="text-[15px] text-[var(--foreground)] sm:col-span-2">{ifThenText(anchorShown, title, lang)}</p>}
         {/* bus 85: one model — a routine is a personal habit; chores and turns are tasks (plan templates on the board) */}
-        <p data-chores-moved="" className="text-[15px] text-[var(--text-secondary)] sm:col-span-2">{t.choresMoved} <a href={`/${lang === "EN" ? "en" : "ru"}/family/os/board#tpl-h`} className="inline-flex min-h-11 items-center underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]">{t.toTemplates}</a></p>
+        <p data-chores-moved="" className="text-[15px] text-[var(--text-secondary)] sm:col-span-2">{t.choresMoved} <a href={`/${lang === "EN" ? "en" : "ru"}/family/os/board?tab=templates`} className="inline-flex min-h-11 items-center underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]">{t.toTemplates}</a></p>
         <label className={label}>{t.repeat}
           <select name="repeat" className={field} value={repeat} onChange={(e) => setRepeat(e.target.value as typeof repeat)}>
             {(["daily", "every_n", "weekdays", "weekly", "monthly"] as const).map((k) => <option key={k} value={k}>{t.repeatOpt[k]}</option>)}

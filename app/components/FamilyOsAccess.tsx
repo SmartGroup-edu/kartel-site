@@ -9,7 +9,7 @@ import { checkEnded } from "../lib/family-ended";
 import Disclosure from "./Disclosure";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { H1, META } from "../lib/typeScale";
+import { H1 } from "../lib/typeScale";
 import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, OS_H2, OS_H3 } from "../lib/family-ui";
 import { tx } from "../lib/typograph.mjs";
 import FamilyJumpNav from "./FamilyJumpNav";
@@ -125,7 +125,6 @@ export default function FamilyOsAccess({ lang, people, grants, rules = null, ado
             {children.map((c) => (
               <div key={c.id} data-child-grants="" className="mt-6">
                 <h3 className={OS_H3}>{nameOf(c)}</h3>
-                {grants.filter((g) => g.child_id === c.id).length === 0 && <p className={`${META} mt-2`}>{t.noGrants}</p>}
                 <ul className="mt-2 divide-y divide-[var(--border)] border-y border-[var(--border)]">
                   {grants.filter((g) => g.child_id === c.id).map((g) => {
                     const who = people.find((x) => x.id === g.guardian_id);

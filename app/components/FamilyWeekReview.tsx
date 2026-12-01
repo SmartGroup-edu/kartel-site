@@ -69,22 +69,24 @@ export default function FamilyWeekReview({ lang, review, sprint }: { lang: Lang;
         <>
           <p className="mt-1 text-[15px] text-[var(--muted)]" suppressHydrationWarning>{t.sub(range(review.from, review.to, lang))}</p>
           {review.missing > 0 && <p role="status" data-review-partial="" className="mt-3 text-[14px] text-[var(--fos-amber)]">{t.partial(review.missing)}</p>}
-          <div className="mt-6 grid grid-cols-1 gap-[18px] min-[1100px]:grid-cols-3">
-            <div data-review="done" className={CARD}>
+          {/* bus 182 G3: an empty card is not shown; with nothing done and nothing slipped, one calm line */}
+          {review.done.length + review.slipped.length + review.waiting.length === 0 && <p data-review-calm="" className="mt-4 text-fos-sm text-[var(--text-secondary)]">{t.noneDone}</p>}
+          <div className={`mt-5 grid grid-cols-1 gap-[11px] ${["", "", "min-[1100px]:grid-cols-2", "min-[1100px]:grid-cols-3"][1 + Number(review.done.length > 0) + Number(review.slipped.length + review.waiting.length > 0)]}`}>
+            {review.done.length > 0 && <div data-review="done" className={CARD}>
               <h2 className={OS_H2}>{t.done}</h2>
               <p className="mt-1 font-serif text-[34px] font-semibold leading-none text-[var(--ok)]">{review.done.length}</p>
-              <Rows t={t} lang={lang} rows={review.done} empty={t.noneDone} showWhy={false} />
-            </div>
-            <div data-review="slipped" className={CARD}>
+              <Rows t={t} lang={lang} rows={review.done} showWhy={false} />
+            </div>}
+            {review.slipped.length + review.waiting.length > 0 && <div data-review="slipped" className={CARD}>
               <h2 className={OS_H2}>{t.slipWait}</h2>
               <p className="mt-1 font-serif text-[34px] font-semibold leading-none text-[var(--fos-amber)]">{review.slipped.length + review.waiting.length}</p>
-              {review.slipped.length + review.waiting.length === 0 ? <p className="mt-3 text-[14px] text-[var(--muted)]">{t.noneSlip}</p> : (
+              {(
                 <>
                   {review.waiting.length > 0 && <><h3 className="mt-4 text-[14px] font-semibold text-[var(--foreground)]">{t.waiting} · {review.waiting.length}</h3><Rows t={t} lang={lang} rows={review.waiting} /></>}
                   {review.slipped.length > 0 && <><h3 className="mt-4 text-[14px] font-semibold text-[var(--foreground)]">{t.slipped} · {review.slipped.length}</h3><Rows t={t} lang={lang} rows={review.slipped} /></>}
                 </>
               )}
-            </div>
+            </div>}
             <Focus t={t} lang={lang} sprint={sprint} nextFrom={addDays(review.from, 7)} />
           </div>
         </>

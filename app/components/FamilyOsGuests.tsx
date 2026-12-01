@@ -22,6 +22,7 @@ type Section = (typeof GUEST_SECTIONS)[number];
 const T = {
   RU: {
     title: "Гости — только чтение",
+    lead: "Гость только смотрит разделы, которые ты откроешь.", more: "Что ещё важно",
     intro: "Гость видит только разделы, которые ты откроешь, и ничего не может изменить: ни задач, ни событий, ни решений. У доступа есть срок — не дольше года. Людей семьи, детей, здоровье и личные документы гость не видит. Каждый вход и просмотр записываются в журнал, он хранится 12 месяцев.",
     unread: "Список гостей сейчас не читается: семейный кабинет не ответил. Попробуй позже.",
     none: "Гостей пока нет.",
@@ -39,6 +40,7 @@ const T = {
   },
   EN: {
     title: "Guests — read only",
+    lead: "A guest only views the sections you open.", more: "What else matters",
     intro: "A guest sees only the sections you open and cannot change anything: no tasks, events or decisions. Access has an end date — a year at most. A guest never sees the family's people, children, health or personal documents. Every sign-in and view is logged; the log is kept 12 months.",
     unread: "The guest list cannot be read right now: the family area did not answer. Try again later.",
     none: "No guests yet.",
@@ -69,10 +71,14 @@ export default function FamilyOsGuests({ lang, data }: { lang: Lang; data: OsGue
   return (
     <section id="guests" aria-labelledby="guests-h" data-guests="" className="mt-12 scroll-mt-24">
       <h2 id="guests-h" className={OS_H2}>{t.title}</h2>
-      <p className="mt-2 max-w-[64ch] text-[15px] text-[var(--text-body)]">{t.intro}</p>
+      {/* bus 182 G3: one short line; the full terms (what a guest never sees, the end date, the log) one click away */}
+      <p className="mt-2 max-w-[64ch] text-fos-body text-[var(--text-body)]">{t.lead}</p>
+      <Disclosure summary={t.more} variant="inline" className="mt-1" summaryClassName="w-fit text-fos-sm">
+        <p data-guests-terms="" className="mt-1 max-w-[64ch] text-fos-sm text-[var(--text-secondary)]">{t.intro}</p>
+      </Disclosure>
       {!data ? <p role="status" className={`${META} mt-4`}>{t.unread}</p> : (
         <>
-          {data.guests.length === 0 ? <p className={`${META} mt-4`}>{t.none}</p> : (
+          {data.guests.length > 0 && (
             <ul className="mt-4 divide-y divide-[var(--border)] border-y border-[var(--border)]">
               {data.guests.map((g) => <GuestRow key={g.id} t={t} lang={lang} g={g} />)}
             </ul>
