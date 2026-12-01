@@ -426,6 +426,7 @@ function Editor({ t, lang, edit, manageable, part, done, cancel }: {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const title = String(f.get("title") ?? "").trim(), pillar = String(f.get("pillar") ?? ""), at = String(f.get("at_time") ?? ""), until = String(f.get("until_time") ?? ""), days = String(f.get("days") ?? "");
+    if (!title) { setErr(lang === "EN" ? "Say what the item is." : "Напишите, что это за пункт."); return; }
     if (until && (!at || until <= at)) { setErr(lang === "EN" ? "“Until” must be after the start time." : "«До» должно быть позже начала."); return; }
     setErr("");
     const rrule = ruleFor(days);
@@ -456,7 +457,9 @@ function Editor({ t, lang, edit, manageable, part, done, cancel }: {
   return (
     <section aria-labelledby="ustav-edit-h" data-ustav-editor="" className={`${CARD} mb-[11px] max-w-[760px] border-[var(--fos-gold-line)]`}>
       <h2 id="ustav-edit-h" className={CARD_H}>{item ? t.edit : t.addTitle}{edit.who && item && <span className="text-fos-sm font-normal text-[var(--text-secondary)]">{edit.who.name}</span>}</h2>
-      <form onSubmit={submit} className="mt-2 grid gap-2.5 min-[640px]:grid-cols-2">
+      {/* noValidate (acceptor, bus 183 U2): WebKit keeps an emptied <input type=time> invalid with no message, so clearing
+          «До» blocked the save silently; the checks the form needs (a title, «До» after the start) are made in submit. */}
+      <form noValidate onSubmit={submit} className="mt-2 grid gap-2.5 min-[640px]:grid-cols-2">
         {!item && L(t.forWho, <select name="person" defaultValue={edit.who?.id} className={`${field} mt-1`}>{manageable.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>)}
         <div className={item ? "min-[640px]:col-span-2" : ""}>{L(t.title, <input autoFocus name="title" required maxLength={120} defaultValue={item?.title ?? ""} className={`${field} mt-1`} />)}</div>
         {L(t.pillar, <select name="pillar" defaultValue={item?.pillar ?? "regime"} className={`${field} mt-1`}>{PILLARS.map((p) => <option key={p} value={p}>{PILLAR_NAMES[lang][p]}</option>)}</select>)}

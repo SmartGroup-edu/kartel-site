@@ -22,7 +22,7 @@ import { osSend, TodayBoard } from "./FamilyBoard";
 import { TodayPrinciple, TodayRecognition } from "./FamilyKodeks";
 import type { OsMyBoard, OsBoard, OsPerson, OsPrinciple, OsRecognition, OsKodeksPrinciple, OsReminder } from "../lib/family-os";
 import { ruPlural } from "../lib/family-routines.mjs";
-import { PILLAR_NAMES } from "../lib/family-ustav.mjs";
+import { PILLAR_NAMES, progressOf } from "../lib/family-ustav.mjs";
 import { PillarLine, PillarTiles } from "./FamilyUstav";
 
 type Lang = "EN" | "RU";
@@ -250,7 +250,8 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
                   <Link prefetch={false} href={`${base}/board`} className={MORE}>{t.allTasks}<ArrowRight aria-hidden="true" className="h-3.5 w-3.5" /></Link>
                 </div>
                 {model.paused && <p className="mt-1 rounded-[10px] border border-dashed border-[var(--border)] px-3 py-2 text-fos-sm text-[var(--text-secondary)]">{t.paused}</p>}
-                {model.ustav && model.progress && <PillarTiles lang={lang} progress={model.progress} className="mb-1 mt-2" />}
+                {/* the tiles follow the optimistic ticks like the list and the ring (a routine tick does not refresh the page) */}
+                {model.ustav && <PillarTiles lang={lang} progress={progressOf(items)} className="mb-1 mt-2" />}
                 {items.length > 0 && (
                   <ul className="mt-1" {...(model.ustav ? { "data-timeline": "" } : {})}>
                     {items.map((x) => (
@@ -400,7 +401,7 @@ function ChildDay({ t, lang, model, items, done, tick, answer, err, when, dateLi
               {items.length > 0 && (
                 <>
                   <p className="mb-2.5 mt-0.5 text-fos-cap text-[var(--text-secondary)]">{t.tapHint}</p>
-                  {model.ustav && model.progress && <PillarTiles lang={lang} progress={model.progress} className="mb-2.5" />}
+                  {model.ustav && <PillarTiles lang={lang} progress={progressOf(items)} className="mb-2.5" />}
                   <ul className="grid gap-2" {...(model.ustav ? { "data-timeline": "" } : {})}>
                     {items.map((x) => (
                       <li key={x.key} data-item={x.type} data-done={x.done ? "1" : "0"} data-pillar={x.pillar ?? undefined} data-now={x.now ? "" : undefined}>

@@ -176,6 +176,13 @@ test("bus 182 style on the new screens: weights ≤ 600, compact sizes, no Playf
   // the colour is never the only carrier: the pillar's name is written beside every mark
   assert.match(f, /PILLAR_NAMES\[lang\]\[x\.pillar\]/);
   const today = src("app/components/FamilyToday.tsx");
-  assert.match(today, /\{model\.ustav && model\.progress && <PillarTiles/);
+  assert.match(today, /\{model\.ustav && <PillarTiles/);
+  // acceptor (bus 183 U2): a routine tick is optimistic (no refresh), so the tiles count the same items as the list and
+  // the ring — never the server's model.progress, which stays as it was until the next refresh.
+  assert.equal((today.match(/<PillarTiles lang=\{lang\} progress=\{progressOf\(items\)\}/g) ?? []).length, 2);
+  assert.doesNotMatch(today, /progress=\{model\.progress\}/);
+  // acceptor (bus 183 U2): the editor validates itself — WebKit blocks a form whose emptied time field stays invalid.
+  assert.match(f, /<form noValidate onSubmit=\{submit\}/);
+  assert.match(f, /if \(!title\) \{ setErr\(/);
   assert.equal((today.match(/<PillarTiles/g) ?? []).length, 2, "adult «Мои дела» and a child's «Мой день»");
 });
