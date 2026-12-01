@@ -13,7 +13,9 @@ import { boardTick } from "./board-jobs.mjs";
 import { isParent } from "./board.mjs";
 import { purgePhotos } from "./photo.mjs";
 import { planSecurityNotices } from "./security-notices.mjs";
-import { pushTick, loadPush } from "./push.mjs";
+import { pushTick, loadPush, notifyCtx } from "./push.mjs";
+import { notify, releaseHeld, flushDigests, morningLetters, escalate } from "./notify.mjs";
+import { pultConfig, silentTick, itemNotice } from "./pult.mjs";
 
 const RELAY_URL = process.env.RELAY_URL ?? "https://mail-relay.kartel.org.uk";
 const SITE = process.env.FAMILY_SITE_ORIGIN ?? "https://kartel.org.uk";
@@ -34,6 +36,26 @@ const board = await boardTick(now, pgStore(pool), kek);
 // No VAPID key on this host → push is off and nothing is planned. Counts only.
 const push = await loadPush(readFile, process.env.FAMILY_OS_VAPID_KEY_FILE ?? "/run/secrets/vapid_key");
 const pushed = await pushTick(now, pgStore(pool), kek, push).catch(() => ({ error: true }));
+// bus 184 § A + B2: held messages after quiet hours, the 08:00/13:00/19:00 digests, the 07:40 letter; with «Пульт R0» on,
+// «Система молчит» and the 2-hour escalation letter (through the mail relay's /send-pult). Counts only.
+const pult = pultConfig();
+const st = pgStore(pool), nctx = notifyCtx(st, kek, push);
+const langOf = async (pid) => ((await st.getPrefs(pid))?.lang === "en" ? "en" : "ru");
+const sendPult = async ({ to, kind, lang, date, items, count }) => {
+  const l = lang === "en" ? "en" : "ru";
+  const body = JSON.stringify({ to, kind, lang: l, date, items, count, link: `${SITE}/${l}/family/os/pult` });
+  const ts = String(Math.floor(Date.now() / 1000));
+  try { return (await fetch(`${RELAY_URL}/send-pult`, { method: "POST", headers: { "content-type": "application/json", "x-kartel-ts": ts, "x-kartel-sig": relaySign(secret, ts, body) }, body, signal: AbortSignal.timeout(15000) })).status === 202; }
+  catch { return false; }
+};
+const step = (p) => p.catch(() => ({ error: true }));
+const notices = { held: await step(releaseHeld(nctx, now)), digest: await step(flushDigests(nctx, now, langOf)),
+  morning: await step(morningLetters(nctx, now, sendPult, async (pid) => { const p = await st.getPerson(pid); return p?.email ? { email: p.email, lang: await langOf(pid) } : null; })) };
+if (pult) {
+  const r0 = await st.findPersonByEmail(pult.r0Email), r0Lang = r0 ? await langOf(r0.id) : "ru";
+  notices.silent = await step(silentTick({ store: st, announce: (it) => notify(nctx, itemNotice(it, r0?.id ?? null, r0Lang), { now }) }, now));
+  notices.escalated = await step(escalate(nctx, now, sendPult, { r0Email: pult.r0Email, lang: r0Lang, itemOf: (id) => st.r0Item(id) }));
+}
 // Review photos (bus 97 item 4): deleted 7 days after upload — the sealed file, then the row is marked.
 const photosDeleted = await purgePhotos({ store: pgStore(pool), filesDir: process.env.FAMILY_OS_FILES_DIR ?? "/data/docs", now });
 const boardCounts = { tomorrow: (await q("SELECT count(*)::int AS n FROM task WHERE plan_date = $1::date + 1 AND state = 'proposed'", [date]))[0].n,
@@ -123,6 +145,12 @@ await pool.query("DELETE FROM passkey WHERE revoked_at < now() - interval '90 da
 // bus 183 U3: the push ledger after 14 days; revoked subscriptions after 30 days.
 await pool.query("DELETE FROM push_sent WHERE family_date < $1::date - 14", [date]);
 await pool.query("DELETE FROM push_subscription WHERE revoked_at < now() - interval '30 days'");
+// bus 184: the delivery log after 30 days (a waiting row first loses its sealed text when it is processed); relay nonces
+// after an hour (the window is 5 minutes); heartbeats after 30 days; expired step-up challenges.
+await pool.query("DELETE FROM push_delivery WHERE created_at < now() - interval '30 days'");
+await pool.query("DELETE FROM relay_nonce WHERE seen_at < now() - interval '1 hour'");
+await pool.query("DELETE FROM relay_heartbeat WHERE received_at < now() - interval '30 days'");
+await pool.query("DELETE FROM pult_stepup WHERE expires_at <= now()");
 // bus 165: pending sign-ins, a day after they expire.
 await pool.query("DELETE FROM signin_pending WHERE expires_at < now() - interval '1 day'");
 // bus 176 P4: the guest log is kept 12 months; a grant that ended more than 12 months ago goes once its log has gone.
@@ -134,4 +162,6 @@ async function event(type, subject, ref) {
 }
 await pool.end();
 const pushLine = pushed.due || pushed.error ? { push: pushed } : {};
-if (out.due || out.invites || out.security || photosDeleted || Object.keys(board).length || pushLine.push || process.env.RUNNER_VERBOSE) console.log(`[runner] ${JSON.stringify({ ...out, photos_deleted: photosDeleted, date, board, ...pushLine })}`);
+const busy = (x) => x && (x.error || x.rows || x.letters || (Array.isArray(x) && x.length));
+const noticeLine = Object.values(notices).some(busy) ? { notices } : {};
+if (out.due || out.invites || out.security || photosDeleted || Object.keys(board).length || pushLine.push || noticeLine.notices || process.env.RUNNER_VERBOSE) console.log(`[runner] ${JSON.stringify({ ...out, photos_deleted: photosDeleted, date, board, ...pushLine, ...noticeLine })}`);

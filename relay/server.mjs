@@ -3,7 +3,8 @@
 // Why it exists: the Brevo account blocks API calls from unlisted IPs, and Vercel has no fixed
 // egress IP. kartel-site signs a request; this relay checks it and calls Brevo.
 //
-// It is NOT a general mail relay. It sends two fixed templates, each to one recipient:
+// It is NOT a general mail relay. It sends fixed templates, each to one recipient (bus 184 adds /send-pult: R0's
+// escalation and 07:40 letters — titles and one Пульт link only):
 //  - /send: the sign-in link (only links that start with ALLOWED_LINK_PREFIX), optionally with the six-digit
 //    one-time code (bus 165) — digits only, shown beside the button, never part of a link;
 //  - /send-reminder: a Family OS document-expiry reminder (fixed wording; validated document type,
@@ -458,6 +459,71 @@ function handleSecurity(req, res) {
   });
 }
 
+// bus 184 «Пульт R0»: two fixed letters to R0 — «urgent» (an urgent item not opened within 2 h: one letter per item) and
+// «morning» (07:40: the «info» items of the night). Titles only (≤ 80 characters each, at most 10; already PII-checked by
+// the Mac relay and the service); one link, to the Пульт. No other field is accepted.
+const PULT_LIMITS = { recipient: { max: 24, windowMs: 24 * 3600_000 }, global: { max: 100, windowMs: 24 * 3600_000 } };
+const PULT_LINK_RE = /^https:\/\/kartel\.org\.uk\/(en|ru)\/family\/os\/pult$/;
+export function checkPult(b) {
+  if (!b || typeof b !== "object" || Object.keys(b).some((k) => !["to", "kind", "lang", "date", "items", "count", "link"].includes(k))) return "bad_field";
+  if (!["urgent", "morning"].includes(b.kind)) return "bad_kind";
+  if (!DATE_ONLY_RE.test(b.date ?? "")) return "bad_date";
+  if (!Number.isInteger(b.count) || b.count < 1 || b.count > 99) return "bad_count";
+  if (!Array.isArray(b.items) || !b.items.length || b.items.length > 10 || b.items.some((i) => typeof i?.title !== "string" || !i.title.trim() || i.title.length > 80 || Object.keys(i).some((k) => k !== "title"))) return "bad_items";
+  if (typeof b.link !== "string" || !PULT_LINK_RE.test(b.link)) return "bad_link";
+  return null;
+}
+/** Plain words, weights ≤ 500, no capitals-only labels (R0 style rules, mockup v2). Exported for tests. */
+export function renderPultEmail({ kind, lang = "ru", date, items, count, link }) {
+  const ru = lang !== "en", day = fmtDay(date, ru, true), more = count - items.length;
+  const c = ru ? {
+    urgent: { subject: count === 1 ? "Срочное не открыто два часа" : `Срочное не открыто два часа: ${count}`, lead: "Уведомление пришло на телефон, но его не открыли. Повторяю письмом, один раз." },
+    morning: { subject: `Утренняя сводка — ${day}`, lead: "За ночь пришло только для сведения:" },
+    more: (n) => `И ещё ${n}.`, open: "Открыть Пульт", foot: "Подробности — только в Пульте, после входа.",
+  } : {
+    urgent: { subject: count === 1 ? "An urgent item has not been opened for two hours" : `Urgent items not opened for two hours: ${count}`, lead: "The notification reached your phone but was not opened. This letter repeats it, once." },
+    morning: { subject: `Morning summary — ${day}`, lead: "For information, overnight:" },
+    more: (n) => `And ${n} more.`, open: "Open the Pult", foot: "Details are only in the Pult, after you sign in.",
+  };
+  const k = c[kind], lines = items.map((i) => i.title.trim());
+  const text = [k.subject, "", k.lead, "", ...lines.map((l) => `— ${l}`), ...(more > 0 ? [c.more(more)] : []), "", `${c.open}: ${link}`, "", c.foot].join("\n");
+  const html = `<!doctype html><html lang="${ru ? "ru" : "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<style>:root{color-scheme:light dark;supported-color-schemes:light dark}
+@media (prefers-color-scheme: dark){.bg{background:#1b1917!important}.fg{color:#f1ebe2!important}.mt{color:#b9afa2!important}.btn{background:#e9cf9c!important;color:#1b1917!important}}</style>
+</head><body class="bg" style="margin:0;padding:0;background:#ffffff;">
+<div class="bg" style="max-width:480px;margin:0 auto;padding:28px 20px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#2b2824;">
+  <p class="mt" style="margin:0 0 16px;font-size:14px;color:#7a7166;">KARTEL · Пульт</p>
+  <h1 class="fg" style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-size:22px;line-height:1.3;font-weight:400;color:#2b2824;">${esc(k.subject)}</h1>
+  <p class="fg" style="margin:0 0 12px;font-size:16px;line-height:1.6;color:#2b2824;">${esc(k.lead)}</p>
+  ${lines.map((l) => `<p class="fg" style="margin:0;padding:8px 0;border-top:1px solid #e6dfd4;font-size:15px;line-height:1.5;color:#2b2824;">${esc(l)}</p>`).join("\n  ")}
+  ${more > 0 ? `<p class="mt" style="margin:8px 0 0;font-size:14px;color:#7a7166;">${esc(c.more(more))}</p>` : ""}
+  <p style="margin:20px 0 8px;"><a class="btn" href="${esc(link)}" style="display:inline-block;padding:13px 26px;border-radius:8px;background:#2f3a22;color:#ffffff;font-size:16px;font-weight:500;text-decoration:none;">${esc(c.open)}</a></p>
+  <p class="mt" style="margin:16px 0 0;font-size:13px;color:#7a7166;">${esc(c.foot)}</p>
+</div></body></html>`;
+  return { subject: k.subject, text, html };
+}
+function handlePult(req, res) {
+  let raw = "", tooBig = false;
+  req.setEncoding("utf8");
+  req.on("data", (c) => { raw += c; if (raw.length > MAX_BODY) { tooBig = true; req.destroy(); } });
+  req.on("end", async () => {
+    if (tooBig) return;
+    if (!sigOk(req.headers["x-kartel-ts"], raw, req.headers["x-kartel-sig"])) { console.warn("[relay] rejected: bad signature"); return reply(res, 401, { error: "unauthorized" }); }
+    let b; try { b = JSON.parse(raw); } catch { return reply(res, 400, { error: "bad_json" }); }
+    const to = typeof b?.to === "string" ? b.to.trim().toLowerCase() : "";
+    if (!EMAIL_RE.test(to) || to.length > 254) return reply(res, 400, { error: "bad_recipient" });
+    const err = checkPult(b);
+    if (err) return reply(res, 400, { error: err });
+    if (!allowAll([["p:global", PULT_LIMITS.global], [`p:to:${to}`, PULT_LIMITS.recipient]])) { console.warn("[relay] pult rate limited"); return reply(res, 429, { error: "rate_limited" }); }
+    try {
+      const status = await sendViaBrevo(to, renderPultEmail({ ...b, lang: b.lang === "en" ? "en" : "ru" }));
+      console.log(`[relay] pult ${b.kind} brevo ${status}`);
+      return status >= 200 && status < 300 ? reply(res, 202, { ok: true }) : reply(res, 502, { error: "upstream", status });
+    } catch { console.error("[relay] brevo unreachable"); return reply(res, 502, { error: "upstream" }); }
+  });
+}
+
 const FAMILY_MAX_BODY = 16 * 1024; // a full digest (≤ 30 items of ≤ 120 chars) exceeds the 4 KB sign-in limit
 function handleFamily(req, res) {
   let raw = "", tooBig = false;
@@ -491,6 +557,7 @@ const server = createServer((req, res) => {
   if (req.method === "POST" && req.url === "/send-review") return handleReview(req, res);
   if (req.method === "POST" && req.url === "/send-family") return handleFamily(req, res);
   if (req.method === "POST" && req.url === "/send-security") return handleSecurity(req, res);
+  if (req.method === "POST" && req.url === "/send-pult") return handlePult(req, res);
   if (req.method !== "POST" || req.url !== "/send") return reply(res, 404, { error: "not_found" });
 
   let raw = "";

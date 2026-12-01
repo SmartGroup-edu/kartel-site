@@ -163,6 +163,72 @@ only).
   No key file → `[os] push off`: the rest of the service runs; the site shows «ещё не подключены». A new key invalidates
   every subscription (each person presses «Разрешить уведомления» again).
 
+## «Пульт R0» and the shared notification layer (bus 184)
+- **One send function** (`notify.mjs` `notify()`): `{ personId, topic, priority: urgent|digest|info, title, body, url,
+  collapseKey }`. Topics: `family.*` (the U3 triggers — urgent, their bus 183 quiet hours), `r0.decision`, `r0.info`,
+  `system.drift`, `system.card-stale`, `system.outage`, `system.silent`. Routing lives here, not in callers:
+  urgent → at once · digest → queued, one notification per person at 08:00 / 13:00 / 19:00 · info → only the 07:40 letter.
+  A person's «Сразу / Сводка / Нет» per group (`notify_pref`: decisions · alerts · reports — R0 only — and family)
+  overrides the default. Quiet hours hold a message until the person's wake time; only `system.outage` and
+  `system.silent` break them. Title/body ≤ 80 characters; the URL is a cabinet path.
+- **Delivery log** (`push_delivery`): `{id, topic, priority, route, status, sent_at, opened_at, escalated_at}`; the text
+  waits sealed and is wiped once processed. `opened_at` comes from the service worker's `notificationclick` beacon
+  (`POST /push/opened { id }`, the viewer's own message or digest) or from opening the item on the Пульт.
+- **Runner** (every 5 minutes): held messages after quiet hours · the digests · the 07:40 letter · «Система молчит»
+  (no heartbeat for 24 h, or no 07:40 card by 09:00 → `system.silent`, urgent, once a day; a heartbeat / today's card
+  resolves it) · the escalation letter (an urgent Пульт message not opened in 2 h → exactly one letter, through the mail
+  relay's `/send-pult`; a failed letter is retried, never doubled). Purges: the log after 30 days, nonces after an hour,
+  heartbeats after 30 days.
+- **Relay endpoints** (contract answering `~/Sites/kartel-relay/CODEX-REPORT-B1.md` Q1–Q9): reached as
+  `https://kartel.org.uk/api/relay/v1/{items,decisions,heartbeat}` — the site forwards (actor `relay:mac`, body byte for
+  byte); here: `X-Relay-Sig = hex(HMAC-SHA256(key, ts \n nonce \n hex(sha256(body))))`, |now − ts| ≤ 300 s, each nonce
+  once across all three endpoints (`relay_nonce`). Q1: one item per POST, the body is the item; `(id, sha256)` is the
+  idempotency key (a resend → 200 `duplicate`). Q2: topics `r0.decision` / `r0.info` from `needs` are accepted as is;
+  `system.silent` only from here. Q3: `{decisions:[{id, decision, decidedAt, stepUp}], next?}`, `since` inclusive, 100 per
+  page; `stepUp: true` on every approve/reject. Q4: method/path are not signed, so nonces are shared by all endpoints.
+  Q5: lowercase hex, seconds, the exact bytes. Q6: the heartbeat's `card.mtime` today is the «card ingested» signal.
+  Q7: 422 for a refused item (the relay logs it once per version). Q8: caps 60/200/200/200 as in the relay. Q9: decisions
+  exist only for `r0.decision` items; `system.*` items are shown, never decided.
+- **Пульт routes** (R0 only — the admin actor whose address is `PULT_R0_EMAIL`; anyone else 403): `GET /pult` ·
+  `GET /pult/items/:id` · `POST /pult/items/:id/stepup { decision }` · `POST /pult/items/:id/decide { decision,
+  challenge_id, response }` (passkey assertion verified here, bound to item + decision; nothing written without it) ·
+  `POST /pult/items/:id/later`. Settings: `GET|PUT /notify/prefs` (own).
+- **Switch:** `PULT_ENABLED=1` + `PULT_R0_EMAIL=<R0's address>` in `os.env` (plain values) and `PULT_ENABLED=on` on Vercel.
+  The relay key: `secrets/relay.key` → `/run/secrets/relay_key:ro` (compose). Missing → `[os] pult on, relay off`.
+
+### Deploy runbook — bus 184 (for the acceptor; app-01 `operator@10.0.0.3`, `/opt/kartel-family-os`)
+1. **Backup:** `pg_dump -Fc` → `kfo-pre184-<ts>.dump` + `pg_restore --list`; `docker tag kartel-family-os-os:latest
+   kartel-family-os-os:pre-184`; tar the code incl. `compose.yaml` (no env, no secrets). The mail relay too:
+   tar `/opt/kartel-mail-relay/server.mjs`.
+2. **Relay key, BEFORE any `up`** (a missing file makes Docker create a directory there). Prints nothing:
+   ```sh
+   cd /opt/kartel-family-os
+   sudo sh -c 'umask 077; openssl rand -hex 32 | tr -d "\n" | install -o 1000 -g 1000 -m 400 /dev/stdin secrets/relay.key'
+   sudo stat -c '%u %a %s' secrets/relay.key    # → 1000 400 64
+   ```
+   Then the same value into the Mac's Keychain: `~/Sites/kartel-relay/INSTALL.md` § 2 (piped, never shown).
+3. **Env** (`os.env`, plain values): `PULT_ENABLED=1`, `PULT_R0_EMAIL=<R0's address>` — the address R0 signs in with,
+   which must also be on `FAMILY_ADMIN_EMAILS` on Vercel (R0's person row gets the pushes).
+4. **Code:** `git archive <head>` of `server.mjs store.mjs push.mjs notify.mjs pult.mjs passkeys.mjs runner.mjs schema.sql
+   roles.sql Dockerfile compose.yaml` → over ssh → `install -o root -m 644`; compare sha256 with the commit. Mail relay:
+   `relay/server.mjs` → `/opt/kartel-mail-relay/server.mjs` the same way.
+5. **Schema before the service:** `psql` as the owner, `ON_ERROR_STOP=1`, `schema.sql` (7 tables, 7 indexes, 2 triggers;
+   additive). The service applies `roles.sql` at start.
+6. **Start:** `docker compose … up -d --build os`; mail relay: `cd /opt/kartel-mail-relay && sudo docker compose up -d --build`.
+7. **Health:** `/healthz` ok; the log shows «requests run as kfo_app», `[os] push on (key …)`, **`[os] pult on (relay key
+   present)`**, «listening on 8789»; `curl -s https://mail-relay.kartel.org.uk/healthz`.
+8. **Privileges on prod:** `has_table_privilege('kfo_app','r0_decisions','UPDATE')` = false, `…'DELETE'` = false on
+   `r0_decisions`, `push_delivery`, `r0_items`, `relay_heartbeat`, `relay_nonce`; `UPDATE r0_decisions SET decision =
+   decision` as the owner fails with «append-only».
+9. **Vercel (Production):** `PULT_ENABLED=on` — before the merge, so the merge deployment carries it. Nothing secret.
+10. **Merge, then smoke:** `/ru/family/os/pult` 404 unauthenticated → sign-in; as R0 200; as a member 404;
+    `POST https://kartel.org.uk/api/relay/v1/heartbeat` without headers → 401 (the route is live, the key is required).
+11. **The Mac relay:** `INSTALL.md` § 1–5 (`base = https://kartel.org.uk/api`), dry run, load; within a minute the Пульт's
+    «Агенты» tile says «на связи».
+12. **Rollback:** Vercel `PULT_ENABLED` unset (the Пульт and the relay routes answer 404) and `launchctl bootout` on the
+    Mac; service: restore the code tar, `docker tag kartel-family-os-os:pre-184 kartel-family-os-os:latest`,
+    `compose up -d --no-build os` (the old code ignores the new tables); `secrets/relay.key` may stay.
+
 ## Calendar feed — «Подключить Google Календарь» (bus 183 U4)
 - **What:** the person's own ICS feed (`GET /ics/:token`, Stage 3b; the token is the credential, only its SHA-256 kept)
   now also carries «Устав дня» (`council.mjs` `buildIcs`, `server.mjs` `serveIcs`):

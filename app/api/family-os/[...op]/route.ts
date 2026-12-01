@@ -72,6 +72,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ op: stri
     const r = await forward("GET", h && /^[0-9a-f]{64}$/.test(h) ? `${path}?h=${h}` : path, g);
     return json(r.status, await r.json().catch(() => ({})));
   }
+  // bus 184 § A: the viewer's own «Что присылать» (R0 also gets the Пульт groups — the service decides).
+  if (path === "/notify/prefs") { const r = await forward("GET", path, g); return json(r.status, await r.json().catch(() => ({}))); }
   if (/^\/(health|evening)$/.test(path)) { const r = await forward("GET", path, g); return json(r.status, await r.json().catch(() => ({}))); }
   // bus 176 P4: a guest's log for the owner (the service refuses anyone else) — JSON only.
   if (new RegExp(`^/guests/${ID}/log$`).test(path)) { const r = await forward("GET", path, g); return json(r.status, await r.json().catch(() => ({}))); }
@@ -135,7 +137,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ op: str
   }
   // bus 183 U2: «Устав дня» — seed the defaults and approve tomorrow's plan (parents; the service decides).
   // bus 183 U3: «Напомнить» (parents) and the viewer's own push subscription and test message (the service decides).
-  if (new RegExp(`^/(people/${ID}/(documents|routines|pauses|goals|notes|ics)|guests/${ID}/revoke|documents/${ID}/(reveal|copied)|(routines|rotations)/${ID}/check|people|grants|rotations|events|council/\\d{4}-\\d{2}-\\d{2}/tasks|goals/${ID}/checkins|tasks/accept-all|tasks/${ID}/(accept|decline|start|pause|done|continue|review|rework|reassign|cancel|carry)|plan/\\d{4}-\\d{2}-\\d{2}/(build|tasks)|templates|templates/activate|sprint/goals|sprint/goals/${ID}/tasks|kodeks|recognitions|people/${ID}/invite|passkeys/${ID}/(revoke|clear-flag)|people/${ID}/end-sessions|sessions/end-all|onboarding|ustav/seed|ustav/plan/\\d{4}-\\d{2}-\\d{2}/approve|ustav/remind|push/(subscribe|unsubscribe|test)|health/tick)$`).test(path)) return forwardJson(req, "POST", path, g);
+  // bus 184 § A 5: push/opened — the service worker's beacon on a notification tap (the viewer's own message only).
+  if (new RegExp(`^/(people/${ID}/(documents|routines|pauses|goals|notes|ics)|guests/${ID}/revoke|documents/${ID}/(reveal|copied)|(routines|rotations)/${ID}/check|people|grants|rotations|events|council/\\d{4}-\\d{2}-\\d{2}/tasks|goals/${ID}/checkins|tasks/accept-all|tasks/${ID}/(accept|decline|start|pause|done|continue|review|rework|reassign|cancel|carry)|plan/\\d{4}-\\d{2}-\\d{2}/(build|tasks)|templates|templates/activate|sprint/goals|sprint/goals/${ID}/tasks|kodeks|recognitions|people/${ID}/invite|passkeys/${ID}/(revoke|clear-flag)|people/${ID}/end-sessions|sessions/end-all|onboarding|push/opened|ustav/seed|ustav/plan/\\d{4}-\\d{2}-\\d{2}/approve|ustav/remind|push/(subscribe|unsubscribe|test)|health/tick)$`).test(path)) return forwardJson(req, "POST", path, g);
   return json(404, { error: "not_found" });
 }
 
@@ -180,7 +183,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ op: stri
   const g = await guard(req, true);
   if (g instanceof Response) return g;
   const path = "/" + (await params).op.join("/");
-  if (!new RegExp(`^/(people/${ID}/prefs|council/\\d{4}-\\d{2}-\\d{2}|plan/\\d{4}-\\d{2}-\\d{2}|principle/\\d{4}-\\d{2}-\\d{2}|health/prefs|evening/\\d{4}-\\d{2}-\\d{2}|body/prefs|body/goal|body/log/\\d{4}-\\d{2}-\\d{2})$`).test(path)) return json(404, { error: "not_found" });
+  if (!new RegExp(`^/(people/${ID}/prefs|council/\\d{4}-\\d{2}-\\d{2}|plan/\\d{4}-\\d{2}-\\d{2}|principle/\\d{4}-\\d{2}-\\d{2}|notify/prefs|health/prefs|evening/\\d{4}-\\d{2}-\\d{2}|body/prefs|body/goal|body/log/\\d{4}-\\d{2}-\\d{2})$`).test(path)) return json(404, { error: "not_found" });
   return forwardJson(req, "PUT", path, g);
 }
 

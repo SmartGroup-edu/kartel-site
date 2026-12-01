@@ -24,7 +24,7 @@
  */
 const L = {
   RU: {
-    today: "Сегодня", myDay: "Мой день", ustav: "Устав дня", board: "Задачи", calendar: "Календарь", council: "Решения", review: "Обзор недели",
+    pult: "Пульт", today: "Сегодня", myDay: "Мой день", ustav: "Устав дня", board: "Задачи", calendar: "Календарь", council: "Решения", review: "Обзор недели",
     companies: "Компании и проекты", registry: "Реестр и KARTEL Core", business: "Бизнес",
     people: "Люди", kodeks: "Документы и правила", heritage: "Наследие",
     access: "Доступ и безопасность", admin: "Редактор наследия",
@@ -33,7 +33,7 @@ const L = {
     core: "Ядро KARTEL", overview: "Обзор", layers: "Слои", organisations: "Организации", campuses: "Кампусы", federation: "Карта федерации", projects: "Проекты",
   },
   EN: {
-    today: "Today", myDay: "My day", ustav: "Daily charter", board: "Tasks", calendar: "Calendar", council: "Decisions", review: "Weekly review",
+    pult: "Control panel", today: "Today", myDay: "My day", ustav: "Daily charter", board: "Tasks", calendar: "Calendar", council: "Decisions", review: "Weekly review",
     companies: "Companies and projects", registry: "Registry and KARTEL Core", business: "Business",
     people: "People", kodeks: "Documents and rules", heritage: "Heritage",
     access: "Access and security", admin: "Heritage editor",
@@ -93,7 +93,7 @@ export function registryTabs(lang) {
 
 /** Section id → address under /[lang]/family. `week` has no menu item of its own: it is reached from Календарь. */
 export const OS_PATHS = {
-  today: "/os", ustav: "/os/ustav", board: "/os/board", calendar: "/os/calendar", council: "/os/council", review: "/os/review", people: "/os/people",
+  pult: "/os/pult", today: "/os", ustav: "/os/ustav", board: "/os/board", calendar: "/os/calendar", council: "/os/council", review: "/os/review", people: "/os/people",
   companies: "/os/companies",
   kodeks: "/os/kodeks", access: "/os/access", heritage: "", admin: "/admin",
 };
@@ -102,7 +102,8 @@ export const OS_PATHS = {
 export const REGISTRY_PATH = "/registry";
 
 /**
- * @param {{ lang: "EN" | "RU", admin: boolean, os: boolean, editor?: boolean, member?: boolean, child?: boolean, badges?: { board?: number }, guest?: string[] | null }} o
+ * @param {{ lang: "EN" | "RU", admin: boolean, os: boolean, editor?: boolean, member?: boolean, child?: boolean, badges?: { board?: number }, guest?: string[] | null, pult?: boolean }} o
+ *   `pult` (bus 184): «Пульт R0» is on and the viewer is the owner — it heads the main group (mockup v2: «Пульт · Семья · …»).
  *   `os`: the viewer is in Family OS (a member, or the owner); `member`: a family member (false for the owner who is not
  *   one — no Задачи, Календарь, Решения); `admin`: the owner; `editor`: a heritage editor; `child`: a child member —
  *   «Мой день» and «Календарь», nothing else; `guest` (bus 176 P4): a read-only guest's sections, and nothing else.
@@ -111,7 +112,7 @@ export const REGISTRY_PATH = "/registry";
  *   one flat «main» group: a collapsible «Ещё» with nothing above it would only hide the menu.
  * @typedef {{ id: keyof typeof OS_PATHS | "registry", href: string, label: string, badge?: number }} ShellItem
  */
-export function osShellNav({ lang, admin, os, editor = false, member = true, child = false, badges = {}, guest = null }) {
+export function osShellNav({ lang, admin, os, editor = false, member = true, child = false, badges = {}, guest = null, pult = false }) {
   const t = L[lang], base = `/${lang === "EN" ? "en" : "ru"}/family`;
   const shape = (main, more) => {
     const groups = main.length === 0 ? [{ id: "main", label: null, items: more }]
@@ -138,6 +139,7 @@ export function osShellNav({ lang, admin, os, editor = false, member = true, chi
   };
   const main = [], more = [];
   if (os) {
+    if (pult && admin) main.push(item("pult"));
     main.push(item("today"));
     // bus 183 U2: «Устав дня» («Контроль дня» for the parents, «Распорядок недели» for every adult) heads «Ещё».
     if (member) { main.push(item("board"), item("calendar"), item("council")); more.push(item("ustav"), item("review")); }

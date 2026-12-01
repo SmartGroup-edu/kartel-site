@@ -362,3 +362,25 @@ test("two-word names keep one inner space across reminder, digest, invite and se
   const r = await post("/send-review", { to: "x@example.test", kind: "pending", count: 1, firstName: clean });
   assert.equal(r.status, 400);
 });
+
+// bus 184 «Пульт R0»: the escalation letter and the 07:40 letter — titles and one Пульт link only.
+test("send-pult: two fixed letters (urgent, morning); titles only, one Пульт link; no other field, link or kind; weights ≤ 500, no capitals-only label", async () => {
+  const { checkPult, renderPultEmail } = await import("./server.mjs");
+  const ok = { to: "r0@example.test", kind: "urgent", lang: "ru", date: "2026-12-01", count: 1, items: [{ title: "Выпуск ждёт одобрения" }], link: "https://kartel.org.uk/ru/family/os/pult" };
+  assert.equal(checkPult(ok), null);
+  for (const [bad, err] of [[{ ...ok, kind: "digest" }, "bad_kind"], [{ ...ok, link: "https://kartel.org.uk/ru/family/os" }, "bad_link"], [{ ...ok, link: "https://evil.example/ru/family/os/pult" }, "bad_link"],
+    [{ ...ok, items: [{ title: "x", body: "секрет" }] }, "bad_items"], [{ ...ok, items: [] }, "bad_items"], [{ ...ok, items: [{ title: "x".repeat(81) }] }, "bad_items"],
+    [{ ...ok, items: Array.from({ length: 11 }, () => ({ title: "x" })) }, "bad_items"], [{ ...ok, count: 0 }, "bad_count"], [{ ...ok, extra: 1 }, "bad_field"], [{ ...ok, date: "today" }, "bad_date"]])
+    assert.equal(checkPult(bad), err, JSON.stringify(bad));
+  const u = renderPultEmail({ ...ok, items: [{ title: "Выпуск <b>ждёт</b>" }], count: 3 });
+  assert.equal(u.subject, "Срочное не открыто два часа: 3");
+  assert.match(u.text, /— Выпуск <b>ждёт<\/b>\nИ ещё 2\./); assert.match(u.html, /Выпуск &lt;b&gt;ждёт&lt;\/b&gt;/);
+  assert.doesNotMatch(u.html, /font-weight:\s*[6-9]00|text-transform:\s*uppercase/);
+  const m = renderPultEmail({ ...ok, kind: "morning", lang: "en", items: [{ title: "Report ready" }], count: 1 });
+  assert.equal(m.subject, "Morning summary — 1 December 2026");
+  const r = await post("/send-pult", ok);
+  assert.equal(r.status, 202);
+  const last = brevoCalls.at(-1);
+  assert.equal(last.body.to[0].email, "r0@example.test"); assert.match(last.body.htmlContent, /family\/os\/pult/);
+  assert.equal((await post("/send-pult", { ...ok, link: "https://kartel.org.uk/ru/family/os" })).status, 400);
+});

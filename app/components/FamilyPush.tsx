@@ -6,6 +6,7 @@
  *  - iPhone/iPad in Safari: notifications need the home-screen app first (iOS 16.4+) — the steps are shown instead.
  *  - Installing as an app: Chrome/Edge offer `beforeinstallprompt` → «Установить как приложение»; elsewhere a hint.
  *  - What arrives and when (the triggers of family-os/push.mjs) and the person's quiet hours (22:00 → their wake time).
+ *  - bus 184: «Что присылать» (FamilyNotifyPrefs) — «Сразу / Сводка / Нет» per topic group.
  * The service answers for the viewer only; this browser is matched by its endpoint's SHA-256, never by the endpoint.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -13,6 +14,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, OS_H2 } from "../lib/family-ui";
 import { tx } from "../lib/typograph.mjs";
 import type { OsPushStatus } from "../lib/family-os";
 import { pushEnv, isIos, isStandalone, currentSubscription, endpointHash, enablePush, disablePushHere, type PushEnv } from "../lib/family-push";
+import FamilyNotifyPrefs from "./FamilyNotifyPrefs";
 
 type Lang = "EN" | "RU";
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -148,6 +150,8 @@ export default function FamilyPush({ lang, publicKey }: { lang: Lang; publicKey:
           {status && status.devices.length > 0 && <p className={`${SUB} mt-1`}>{t.devices(status.devices.length)} {t.shared}</p>}
         </div>
       )}
+      {/* bus 184 § A 3: «Сразу / Сводка / Нет» per topic group (R0 also gets the Пульт groups) */}
+      {live && status && <FamilyNotifyPrefs lang={lang} quietTo={status.quiet.to} />}
 
       {/* Installing the cabinet as an app (its own manifest, /family-*.webmanifest). iOS installs from the Share menu (above). */}
       {standalone ? <p className={`${SUB} mt-3`}>{t.installed}</p>

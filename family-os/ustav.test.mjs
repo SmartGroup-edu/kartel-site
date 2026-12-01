@@ -268,7 +268,8 @@ test("guests never reach «Устав дня»; routes are classed without ids o
   for (const p of ["/ustav/seed", "/ustav/day", "/ustav/plan"]) assert.equal(routeClass(`${p}?date=${TODAY}`), p);
   assert.match(readFileSync(new URL("./Dockerfile", import.meta.url), "utf8"), /\bustav\.mjs\b/);
   const schema = readFileSync(new URL("./schema.sql", import.meta.url), "utf8"), block = schema.slice(schema.indexOf("bus 183 U1"));
-  assert.doesNotMatch(block.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n"), /\bDROP\b|ALTER COLUMN|RENAME|DELETE/i, "additive only");
+  // bus 184: a trigger's event clause («BEFORE UPDATE OR DELETE ON r0_decisions», append-only) names DELETE without doing one
+  assert.doesNotMatch(block.split("\n").filter((l) => !l.trim().startsWith("--") && !/^CREATE OR REPLACE TRIGGER \w+ BEFORE (UPDATE OR DELETE|TRUNCATE) ON \w+ FOR EACH (ROW|STATEMENT) EXECUTE FUNCTION \w+\(\);$/.test(l.trim())).join("\n"), /\bDROP\b|ALTER COLUMN|RENAME|DELETE/i, "additive only");
   const roles = readFileSync(new URL("./roles.sql", import.meta.url), "utf8");
   assert.match(roles, /GRANT SELECT, INSERT, UPDATE \(built_at, built_by, created\) ON ustav_plan TO kfo_app;/);
   assert.match(roles, /GRANT SELECT, INSERT, UPDATE \(notified_at\) ON plan_publication TO kfo_app;/);

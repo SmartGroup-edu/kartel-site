@@ -53,6 +53,12 @@ export const familyEnv = {
    * subscribing browser receives it). The private half exists only on app-01. Unset or malformed → screen notifications
    * are shown as not connected; the service also refuses a subscription made with any other key.
    */
+  /**
+   * bus 184 «Пульт R0»: dormant unless exactly "on" (Vercel, Production). The service has its own switch (PULT_ENABLED=1 +
+   * PULT_R0_EMAIL in os.env) and decides who R0 is; the site shows the Пульт only to a Family owner and forwards the Mac
+   * relay's calls only while this is on. Rollback: unset it (and `launchctl bootout` the relay on the Mac).
+   */
+  pultOn: (): boolean => process.env.PULT_ENABLED === "on",
   pushPublicKey: (): string | null => { const k = process.env.FAMILY_OS_PUSH_PUBLIC_KEY?.trim() ?? ""; return /^B[A-Za-z0-9_-]{86}$/.test(k) ? k : null; },
 
   // Mail goes through kartel-mail-relay on Hetzner (Brevo blocks unlisted IPs; Vercel has none

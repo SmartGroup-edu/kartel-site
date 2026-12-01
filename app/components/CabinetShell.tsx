@@ -40,7 +40,8 @@ export async function cabinetShellProps(L: Lang): Promise<CabinetShellProps | nu
     me = { name: null, role: role === "owner" ? "owner" : role === "editor" ? "editor" : "member" };
   } else {
     // bus 172 P3: a child's menu is «Мой день» + «Календарь»; the other pages send a child home (family-child.ts).
-    nav = { admin: state.admin, editor: role === "editor", os: Boolean(state.me) || state.admin, member: Boolean(state.me), child: state.me?.kind === "child" };
+    // bus 184: «Пульт R0» for the owner while it is on (the service still decides who R0 is).
+    nav = { admin: state.admin, editor: role === "editor", os: Boolean(state.me) || state.admin, member: Boolean(state.me), child: state.me?.kind === "child", pult: state.admin && familyEnv.pultOn() };
     me = {
       name: state.me ? (L === "EN" ? state.me.name_en : state.me.name_ru) : null, id: state.me?.id ?? null,
       role: state.me?.kind === "child" ? "child" : role === "owner" ? "owner" : role === "editor" ? "editor" : "member",

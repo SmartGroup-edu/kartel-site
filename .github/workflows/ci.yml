@@ -112,6 +112,10 @@ jobs:
           node tests/e2e/family-signin-code.e2e.mjs
           node tests/e2e/family-guest.e2e.mjs
           node tests/e2e/cabinet-rendered.e2e.mjs
+          # bus 184 «Пульт R0»: its own `next start` with the Пульт on (the runs above keep it off, as production is today)
+          PULT_ENABLED=on FAMILY_SITE_ORIGIN=http://localhost:3998 npx next start -p 3998 > /tmp/site-pult.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3998/en && break; sleep 1; done
+          E2E_BASE=http://localhost:3998 node tests/e2e/pult-184.e2e.mjs
 
   family-os-postgres:
     # schema.sql re-applied to a populated database, then a runner tick (QA-156 C1).

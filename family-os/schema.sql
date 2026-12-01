@@ -768,3 +768,98 @@ CREATE TABLE IF NOT EXISTS push_sent (
   at           timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (person_id, key)
 );
+
+-- ---- bus 184 «Пульт R0» + the shared notification layer (spec § A) — additive only ---------------------------------
+-- Per person, per topic group: «Сразу» (now) / «Сводка» (digest) / «Нет» (off). No row = the group's default.
+CREATE TABLE IF NOT EXISTS notify_pref (
+  person_id   uuid NOT NULL REFERENCES person(id),
+  grp         text NOT NULL CHECK (grp IN ('decisions', 'alerts', 'reports', 'family')),
+  mode        text NOT NULL CHECK (mode IN ('now', 'digest', 'off')),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (person_id, grp)
+);
+-- The delivery log: one row per message, whatever its route. The text waits sealed (per-row data key under the master
+-- key) while the message is held, queued for a digest or for the morning letter, and is wiped once it is processed.
+-- opened_at: the service worker's notificationclick beacon (or the Пульт page); escalated_at: the one letter (§ B2).
+-- person_id NULL: R0 has no person row (nothing to push; the escalation letter still goes to the R0 address).
+CREATE TABLE IF NOT EXISTS push_delivery (
+  id            uuid PRIMARY KEY,
+  person_id     uuid REFERENCES person(id),
+  topic         text NOT NULL CHECK (topic ~ '^(family|r0|system)\.[a-z-]{1,24}$'),
+  priority      text NOT NULL CHECK (priority IN ('urgent', 'digest', 'info')),
+  route         text NOT NULL CHECK (route IN ('now', 'digest', 'email', 'off')),
+  status        text NOT NULL CHECK (status IN ('sending', 'held', 'queued', 'email', 'sent', 'none', 'failed', 'off', 'emailed')),
+  item_id       text CHECK (item_id IS NULL OR item_id ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'),
+  flush_id      uuid,
+  wrapped_key   text,
+  msg_ct        text,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  sent_at       timestamptz,
+  opened_at     timestamptz,
+  escalated_at  timestamptz,
+  CHECK ((msg_ct IS NULL) = (wrapped_key IS NULL))
+);
+CREATE INDEX IF NOT EXISTS push_delivery_waiting ON push_delivery (status, created_at) WHERE status IN ('held', 'queued', 'email');
+CREATE INDEX IF NOT EXISTS push_delivery_escalate ON push_delivery (sent_at) WHERE priority = 'urgent' AND route = 'now' AND opened_at IS NULL AND escalated_at IS NULL;
+CREATE INDEX IF NOT EXISTS push_delivery_item ON push_delivery (item_id) WHERE item_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS push_delivery_flush ON push_delivery (flush_id) WHERE flush_id IS NOT NULL;
+-- What the Mac relay sent (title ≤ 60, ask/risk/ifLater ≤ 200, PII-checked on both sides). Never deleted by the app.
+CREATE TABLE IF NOT EXISTS r0_items (
+  id            text PRIMARY KEY CHECK (id ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'),
+  topic         text NOT NULL CHECK (topic IN ('r0.decision', 'r0.info', 'system.drift', 'system.card-stale', 'system.outage', 'system.silent')),
+  priority      text NOT NULL CHECK (priority IN ('urgent', 'digest', 'info')),
+  title         text NOT NULL CHECK (length(title) BETWEEN 1 AND 60),
+  ask           text NOT NULL CHECK (length(ask) BETWEEN 1 AND 200),
+  risk          text NOT NULL DEFAULT '' CHECK (length(risk) <= 200),
+  if_later      text NOT NULL DEFAULT '' CHECK (length(if_later) <= 200),
+  payload_hash  text NOT NULL CHECK (payload_hash ~ '^[0-9a-f]{64}$'),
+  status        text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'later', 'approved', 'rejected', 'resolved')),
+  received_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now(),
+  opened_at     timestamptz,
+  decided_at    timestamptz
+);
+CREATE INDEX IF NOT EXISTS r0_items_waiting ON r0_items (received_at) WHERE status IN ('open', 'later');
+-- R0's decisions: append-only (triggers block UPDATE, DELETE and TRUNCATE). Approve/reject carry the verified step-up
+-- (the passkey used); «Позже» has none.
+CREATE TABLE IF NOT EXISTS r0_decisions (
+  id          bigserial PRIMARY KEY,
+  item_id     text NOT NULL REFERENCES r0_items(id),
+  decision    text NOT NULL CHECK (decision IN ('approve', 'reject', 'later')),
+  decided_at  timestamptz NOT NULL DEFAULT clock_timestamp(),
+  step_up     boolean NOT NULL,
+  passkey_id  uuid,
+  CHECK ((decision = 'later') = (NOT step_up)),
+  CHECK (step_up = (passkey_id IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS r0_decisions_at ON r0_decisions (decided_at);
+CREATE OR REPLACE FUNCTION r0_decisions_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'r0_decisions is append-only'; END $$;
+CREATE OR REPLACE TRIGGER r0_decisions_no_update BEFORE UPDATE OR DELETE ON r0_decisions FOR EACH ROW EXECUTE FUNCTION r0_decisions_append_only();
+CREATE OR REPLACE TRIGGER r0_decisions_no_truncate BEFORE TRUNCATE ON r0_decisions FOR EACH STATEMENT EXECUTE FUNCTION r0_decisions_append_only();
+-- The relay's heartbeats: counts and the status card's presence, time and verdict word. Kept 30 days (runner).
+CREATE TABLE IF NOT EXISTS relay_heartbeat (
+  id              bigserial PRIMARY KEY,
+  received_at     timestamptz NOT NULL DEFAULT now(),
+  relay_version   text NOT NULL CHECK (relay_version ~ '^[A-Za-z0-9._-]{1,40}$'),
+  pending_items   integer NOT NULL CHECK (pending_items >= 0),
+  rejected_files  integer NOT NULL CHECK (rejected_files >= 0),
+  card_present    boolean NOT NULL,
+  card_mtime      timestamptz,
+  card_verdict    text CHECK (card_verdict IS NULL OR card_verdict ~ '^[A-Z_]{2,20}$')
+);
+CREATE INDEX IF NOT EXISTS relay_heartbeat_at ON relay_heartbeat (received_at DESC);
+-- Relay nonces: each accepted once across all three endpoints. Purged after an hour by the runner (the window is 5 min).
+CREATE TABLE IF NOT EXISTS relay_nonce (
+  nonce    text PRIMARY KEY CHECK (nonce ~ '^[0-9a-f]{32}$'),
+  seen_at  timestamptz NOT NULL DEFAULT now()
+);
+-- Step-up challenges: single-use (DELETE … RETURNING), bound to one person, one item and one decision; 5 minutes.
+CREATE TABLE IF NOT EXISTS pult_stepup (
+  id          uuid PRIMARY KEY,
+  email       text NOT NULL CHECK (email = lower(email)),
+  item_id     text NOT NULL REFERENCES r0_items(id),
+  decision    text NOT NULL CHECK (decision IN ('approve', 'reject')),
+  challenge   text NOT NULL,
+  expires_at  timestamptz NOT NULL
+);

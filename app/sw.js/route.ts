@@ -83,8 +83,10 @@ self.addEventListener("fetch", (event) => {
 });
 
 // bus 183 U3 — screen notifications. The message is encrypted end to end (RFC 8291): only this browser can read it.
-// It carries a title, a line of text and a cabinet path; nothing else is trusted from it.
-const SAFE_PATH = /^\\/(en|ru)\\/family(\\/[a-z0-9/-]*)?$/;
+// It carries a title, a line of text, a cabinet path and (bus 184) its delivery id; nothing else is trusted from it.
+// bus 184: a Пульт item path carries the agent's id (letters, digits, . _ -), never a segment of dots.
+const SAFE_PATH = /^\\/(en|ru)\\/family(\\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99})*$/;
+const DELIVERY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 self.addEventListener("push", (event) => {
   let m = {};
   try { m = event.data ? event.data.json() : {}; } catch { m = {}; }
@@ -93,13 +95,19 @@ self.addEventListener("push", (event) => {
   const url = typeof m.url === "string" && SAFE_PATH.test(m.url) ? m.url : "/ru/family/os";
   // A browser must show something for every push (userVisibleOnly), even when the text could not be read.
   event.waitUntil(self.registration.showNotification(title, {
-    body: str(m.body, 240), tag: str(m.tag, 64) || undefined, icon: "/icon-192.png", badge: "/icon-192.png",
-    lang: url.startsWith("/en") ? "en" : "ru", data: { url },
+    // bus 184: the family crest (R0 rule: never the letter K) — the app icon, and a white-on-clear badge for Android
+    body: str(m.body, 240), tag: str(m.tag, 64) || undefined, icon: "/crest-icon-192.png", badge: "/crest-badge-96.png",
+    lang: url.startsWith("/en") ? "en" : "ru", data: { url, id: typeof m.id === "string" && DELIVERY_ID.test(m.id) ? m.id : null },
   }));
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const path = event.notification.data && SAFE_PATH.test(event.notification.data.url) ? event.notification.data.url : "/ru/family/os";
+  const id = event.notification.data && DELIVERY_ID.test(event.notification.data.id || "") ? event.notification.data.id : null;
+  // bus 184 § A 5: tell the service it was opened (the 2-hour letter is for messages nobody opened). The signed-in
+  // session cookie goes with it; without one it is refused, and opening the Пульт page records it instead.
+  if (id) event.waitUntil(fetch("/api/family-os/push/opened", { method: "POST", credentials: "same-origin", keepalive: true,
+    headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => null));
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const c of all) if (new URL(c.url).origin === self.location.origin && "focus" in c) { await c.focus(); return c.navigate ? c.navigate(path) : null; }

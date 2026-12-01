@@ -20,6 +20,7 @@ import { participants } from "./board.mjs";
 import { addDays } from "./recur.mjs";
 import { newDataKey, unwrapDataKey, seal, open } from "./crypto.mjs";
 import { sendPush, endpointHash } from "./webpush.mjs";
+import { notify } from "./notify.mjs";
 
 export const QUIET_START = "22:00", DEFAULT_WAKE = "07:00", SOON_MIN = 15, APPROVE_REMIND = "20:30", UNTICKED_AT = "21:00";
 export const MAX_DEVICES = 10;         // active subscriptions per person
@@ -191,7 +192,7 @@ export async function subscribe(store, kek, personId, sub, device) {
  * Deliver one message to every active device of one person. Never throws; logs counts only.
  * @returns {Promise<{ devices: number, ok: number, gone: number, retry: number, error: number }>}
  */
-export async function deliver(store, kek, push, personId, message) {
+export async function deliver(store, kek, push, personId, message, { urgency = null } = {}) {
   const out = { devices: 0, ok: 0, gone: 0, retry: 0, error: 0 };
   if (!push) return out;
   for (const row of await store.listPushSubs(personId)) {
@@ -199,7 +200,7 @@ export async function deliver(store, kek, push, personId, message) {
     // An unreadable row is skipped, never revoked: a wrong master key must not wipe every subscription.
     let sub; try { sub = openSub(kek, row); } catch { out.error++; console.error("[push] subscription unreadable"); continue; }
     const r = await sendPush(sub, message, { vapid: push.vapid, subject: push.subject, fetchImpl: push.fetchImpl, ttl: message.kind === "soon" ? 900 : 3600,
-      urgency: message.kind === "test" || message.kind === "remind" ? "high" : "normal" });
+      urgency: urgency ?? (message.kind === "test" || message.kind === "remind" ? "high" : "normal") });
     out[r]++;
     try {
       if (r === "ok") await store.pushOk(row.id);
@@ -230,6 +231,7 @@ export async function pushTick(now, store, kek, push, { only = null } = {}) {
   for (const pid of subscribers) { routines.set(pid, (await store.listRoutines(pid)).filter((r) => r.pillar)); langs.set(pid, (await store.getPrefs(pid))?.lang ?? "ru"); }
   const ids = [...routines.values()].flat().map((r) => r.id);
   const mine = tasks.filter((t) => participants(t).some((x) => subscribers.has(x))).map((t) => ({ ...t, title: openTask(kek, t) }));
+  const ctx = { ...notifyCtx(store, kek, push), quiet: async () => false };
   const plan = planPushes(now, { people, isParent: (p) => grants.some((g) => !g.revoked_at && g.relation === "parent" && g.guardian_id === p.id), subscribers,
     lang: (pid) => langs.get(pid), routinesOf: (pid) => routines.get(pid) ?? [], checks: await store.listChecks(ids, date), tasks: mine, pauses,
     ledger: new Set(ledger), tomorrowApproved: Boolean(approval), publications });
@@ -238,7 +240,11 @@ export async function pushTick(now, store, kek, push, { only = null } = {}) {
     const claimed = s.publication ? await store.claimPlanNotice(s.publication, s.person_id) : await store.claimPush(s.person_id, s.key, date);
     if (!claimed) continue; // another tick (or the API) got there first
     out.due++;
-    const r = await deliver(store, kek, push, s.person_id, s.message);
+    // bus 184 § A: through the one send function — family triggers are urgent (their bus 183 behaviour); the person's
+    // «Сводка» / «Нет» for «Семья» queues or drops them. The planner already kept quiet hours.
+    const sent = await notify(ctx, { personId: s.person_id, topic: `family.${s.message.kind}`, priority: "urgent", kind: s.message.kind, title: s.message.title, body: s.message.body,
+      url: s.message.url, collapseKey: s.message.tag }, { now });
+    const r = sent.r ?? { ok: 1, devices: 1 }; // queued, emailed or off: done for this trigger
     const outcome = r.ok ? "ok" : !r.devices ? "none" : r.retry ? "retry" : "failed";
     out[outcome]++;
     if (outcome === "retry") { if (s.publication) await store.releasePlanNotice(s.publication, s.person_id); else await store.settlePush(s.person_id, s.key, "retry"); }
@@ -246,6 +252,20 @@ export async function pushTick(now, store, kek, push, { only = null } = {}) {
   }
   return out;
 }
+
+/** Quiet hours for one person right now (22:00 until their wake time today), as the planner computes them. */
+export async function quietNow(store, personId, now) {
+  const { date, hhmm } = localParts(now), pauses = await store.allPauses();
+  const wake = wakeOf((await store.listRoutines(personId)).filter((r) => r.pillar), date, (d) => pausedOn(pauses, personId, d));
+  return quietFor(hhmm, wake);
+}
+
+/** What notify() needs from this host: the store, the master key, delivery through this host's push, quiet hours. */
+export const notifyCtx = (store, kek, push) => ({
+  store, kek, push,
+  deliver: (pid, message, opts) => deliver(store, kek, push, pid, message, opts),
+  quiet: (pid, now) => quietNow(store, pid, now),
+});
 
 /** The push config of this host: the VAPID key file (app-01 only). Missing or unreadable → null (push off, fail-closed). */
 export async function loadPush(readFile, path, subject = "https://kartel.org.uk") {

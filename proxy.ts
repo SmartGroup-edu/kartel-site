@@ -60,7 +60,11 @@ function sessionEnded(request: NextRequest, lang: string, pathname: string) {
 // Family OS sections that only exist for members (bus 183 U2: + «Устав дня»): the owner who is not a member gets no nav item and a 404 (QA-156 L7).
 const MEMBER_ONLY = /^\/(en|ru)\/family\/os\/(board|council|calendar|kodeks|week|review|ustav)(\/|$)/;
 // Every family page there is. Anything else under /family is answered here with the 404 page (QA-156 L7).
-const FAMILY_ROUTES = /^\/(en|ru)\/family(\/admin|\/os(\/(access|board|council|calendar|kodeks|week|review|ustav|companies|people(\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?))?)?\/?$/;
+// bus 184: + «Пульт R0» and one item of it (the id is the agent's own label: letters, digits, . _ -).
+const FAMILY_ROUTES = /^\/(en|ru)\/family(\/admin|\/os(\/(access|board|council|calendar|kodeks|week|review|ustav|companies|pult(\/r\/[A-Za-z0-9][A-Za-z0-9._-]{0,99})?|people(\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?))?)?\/?$/;
+// bus 184: the Пульт is R0's only — the owner, while PULT_ENABLED=on. Anyone else (and everyone while it is off) gets a
+// real 404 here; the service refuses the data anyway (403), and the page is the third wall.
+const PULT = /^\/(en|ru)\/family\/os\/pult(\/|$)/;
 
 const LOCALES = ["en", "ru"] as const;
 type Locale = (typeof LOCALES)[number];
@@ -160,6 +164,7 @@ async function familyEdgeGate(request: NextRequest, pathname: string, area: "fam
   if (/^\/(en|ru)\/family\/admin(\/|$)/.test(pathname) && familyRoleOf(sub, list(process.env.FAMILY_ADMIN_EMAILS), list(process.env.FAMILY_EDITOR_EMAILS)) === "member") return familyNotFound(request, lang, pathname);
   // Family OS «Доступы» (grants, emails): the owner only — never an editor or a member (bus 87).
   if (/^\/(en|ru)\/family\/os\/access(\/|$)/.test(pathname) && !owner) return familyNotFound(request, lang, pathname);
+  if (PULT.test(pathname) && (!owner || process.env.PULT_ENABLED !== "on")) return familyNotFound(request, lang, pathname);
   // The owner who is not a member has no board, council, calendar, Кодекс or week (QA-156 L7). Only when the
   // service answered: an outage leaves the page to say «не отвечает».
   if (MEMBER_ONLY.test(pathname) && owner && os.state === "ok" && !os.member) return familyNotFound(request, lang, pathname);
@@ -312,5 +317,7 @@ export const config = {
   // path with a file extension (favicon, images, etc.), and /m/ (the unlisted council mockup, bus 126).
   matcher: [
     "/((?!_next|api|m/|sitemap\\.xml|robots\\.txt|sw\\.js|humans\\.txt|llms\\.txt|llms-full\\.txt|opengraph-image|icon|apple-icon|.*\\.).*)",
+    // bus 184: a Пульт item's id may carry a dot («rusjaz.fix-1»), which the pattern above skips as a file — gate it too.
+    "/:lang(en|ru)/family/os/pult/r/:id",
   ],
 };

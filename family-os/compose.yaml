@@ -29,7 +29,11 @@ services:
     # bus 183 U3: the VAPID (Web Push) private key — same handling as the master key: uid 1000, mode 400, read-only,
     # never in the image, the database, a backup or the site. Create it BEFORE the first `up` (README § Screen
     # notifications); a missing file makes Docker create a directory there, and push stays off until it is replaced.
-    volumes: ["./secrets/master.key:/run/secrets/master_key:ro", "./secrets/vapid.key:/run/secrets/vapid_key:ro", "docs:/data/docs"]
+    # bus 184 «Пульт R0»: the Mac relay's HMAC key — same handling again (uid 1000, mode 400, read-only; never in the image,
+    # the database, a backup, a log or the site). Create it BEFORE the first `up` (README § «Пульт R0»); a missing file
+    # makes Docker create a directory there, and the relay routes stay closed (503 relay_off) until it is replaced.
+    # PULT_ENABLED=1 and PULT_R0_EMAIL go in os.env (plain values, not secrets).
+    volumes: ["./secrets/master.key:/run/secrets/master_key:ro", "./secrets/vapid.key:/run/secrets/vapid_key:ro", "./secrets/relay.key:/run/secrets/relay_key:ro", "docs:/data/docs"]
     depends_on:
       db: { condition: service_healthy }
     networks: [dbnet, edge]
