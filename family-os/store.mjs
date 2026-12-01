@@ -505,6 +505,36 @@ export function pgStore(pool) {
       return (await q(`SELECT *, to_char(plan_date, 'YYYY-MM-DD') AS plan_date, to_char(council_date, 'YYYY-MM-DD') AS council_date FROM task
                        WHERE pillar = 'knowledge' AND task.plan_date < $1 AND state IN ('approved', 'accepted', 'in_progress') ORDER BY task.plan_date, created_at`, [date])).rows;
     },
+    // ---- bus 183 U3 screen notifications
+    async pushSubByHash(hash) { return (await q("SELECT id, person_id, revoked_at FROM push_subscription WHERE endpoint_hash = $1", [hash])).rows[0] ?? null; },
+    async listPushSubs(personId) { return (await q("SELECT id, person_id, wrapped_key, sub_ct, device, created_at, last_ok_at FROM push_subscription WHERE person_id = $1 AND revoked_at IS NULL ORDER BY created_at", [personId])).rows; },
+    async pushSubscribers() { return (await q("SELECT DISTINCT person_id FROM push_subscription WHERE revoked_at IS NULL")).rows.map((r) => r.person_id); },
+    /** A re-subscription of the same browser (same endpoint) keeps its id and may move to another person. */
+    async upsertPushSub(r) {
+      await q(`INSERT INTO push_subscription (id, person_id, endpoint_hash, wrapped_key, sub_ct, device) VALUES ($1, $2, $3, $4, $5, $6)
+               ON CONFLICT (endpoint_hash) DO UPDATE SET person_id = EXCLUDED.person_id, wrapped_key = EXCLUDED.wrapped_key, sub_ct = EXCLUDED.sub_ct, device = EXCLUDED.device,
+                 created_at = now(), last_ok_at = NULL, fail_count = 0, revoked_at = NULL, revoked_reason = NULL`, [r.id, r.person_id, r.endpoint_hash, r.wrapped_key, r.sub_ct, r.device]);
+    },
+    async revokePushSub(id, reason) { return (await q("UPDATE push_subscription SET revoked_at = now(), revoked_reason = $2 WHERE id = $1 AND revoked_at IS NULL", [id, reason])).rowCount === 1; },
+    /** The person's own subscription only (by endpoint hash or id). */
+    async revokeOwnPushSub(personId, { hash = null, id = null }) {
+      return (await q("UPDATE push_subscription SET revoked_at = now(), revoked_reason = 'self' WHERE person_id = $1 AND revoked_at IS NULL AND (endpoint_hash = $2 OR id = $3::uuid)", [personId, hash, id])).rowCount;
+    },
+    async pushOk(id) { await q("UPDATE push_subscription SET last_ok_at = now(), fail_count = 0 WHERE id = $1", [id]); },
+    async pushFail(id) { return (await q("UPDATE push_subscription SET fail_count = fail_count + 1 WHERE id = $1 RETURNING fail_count", [id])).rows[0]?.fail_count ?? 0; },
+    async pendingPublications(from, to) {
+      return (await q("SELECT to_char(plan_date, 'YYYY-MM-DD') AS plan_date, person_id, approved_by, at FROM plan_publication WHERE plan_date BETWEEN $1 AND $2 AND notified_at IS NULL", [from, to])).rows;
+    },
+    /** Claim «план утверждён» for one person before sending (first claim wins); released if no device took it. */
+    async claimPlanNotice(date, personId) { return (await q("UPDATE plan_publication SET notified_at = now() WHERE plan_date = $1 AND person_id = $2 AND notified_at IS NULL", [date, personId])).rowCount === 1; },
+    async releasePlanNotice(date, personId) { await q("UPDATE plan_publication SET notified_at = NULL WHERE plan_date = $1 AND person_id = $2", [date, personId]); },
+    // the runner's ledger (owner connection only; kfo_app has no privilege on push_sent)
+    async pushLedger(from) { return (await q("SELECT person_id || '|' || key AS k FROM push_sent WHERE family_date >= $1", [from])).rows.map((r) => r.k); },
+    async claimPush(personId, key, date) { return (await q("INSERT INTO push_sent (person_id, key, family_date, outcome) VALUES ($1, $2, $3, 'sent') ON CONFLICT DO NOTHING", [personId, key, date])).rowCount === 1; },
+    async settlePush(personId, key, outcome) {
+      if (outcome === "retry") await q("DELETE FROM push_sent WHERE person_id = $1 AND key = $2", [personId, key]);
+      else if (outcome === "failed") await q("UPDATE push_sent SET outcome = 'failed' WHERE person_id = $1 AND key = $2", [personId, key]);
+    },
   };
 }
 
@@ -512,7 +542,7 @@ export const LOG_ACTIONS = ["read", "write", "reveal", "copy", "export", "delete
 
 /** `clock` (QA-158 N1): pass the same clock as createApp, so a cut-off and the `sat` it is compared with share a timeline. */
 export function memoryStore({ clock = () => new Date() } = {}) {
-  const people = new Map(), grants = new Map(), notes = new Map(), docs = new Map(), files = new Map(), routines = new Map(), checks = [], log = [], auditLog = [], events = [], prefs = new Map(), pauses = new Map(), rotations = new Map(), rchecks = [], meetings = new Map(), tasks = new Map(), goals = new Map(), checkins = new Map(), events3 = new Map(), ics = new Map(), btasks = new Map(), templates = new Map(), sgoals = new Map(), approvals = new Map(), builds = new Map(), pubs = new Map();
+  const people = new Map(), grants = new Map(), notes = new Map(), docs = new Map(), files = new Map(), routines = new Map(), checks = [], log = [], auditLog = [], events = [], prefs = new Map(), pauses = new Map(), rotations = new Map(), rchecks = [], meetings = new Map(), tasks = new Map(), goals = new Map(), checkins = new Map(), events3 = new Map(), ics = new Map(), btasks = new Map(), templates = new Map(), sgoals = new Map(), approvals = new Map(), builds = new Map(), pubs = new Map(), psubs = new Map(), psent = new Map();
   const kodeks = [], picks = new Map(), recs = [];
   const seen = new Map(), invites = [], photos = [], cutoffs = new Map(), hprefs = new Map(), hticks = new Map(), evenings = new Map(), bprefs = new Map(), blogs = new Map(), bgoals = new Map(), bkeys = new Map();
   const pk = { users: new Map(), keys: [], challenges: new Map(), attempts: [], notices: [] };
@@ -777,7 +807,22 @@ export function memoryStore({ clock = () => new Date() } = {}) {
     async publishPlan(date, personIds, by) { let n = 0; for (const pid of personIds) { const k = `${date}|${pid}`; if (!pubs.has(k)) { pubs.set(k, { approved_by: by, at: now(), notified_at: null }); n++; } } return n; },
     async publication(date, personId) { return pubs.get(`${date}|${personId}`) ?? null; },
     async openKnowledgeBefore(date) { return [...btasks.values()].filter((t) => t.pillar === "knowledge" && t.plan_date < date && ["approved", "accepted", "in_progress"].includes(t.state)); },
+    // ---- bus 183 U3
+    async pushSubByHash(hash) { const r = [...psubs.values()].find((x) => x.endpoint_hash === hash); return r ? { id: r.id, person_id: r.person_id, revoked_at: r.revoked_at } : null; },
+    async listPushSubs(pid) { return [...psubs.values()].filter((x) => x.person_id === pid && !x.revoked_at); },
+    async pushSubscribers() { return [...new Set([...psubs.values()].filter((x) => !x.revoked_at).map((x) => x.person_id))]; },
+    async upsertPushSub(r) { psubs.set(r.id, { ...r, created_at: now(), last_ok_at: null, fail_count: 0, revoked_at: null, revoked_reason: null }); },
+    async revokePushSub(id, reason) { const r = psubs.get(id); if (!r || r.revoked_at) return false; r.revoked_at = now(); r.revoked_reason = reason; return true; },
+    async revokeOwnPushSub(pid, { hash = null, id = null }) { let n = 0; for (const r of psubs.values()) if (r.person_id === pid && !r.revoked_at && (r.endpoint_hash === hash || r.id === id)) { r.revoked_at = now(); r.revoked_reason = "self"; n++; } return n; },
+    async pushOk(id) { const r = psubs.get(id); if (r) { r.last_ok_at = now(); r.fail_count = 0; } },
+    async pushFail(id) { const r = psubs.get(id); if (!r) return 0; r.fail_count++; return r.fail_count; },
+    async pendingPublications(from, to) { return [...pubs.entries()].map(([k, v]) => { const [plan_date, person_id] = k.split("|"); return { plan_date, person_id, approved_by: v.approved_by, at: v.at, notified_at: v.notified_at }; }).filter((x) => x.plan_date >= from && x.plan_date <= to && !x.notified_at); },
+    async claimPlanNotice(date, pid) { const v = pubs.get(`${date}|${pid}`); if (!v || v.notified_at) return false; v.notified_at = now(); return true; },
+    async releasePlanNotice(date, pid) { const v = pubs.get(`${date}|${pid}`); if (v) v.notified_at = null; },
+    async pushLedger(from) { return [...psent.values()].filter((x) => x.family_date >= from).map((x) => `${x.person_id}|${x.key}`); },
+    async claimPush(pid, key, date) { const k = `${pid}|${key}`; if (psent.has(k)) return false; psent.set(k, { person_id: pid, key, family_date: date, outcome: "sent" }); return true; },
+    async settlePush(pid, key, outcome) { const k = `${pid}|${key}`; if (outcome === "retry") psent.delete(k); else if (outcome === "failed" && psent.has(k)) psent.get(k).outcome = "failed"; },
 
-    _raw: { builds, pubs, guests, glog, pk, photos: () => photos, notes, log, docs: () => docs, files: () => files, checks, events, rchecks, goals, meetings, ics, btasks, templates, approvals },
+    _raw: { builds, pubs, psubs, psent, guests, glog, pk, photos: () => photos, notes, log, docs: () => docs, files: () => files, checks, events, rchecks, goals, meetings, ics, btasks, templates, approvals },
   };
 }

@@ -129,6 +129,40 @@ only).
   alike; one `health:family` log row per read, fail-closed. Everyone ticks by default; a person may switch their own off.
   **Not changed:** care notes (health/education), «Вес и питание», the evening answer. Recorded in `DPIA.md`.
 
+## Screen notifications — Web Push (bus 183 U3)
+- **What:** `push.mjs` (triggers, quiet hours, delivery) and `webpush.mjs` (RFC 8291 encryption + RFC 8292 VAPID on
+  `node:crypto`; no new dependency; tested against the RFC 8291 Appendix A vector).
+- **Triggers** (family-local time; the runner's 5-minute tick, a due time fires within 10 minutes): wake-up at the person's
+  «Подъём» · 15 minutes before each of their timed items not yet done · «План на завтра утверждён» once the day is
+  published to them (at once after a parent's approval; the runner is the fallback; `plan_publication.notified_at`) ·
+  21:00 «Не отмечено» · 20:30 to parents while tomorrow waits · a parent's «Напомнить» (`POST /ustav/remind`, the person's
+  own overdue items, once per 15 minutes per person, never to oneself) · the person's own «Прислать проверочное».
+- **Quiet hours:** 22:00 until the person's wake time that day (07:00 without a «Подъём» item). Nothing is sent in them,
+  «Напомнить» included; only the person's own test ignores them. «День без ритма» (pause) → nothing.
+- **Privacy:** one message, one person, their own items only; the only other person named is the approving parent, by
+  role («Мама» / «Папа»). Payloads are end-to-end encrypted for that browser; the push service sees ciphertext.
+- **Subscriptions** (`push_subscription`): per person, sealed (endpoint + keys under a per-row data key wrapped by the
+  master key); only the endpoint's SHA-256 is clear. The same browser re-subscribed by another member moves to them.
+  Max 10 per person. 404/410 from the push service → revoked; 5 errors in a row → revoked. Revoked rows are deleted by the
+  runner after 30 days; the runner's ledger `push_sent` (ids and dates only) after 14 days. kfo_app: no DELETE on
+  subscriptions, nothing on the ledger. Endpoints are only ever fetched on the browsers' push services (SSRF guard).
+- **Routes:** `GET /push/status?h=` (own devices; whether this browser — by endpoint hash — is the viewer's) ·
+  `POST /push/subscribe { subscription, key, ua }` (key must be this host's public key → else 409 `key_mismatch`) ·
+  `POST /push/unsubscribe { endpoint | id }` (own only) · `POST /push/test` · `POST /ustav/remind { person_ids? }` (parent).
+  Members only; the owner without a person row and guests are refused.
+- **The VAPID key** (private half on app-01 only, like the master key — never in the image, the DB, a backup, a log or the
+  site). Create it BEFORE the first `up` with this compose file (a missing file makes Docker create a directory there):
+  ```sh
+  cd /opt/kartel-family-os
+  sudo sh -c 'umask 077; openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt | install -o 1000 -g 1000 -m 400 /dev/stdin secrets/vapid.key'
+  # the PUBLIC half (not secret: every subscribing browser receives it) → a file, 87 characters
+  sudo openssl ec -in secrets/vapid.key -pubout -outform DER 2>/dev/null | tail -c 65 | base64 | tr '/+' '_-' | tr -d '=\n' | sudo install -m 644 /dev/stdin secrets/vapid.pub
+  ```
+  Vercel (Production): `FAMILY_OS_PUSH_PUBLIC_KEY` = the content of `secrets/vapid.pub`, then redeploy. The service logs
+  `[os] push on (key <fingerprint>)` at start; the fingerprint is `printf %s "$(cat secrets/vapid.pub)" | sha256sum | cut -c1-12`.
+  No key file → `[os] push off`: the rest of the service runs; the site shows «ещё не подключены». A new key invalidates
+  every subscription (each person presses «Разрешить уведомления» again).
+
 ## Least-privilege DB role (Stage 2)
 - `schema.sql` runs on the **owner** connection. `roles.sql` then grants the request role `kfo_app`:
   - `access_log`, `audit` and `routine_check`: SELECT and INSERT only;

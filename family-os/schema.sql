@@ -738,3 +738,33 @@ CREATE TABLE IF NOT EXISTS plan_publication (
   notified_at  timestamptz,
   PRIMARY KEY (plan_date, person_id)
 );
+
+-- ---- bus 183 U3 screen notifications (Web Push) — additive only -------------------------------------------------------
+-- One row per browser subscription, per person. The endpoint and its keys are a capability (whoever holds them can send
+-- to that screen), so they are sealed with a per-row data key wrapped by the master key; only the endpoint's SHA-256 is
+-- in the clear, to find a re-subscription of the same browser (which may move it to another family member). Revoked
+-- rows are kept 30 days, then the runner (owner) deletes them; the app never deletes.
+CREATE TABLE IF NOT EXISTS push_subscription (
+  id              uuid PRIMARY KEY,
+  person_id       uuid NOT NULL REFERENCES person(id),
+  endpoint_hash   text NOT NULL UNIQUE CHECK (endpoint_hash ~ '^[0-9a-f]{64}$'),
+  wrapped_key     text NOT NULL,
+  sub_ct          text NOT NULL,
+  device          text NOT NULL CHECK (device IN ('ios', 'android', 'mac', 'windows', 'linux', 'other')),
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  last_ok_at      timestamptz,
+  fail_count      integer NOT NULL DEFAULT 0 CHECK (fail_count >= 0),
+  revoked_at      timestamptz,
+  revoked_reason  text CHECK (revoked_reason IS NULL OR revoked_reason IN ('self', 'gone', 'failing'))
+);
+CREATE INDEX IF NOT EXISTS push_subscription_live ON push_subscription (person_id) WHERE revoked_at IS NULL;
+-- The runner's ledger: one row per (person, message key) — recorded BEFORE the send, removed if every device failed so
+-- the next tick retries. Keys carry ids and dates only, never text. Kept 14 days.
+CREATE TABLE IF NOT EXISTS push_sent (
+  person_id    uuid NOT NULL REFERENCES person(id),
+  key          text NOT NULL CHECK (key ~ '^[a-z]{1,12}:[0-9a-f:-]{10,60}$'),
+  family_date  date NOT NULL,
+  outcome      text NOT NULL CHECK (outcome IN ('sent', 'failed')),
+  at           timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (person_id, key)
+);

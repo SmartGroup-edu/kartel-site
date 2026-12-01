@@ -19,3 +19,19 @@
 | Guests | Never: guests have no health or «Устав дня» section (403 before any route runs). |
 | Transfers | None new (Family OS on Hetzner, Germany; the site on Vercel). |
 | Open for R0 | (1) Whether a person who switches ticking off should also hide their past ticks. (2) Whether «открыто всей семье» should later extend to anything beyond movement/sleep/«Сила» — it does not now. |
+
+## 2026-12-01 — Screen notifications, Web Push (bus 183 U3)
+
+| Item | Note |
+|---|---|
+| What | Reminders of «Устав дня» on each member's own phone or computer screen (R0-approved mockup, view «Уведомления и календарь»; bus 183 § U3). Opt-in per device: nothing is sent until the person presses «Разрешить уведомления» and the browser asks them. |
+| Data kept | Per subscription: the person, the browser's push endpoint and its two public keys (sealed with the master key; only a SHA-256 of the endpoint in the clear), a coarse device label (ios/android/mac/windows/linux/other — never the user agent), created/last-delivered dates, a failure count. Ledger: person + message key (ids and dates, no text). |
+| Content | Each message carries the recipient's OWN item titles and times (e.g. «Через 15 минут — Математика», «Не отмечено: Зарядка, Чтение 20 минут»). The only other person named is the approving parent, by role («Мама утвердила план»), never by name. The 20:30 parent reminder carries no other member's items. |
+| Processors / transfers | The message passes through the browser vendor's push service: Google (FCM — Chrome, Edge on Android, Android), Apple (Safari, iOS), Mozilla (Firefox), Microsoft (Windows). The content is end-to-end encrypted (RFC 8291); they see the endpoint, the timing, the size and the TTL — metadata, possibly outside the UK. This is new compared with U1/U2. |
+| Lock screen | A notification can appear on a locked screen, where anyone holding the device can read it. Titles are the family's own routine items. Recommend each person decides whether their phone shows previews on the lock screen (an OS setting). |
+| Shared devices | «Выйти» turns notifications off on that browser before signing out; a browser re-subscribed by another member moves to them, so one browser never receives two people's reminders. A session that merely expires does NOT unsubscribe (a personal phone keeps its reminders). |
+| Children | R0 decision 1: everyone, children included. ICO Children's Code (nudges, notifications): quiet hours 22:00 → the child's wake time, no streaks or rankings in any message, a child only ever receives their own items and the parents' approval. A child's notifications are switched on by the child on their own device (the browser's own permission prompt). Recommend explaining to the children what arrives and how to switch it off. |
+| Volume | Roughly one message per timed item (about 10–12 a day for a seeded child's weekday). There is no per-trigger off switch yet — only per device (Open item). |
+| Retention | Revoked subscriptions deleted 30 days after revocation; ledger rows after 14 days; delivery failures are counted, never logged with endpoints. |
+| Security | The VAPID private key exists only on app-01 (a mode-400 file like the master key, read-only in the container); the site holds the public key. Subscription and test routes are members-only and per person; «Напомнить» is parent-only, logged per other person (`ustav:remind`, fail-closed); endpoints are fetched only on the four push services (no redirects followed). |
+| Open for R0 | (1) Whether people need per-trigger switches (e.g. no «за 15 минут» pushes) beyond per-device on/off. (2) Whether children's devices should get the 21:00 «не отмечено» message, or only parents. |

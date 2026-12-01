@@ -20,7 +20,7 @@ import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, DANGER_ROW, HEAD, HEAD_ACT, HEA
 import { osSend } from "./FamilyBoard";
 import { tx, typograph } from "../lib/typograph.mjs";
 import { ruPlural } from "../lib/family-routines.mjs";
-import type { OsPillar, OsSchedule, OsScheduleItem, OsUstavDay, OsUstavPlan, OsUstavStamp } from "../lib/family-os";
+import type { OsPillar, OsRemind, OsSchedule, OsScheduleItem, OsUstavDay, OsUstavPlan, OsUstavStamp } from "../lib/family-os";
 
 type Lang = "EN" | "RU";
 type Progress = Record<string, { done: number; total: number }>;
@@ -32,7 +32,12 @@ const T = {
     control: "Контроль дня", schedule: "Распорядок недели", tabs: "Разделы устава", seenBy: "видят родители",
     week: "Неделя", approve: "Утвердить план на завтра", approving: "Утверждаю…",
     who: "Кто", day: "День", noData: "—",
-    missed: "Пропущено сегодня", remind: "Напомнить всем", remindNote: "Напоминания на экран появятся со следующим шагом (уведомления). Пока — напомни лично.",
+    missed: "Пропущено сегодня", remind: "Напомнить всем", reminding: "Отправляю…",
+    // bus 183 U3: «Напомнить» sends each person their own overdue items to their screens (the service counts the outcome).
+    remindNote: (r: OsRemind) => [r.reached ? `Напоминание ушло: ${r.reached}.` : "", r.no_device ? `Без уведомлений на экране: ${r.no_device} — напомни лично.` : "",
+      r.quiet ? `Тихие часы у ${r.quiet} — не беспокоим.` : "", r.limited ? `Уже напоминали за последние 15 минут: ${r.limited}.` : "",
+      !r.reached && !r.no_device && !r.quiet && !r.limited ? "Напоминать некому: всё отмечено." : ""].filter(Boolean).join(" "),
+    remindOff: "Уведомления на экран ещё не подключены — напомни лично.",
     notMarked: "не отмечено", byEvening: "до вечера",
     plan: "План на завтра", built: (at: string) => `Собран в ${at}`, notBuilt: "Ещё не собран",
     builtSub: "Из распорядка недели, домашних заданий и тренировок", notBuiltSub: "Соберётся в 20:30 — или сразу, когда его утвердят",
@@ -61,7 +66,11 @@ const T = {
     control: "Day overview", schedule: "Weekly routine", tabs: "Charter sections", seenBy: "seen by the parents",
     week: "Week", approve: "Approve tomorrow's plan", approving: "Approving…",
     who: "Who", day: "Day", noData: "—",
-    missed: "Missed today", remind: "Remind everyone", remindNote: "On-screen reminders come with the next step (notifications). For now, remind them in person.",
+    missed: "Missed today", remind: "Remind everyone", reminding: "Sending…",
+    remindNote: (r: OsRemind) => [r.reached ? `Reminder sent: ${r.reached}.` : "", r.no_device ? `No on-screen notifications: ${r.no_device} — remind them in person.` : "",
+      r.quiet ? `Quiet hours for ${r.quiet} — not disturbed.` : "", r.limited ? `Already reminded in the last 15 minutes: ${r.limited}.` : "",
+      !r.reached && !r.no_device && !r.quiet && !r.limited ? "Nobody to remind: everything is ticked." : ""].filter(Boolean).join(" "),
+    remindOff: "On-screen notifications are not connected yet — remind them in person.",
     notMarked: "not ticked", byEvening: "by the evening",
     plan: "Tomorrow's plan", built: (at: string) => `Built at ${at}`, notBuilt: "Not built yet",
     builtSub: "From the weekly routine, open homework and training", notBuiltSub: "It is built at 20:30 — or at once when it is approved",
@@ -180,8 +189,16 @@ function Control({ t, lang, base, dateLine, day, plan, names, av, tomorrow, sche
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [remindMsg, setRemindMsg] = useState("");
+  const [reminding, setReminding] = useState(false);
   const rows = controlRows(day, names);
   const missed = missedToday(day, names);
+  const remind = async () => {
+    setReminding(true); setRemindMsg("");
+    const r = await osSend("POST", "ustav/remind", { person_ids: [...new Set(missed.map((m) => m.person_id))] });
+    setReminding(false);
+    const j = r ? ((await r.json().catch(() => null)) as OsRemind | null) : null;
+    setRemindMsg(r?.status === 503 ? t.remindOff : r?.ok && j ? t.remindNote(j) : t.error);
+  };
   const approval = plan?.approval ?? null;
   const allEmpty = rows.length > 0 && rows.every((r) => r.empty);
   const taskCount = (plan?.people ?? []).reduce((a, p) => a + p.tasks.length, 0), homework = (plan?.people ?? []).reduce((a, p) => a + p.homework.length, 0);
@@ -256,7 +273,7 @@ function Control({ t, lang, base, dateLine, day, plan, names, av, tomorrow, sche
           <section aria-labelledby="missed-h" data-ustav-missed="" className={CARD}>
             <div className="flex items-center gap-2">
               <h2 id="missed-h" className={CARD_H}>{t.missed}</h2>
-              <button type="button" aria-describedby="remind-note" onClick={() => setRemindMsg(t.remindNote)} className={MORE}>{t.remind}<ArrowRight aria-hidden="true" className="h-3.5 w-3.5" /></button>
+              <button type="button" aria-describedby="remind-note" disabled={reminding} onClick={remind} className={MORE}>{reminding ? t.reminding : t.remind}<ArrowRight aria-hidden="true" className="h-3.5 w-3.5" /></button>
             </div>
             <p id="remind-note" role="status" aria-live="polite" className="text-fos-cap text-[var(--text-secondary)] empty:hidden">{remindMsg}</p>
             <ul className="mt-1">

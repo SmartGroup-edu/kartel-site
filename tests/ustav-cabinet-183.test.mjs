@@ -156,7 +156,8 @@ test("the page: «Контроль дня» is fetched for parents only; schedul
 
 test("proxy: only the two new writes (seed, approve) — reads stay on the server; no new GET path", () => {
   const r = src("app/api/family-os/[...op]/route.ts");
-  assert.match(r, /\|ustav\/seed\|ustav\/plan\/\\\\d\{4\}-\\\\d\{2\}-\\\\d\{2\}\/approve\|health\/tick\)\$`\)\.test\(path\)\) return forwardJson\(req, "POST"/);
+  // bus 183 U3 adds «Напомнить» and the push routes between approve and health/tick (tests/ustav-push-183.test.mjs)
+  assert.match(r, /\|ustav\/seed\|ustav\/plan\/\\\\d\{4\}-\\\\d\{2\}-\\\\d\{2\}\/approve\|ustav\/remind\|push\/\(subscribe\|unsubscribe\|test\)\|health\/tick\)\$`\)\.test\(path\)\) return forwardJson\(req, "POST"/);
   const get = r.slice(r.indexOf("export async function GET"), r.indexOf("export async function POST"));
   assert.doesNotMatch(get, /ustav|schedule/);
 });
