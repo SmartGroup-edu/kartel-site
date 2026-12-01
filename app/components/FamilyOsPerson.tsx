@@ -266,7 +266,7 @@ function DocRow({ t, lang, d, canRetype }: { t: Dict; lang: Lang; d: OsDocument;
     <li data-document={d.type} className="flex gap-4 py-5">
       <DocIcon />
       <div className="min-w-0 flex-1">
-        <p className="font-serif text-[18px] text-[var(--foreground)]">{t.type[d.type]}{d.country && <span className="font-sans text-[15px] text-[var(--text-secondary)]"> · {d.country}</span>}</p>
+        <p className="font-medium text-[var(--foreground)]">{t.type[d.type]}{d.country && <span className="font-sans text-[15px] text-[var(--text-secondary)]"> · {d.country}</span>}</p>
         {d.expiry_date && (
           <p className={`mt-1 text-[15px] ${ex === "ok" ? "text-[var(--text-secondary)]" : "font-medium text-[var(--accent)]"}`}>
             {ex === "expired" ? t.expired : ex === "soon" ? t.soon : t.expires}: {fmtDate(d.expiry_date, lang)}

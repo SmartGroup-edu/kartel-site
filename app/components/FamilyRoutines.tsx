@@ -162,7 +162,7 @@ export function RoutineList({ lang, routines, canManage }: { lang: Lang; routine
   if (!routines.length) return null;
   return (
     // Folded by default (bus 78 #7): today's list and the agenda are what people read every day.
-    <Disclosure summary={`${t.all} (${routines.length})`} className="mt-10" variant="inline" summaryClassName="w-fit font-serif text-[20px] text-[var(--foreground)]">
+    <Disclosure summary={`${t.all} (${routines.length})`} className="mt-10" variant="inline" summaryClassName="w-fit text-fos-h2 font-semibold text-[var(--foreground)]">
       {(
         <ul className="mt-3 divide-y divide-[var(--border)] border-y border-[var(--border)]">
           {routines.map((r) => (

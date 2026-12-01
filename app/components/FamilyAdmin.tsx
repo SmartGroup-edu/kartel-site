@@ -376,7 +376,7 @@ function PersonEditor({ id, t, lang, name, value, live, loaded, onSaved, propose
       <details id={`person-${id}`} className="group scroll-mt-40 rounded-lg border border-[var(--border)]">
         <summary className="flex cursor-pointer list-none items-center gap-3 p-3 marker:hidden">
           <FamilyPortrait id={v.portrait} name={name} alt="" size={40} />
-          <span className="min-w-0 flex-1 font-serif text-[17px] leading-snug text-[var(--foreground)]">{name}</span>
+          <span className="min-w-0 flex-1 font-medium leading-snug text-[var(--foreground)]">{name}</span>
           <Badge t={t} status={status} />
         </summary>
         <div className="border-t border-[var(--border)] p-4">
@@ -555,7 +555,7 @@ function EventEditor({ id, t, lang, heading, value, live, loaded, onSaved, propo
   return (
     <details id={`event-${id}`} className="scroll-mt-40 rounded-lg border border-[var(--border)]">
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 p-4 marker:hidden">
-        <span className="min-w-0 flex-1 font-serif text-[18px] leading-snug text-[var(--foreground)]">{heading}</span>
+        <span className="min-w-0 flex-1 font-medium leading-snug text-[var(--foreground)]">{heading}</span>
         <span className="flex flex-wrap items-center gap-1.5">
           {chips.map((c) => (
             <span key={c.kind} className="rounded-full bg-[var(--surface)] px-2 py-0.5 text-[14px] text-[var(--text-secondary)]">
@@ -635,7 +635,7 @@ function ReviewItem({ t, lang, r, nameOf, thumb, busy, onApprove, onReject }: {
   const author = r.author_name ? (lang === "EN" ? r.author_name.en : r.author_name.ru) : t.anEditor;
   return (
     <li data-review-item={r.key} className="rounded-md border border-[var(--border)] p-3">
-      <p className="font-serif text-[18px] text-[var(--foreground)]">{nameOf(r.key)}</p>
+      <p className="font-medium text-[var(--foreground)]">{nameOf(r.key)}</p>
       <p className={`${META} mt-0.5`} suppressHydrationWarning>{t.by(author)} · {when(r.updated_at, lang)}</p>
       {r.stale && <p className="mt-2 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1.5 text-[14px] text-[var(--text-secondary)]">{t.stale}</p>}
       <ul className="mt-3 space-y-3">

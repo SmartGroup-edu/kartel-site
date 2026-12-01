@@ -17,6 +17,11 @@ export function familyHour(now = new Date(), timeZone = "Europe/London") {
   return Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone }).format(now));
 }
 
+/** «18:05» — the time of day in the family's time zone, to compare with a task's «до 18:00» (bus 182 G4). */
+export function familyClock(now = new Date(), timeZone = "Europe/London") {
+  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(now);
+}
+
 /** «Доброе утро, Анна» — by the time of day. Without a name, no dangling comma; never an email. */
 export function greetingAt(lang, name, hour) {
   const n = typeof name === "string" ? name.trim() : "";
@@ -62,6 +67,19 @@ export function myItems({ myBoard, routines }) {
   return items;
 }
 
+/**
+ * bus 182 G4: names as the mockup shows them in lists and chips — the given name («Мира», not «Мира Образцова»). Two
+ * people with the same given name keep their full names, so no one is mistaken for another.
+ * @param {{ id: string, name: string }[]} list
+ * @returns {Map<string, string>}
+ */
+export function shortNames(list) {
+  const first = (s) => String(s ?? "").trim().split(/\s+/)[0] || String(s ?? "");
+  const count = new Map();
+  for (const x of list) { const f = first(x.name).toLocaleLowerCase(); count.set(f, (count.get(f) ?? 0) + 1); }
+  return new Map(list.map((x) => [x.id, (count.get(first(x.name).toLocaleLowerCase()) ?? 0) > 1 ? x.name : first(x.name)]));
+}
+
 /** The most urgent open item: what is running, then the earliest time, then board tasks before routines. */
 export function mostUrgent(items) {
   const open = items.filter((x) => !x.done);
@@ -88,12 +106,14 @@ export function waitingDecisions(board, people, lang) {
  * The whole page model.
  * @param {{ lang: "EN" | "RU", me: { id: string, kind: "adult" | "child", name_en: string, name_ru: string } | null, admin: boolean,
  *   people: { id: string, name_en: string, name_ru: string, kind: string }[], myBoard: any, routines: any, board: any, calendar: any,
- *   hour: number, today: string }} o
+ *   hour: number, today: string, clock?: string | null }} o  (clock: «HH:MM», familyClock — marks overdue tasks)
  */
-export function todayModel({ lang, me, admin, people, myBoard, routines, board, calendar, hour, today }) {
+export function todayModel({ lang, me, admin, people, myBoard, routines, board, calendar, hour, today, clock = null }) {
   const child = me?.kind === "child";
   const adult = Boolean(me) && !child;
-  const items = myItems({ myBoard, routines });
+  // bus 182 G4 (mockup «Мои дела»): an open task past its «до HH:MM» today is «просрочено». Decided here, on the
+  // server's clock, so the page and the browser agree.
+  const items = myItems({ myBoard, routines }).map((x) => ({ ...x, overdue: Boolean(clock && x.type === "task" && !x.done && x.time && x.time < clock) }));
   const day = calendar?.today ?? myBoard?.today ?? routines?.today ?? today;
   const cal = calendar?.items ?? null;
   const schedule = cal ? cal.filter((i) => i.date === day).map((i) => ({

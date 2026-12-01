@@ -21,6 +21,18 @@ export const BTN_PRIMARY = `${BTN} bg-[var(--fos-primary)] bg-[image:var(--fos-p
 export const BTN_SECONDARY = `${BTN} border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--accent)]`;
 export const BTN_DANGER = `${BTN} border border-[var(--destructive)] bg-[var(--background)] text-[var(--destructive)] hover:underline hover:underline-offset-4`;
 /**
+ * bus 182 G4: a page header with the screen's one primary (mockup .head). From 640 px the primary sits at the top right,
+ * beside the H1 and its lines; on a phone the H1 keeps the full width and the primary sits beside the line under it,
+ * instead of dropping to a row of its own. The text block is `contents`, so the H1 and its lines are grid items.
+ */
+export const HEAD = "grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4";
+export const HEAD_TEXT = "contents";
+export const HEAD_H1 = "col-span-2 min-[640px]:col-span-1";
+export const HEAD_LINE = "col-start-1";
+/** A further line under the H1: on a phone it is below the primary, so it takes the full width. */
+export const HEAD_MORE = "col-span-2 min-[640px]:col-span-1";
+export const HEAD_ACT = "col-start-2 row-start-2 self-end min-[640px]:row-span-3 min-[640px]:row-start-1";
+/**
  * Containers (D8 + R0 25.11). A left rule means one of three things only: values and principles (grey, Кодекс
  * серебро), private and sensitive (червлень), goals and plans (gold, Рост). Lists of items are plain lists or cards;
  * nothing else gets a left rule.

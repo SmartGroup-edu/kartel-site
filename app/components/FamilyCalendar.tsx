@@ -98,16 +98,17 @@ export default function FamilyCalendar({ lang, cal, meId, initialView = "week", 
                   <h1 className={H1}>{t.title}</h1>
                   <p data-cal-sub="" className="mt-1 text-[15px] text-[var(--muted)]" suppressHydrationWarning>{sub} · {t.everyone}</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                {/* bus 182 G4: on a phone the controls are one full-width row (narrower padding), «Сегодня» at its end */}
+                <div className="flex flex-wrap items-center gap-2 max-[639px]:w-full max-[639px]:flex-nowrap">
                   <div role="group" aria-label={t.viewLabel} data-cal-view="" className="inline-flex rounded-[12px] border border-[var(--border)] bg-[var(--fos-panel-2)] p-[3px]">
                     {(["week", "month"] as const).map((v) => (
                       <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-                        className={`inline-flex min-h-11 items-center rounded-[9px] px-4 text-[14px] font-semibold ${view === v ? "bg-[var(--fos-panel)] text-[var(--foreground)] shadow-[var(--fos-shadow)]" : "text-[var(--muted)] hover:text-[var(--foreground)]"}`}>{v === "week" ? t.viewWeek : t.viewMonth}</button>
+                        className={`inline-flex min-h-11 items-center rounded-[9px] px-4 text-[14px] font-semibold max-[639px]:px-3 ${view === v ? "bg-[var(--fos-panel)] text-[var(--foreground)] shadow-[var(--fos-shadow)]" : "text-[var(--muted)] hover:text-[var(--foreground)]"}`}>{v === "week" ? t.viewWeek : t.viewMonth}</button>
                     ))}
                   </div>
                   <button type="button" className={ICON_BTN} onClick={() => step(-1)} disabled={atStart} aria-label={view === "week" ? t.prevWeek : t.prevMonth}><ChevronLeft aria-hidden="true" size={18} /></button>
                   <button type="button" className={ICON_BTN} onClick={() => step(1)} disabled={atEnd} aria-label={view === "week" ? t.nextWeek : t.nextMonth}><ChevronRight aria-hidden="true" size={18} /></button>
-                  <button type="button" className={btn} onClick={() => { setWi(0); setMi(0); }} disabled={atStart}>{t.toToday}</button>
+                  <button type="button" className={`${btn} max-[639px]:ml-auto max-[639px]:px-3`} onClick={() => { setWi(0); setMi(0); }} disabled={atStart}>{t.toToday}</button>
                 </div>
               </div>
               {/* bus 80 #3 / 83 L1: the weekly rhythm once, pinned — two plain lines, not a link */}

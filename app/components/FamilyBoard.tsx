@@ -15,12 +15,13 @@ import { useRouter } from "next/navigation";
 import Disclosure from "./Disclosure";
 import { fmtWeekRange } from "../lib/family-docs.mjs";
 import { H1, META } from "../lib/typeScale";
-import { BTN_PRIMARY, BTN_SECONDARY, OS_H2, OS_H3, RULE_GOALS } from "../lib/family-ui";
+import { BTN_PRIMARY, BTN_SECONDARY, HEAD, HEAD_ACT, HEAD_H1, HEAD_LINE, HEAD_MORE, HEAD_TEXT, OS_H2, OS_H3, RULE_GOALS } from "../lib/family-ui";
 import { tx, typograph } from "../lib/typograph.mjs";
 import { sectionName } from "../lib/family-os-shell.mjs";
 import { avatars as avatarsOf } from "../lib/family-avatars.mjs";
 import { KANBAN_COLS, kanbanColumns, moveAction, MOVE_STATE, canDrag, tasksOf } from "../lib/family-kanban.mjs";
 import { dayText } from "../lib/date-text.mjs";
+import { shortNames } from "../lib/family-today.mjs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import type { OsBoard, OsBoardMember, OsBoardTask, OsPlan, OsTemplate, OsSprint, OsSprintGoal, OsMyBoard, OsApprovalStamp, OsWhenSlot, OsDeclineCode, OsTaskHistory, OsTaskState } from "../lib/family-os";
 
@@ -207,22 +208,24 @@ export default function FamilyBoard({ lang, initial, plan, templates, me, later 
         {/* L6: the owner who is not a member still gets the page's H1 above the one line */}
         {!board ? <div className="max-w-4xl"><h1 className={H1}>{t.title}</h1><p role="status" className="mt-6 max-w-[60ch] rounded-lg border border-[var(--border)] px-4 py-3 text-[16px]">{t.notMember}</p></div> : (
           <div className="pb-8" data-board="" data-tab={tab}>
-            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-              <div className="min-w-0">
-                <h1 className={H1}>{t.title}</h1>
-                <p data-stamp="" className="mt-1 text-fos-sm text-[var(--text-secondary)]" suppressHydrationWarning>
-                  {longDate(board.date, lang)}{board.approval ? ` · ${stampText(board.approval, c)}` : ""}{at ? ` · ${t.updated} ${at}` : ""}
+            <div className={HEAD}>
+              <div className={HEAD_TEXT}>
+                <h1 className={`${H1} ${HEAD_H1}`}>{t.title}</h1>
+                <p data-stamp="" className={`mt-1 text-fos-sm text-[var(--text-secondary)] ${HEAD_LINE}`} suppressHydrationWarning>
+                  {longDate(board.date, lang)}{board.approval ? ` · ${stampText(board.approval, c)}` : ""}{at ? <span className="max-[639px]:hidden"> · {t.updated} {at}</span> : null}
                 </p>
-                {board.progress.total > 0 && <p data-progress="" data-bar-text="" className="mt-0.5 text-fos-sm text-[var(--text-secondary)]">{t.barText(board.progress)}</p>}
+                {board.progress.total > 0 && <p data-progress="" data-bar-text="" className={`mt-0.5 text-fos-sm text-[var(--text-secondary)] ${HEAD_MORE}`}>{t.barText(board.progress)}</p>}
               </div>
               {/* the one primary on the screen: a task goes in through tomorrow's plan, a parent's */}
-              {tabs.includes("plan") && <Link prefetch={false} scroll={false} href={href("plan", true)} data-board-add="" className={primary}>{t.newTask}</Link>}
+              {tabs.includes("plan") && <Link prefetch={false} scroll={false} href={href("plan", true)} data-board-add="" className={`${primary} ${HEAD_ACT}`}>{t.newTask}</Link>}
             </div>
+            {/* bus 182 G4: on a phone the tabs share the width equally and a long label takes two lines — every tab in view,
+                none cut at the edge (the row used to scroll sideways) */}
             {tabs.length > 1 && (
-              <nav aria-label={t.tabsAria} data-board-tabs="" className="mt-4 flex gap-1 overflow-x-auto border-b border-[var(--border)]">
+              <nav aria-label={t.tabsAria} data-board-tabs="" className="mt-4 flex gap-1 overflow-x-auto border-b border-[var(--border)] max-[639px]:grid max-[639px]:auto-cols-fr max-[639px]:grid-flow-col max-[639px]:gap-0 max-[639px]:overflow-visible">
                 {tabs.map((k) => (
                   <Link key={k} prefetch={false} scroll={false} href={href(k)} aria-current={k === tab ? "page" : undefined}
-                    className={`-mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3.5 text-fos-sm font-medium ${k === tab ? "border-[var(--fos-gold-line)] text-[var(--foreground)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--foreground)]"}`}>{t.tabs[k]}</Link>
+                    className={`-mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3.5 text-fos-sm font-medium max-[639px]:justify-center max-[639px]:whitespace-normal max-[639px]:px-1 max-[639px]:py-1 max-[639px]:text-center max-[639px]:leading-tight ${k === tab ? "border-[var(--fos-gold-line)] text-[var(--foreground)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--foreground)]"}`}>{t.tabs[k]}</Link>
                 ))}
               </nav>
             )}
@@ -292,10 +295,12 @@ function Inbox({ c, board, planHref, startOpen = false }: { c: Ctx; board: OsBoa
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {/* a status banner, not a section: its label is a line, so every H2 on the page keeps one style (D2) */}
         <p id="inbox-h" className="text-[15px] font-semibold text-[var(--foreground)]">{t.inbox(items.length)}</p>
-        <ul className="flex flex-1 flex-wrap gap-x-4 gap-y-1 text-[15px] text-[var(--text-secondary)]">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        {/* bus 182 G4: on a phone the line and «Разобрать» share the first row and the items take the full row below
+            (they had a third of the width and wrapped to three lines) */}
+        <ul className="flex flex-1 flex-wrap gap-x-4 gap-y-1 text-[15px] text-[var(--text-secondary)] max-[639px]:order-last max-[639px]:basis-full">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
         {decisions.length > 0
-          ? <button type="button" aria-expanded={open} aria-controls="decide-list" onClick={() => setOpen(!open)} className={btn}>{open ? t.inboxClose : t.inboxGo}</button>
-          : planHref && <Link prefetch={false} scroll={false} href={planHref} className={btn}>{t.inboxGo}</Link>}
+          ? <button type="button" aria-expanded={open} aria-controls="decide-list" onClick={() => setOpen(!open)} className={`${btn} max-[639px]:ml-auto`}>{open ? t.inboxClose : t.inboxGo}</button>
+          : planHref && <Link prefetch={false} scroll={false} href={planHref} className={`${btn} max-[639px]:ml-auto`}>{t.inboxGo}</Link>}
       </div>
       {open && decisions.length > 0 && (
         <ul id="decide-list" data-decisions="" aria-label={t.decision} className="mt-3 grid gap-3 md:grid-cols-2">{decisions.map((x) => <DecisionRow key={x.id} c={c} task={x} />)}</ul>
@@ -307,12 +312,13 @@ function Inbox({ c, board, planHref, startOpen = false }: { c: Ctx; board: OsBoa
 /** Filter chips by person (mockup v5): «Все» and each family member. Parents and adults only — a child's board is theirs. */
 function PersonChips({ c, who, setWho, members }: { c: Ctx; who: string | null; setWho: (v: string | null) => void; members: OsBoardMember[] }) {
   const { t, lang } = c;
+  const short = shortNames(members.map((m) => ({ id: m.id, name: nameOfM(m, lang) })));
   return (
     <div role="group" aria-label={t.filter} data-person-chips="" className="mt-3 flex flex-wrap gap-2">
       <button type="button" aria-pressed={!who} onClick={() => setWho(null)} className={chip(!who)}>{t.everyone}</button>
       {members.map((m) => (
         <button key={m.id} type="button" aria-pressed={who === m.id} onClick={() => setWho(who === m.id ? null : m.id)} className={`${chip(who === m.id)} pl-1.5`}>
-          <Avatar id={m.id} av={c.av} sm />{nameOfM(m, lang)}
+          <Avatar id={m.id} av={c.av} sm />{short.get(m.id)}
         </button>
       ))}
     </div>
@@ -328,13 +334,14 @@ function Strip({ c, members }: { c: Ctx; members: OsBoardMember[] }) {
   const { t, lang } = c;
   const busy = members.filter((m) => m.current || m.waiting || m.total || m.routines?.total);
   if (!busy.length) return null;
+  const short = shortNames(members.map((m) => ({ id: m.id, name: nameOfM(m, lang) })));
   return (
     <section aria-label={t.strip} data-strip-line="" className="mt-3 text-fos-sm">
       <ul data-strip="" aria-live="polite" className="flex flex-wrap gap-x-4 gap-y-1 text-[var(--text-secondary)]">
         <li aria-hidden="true" className="font-medium text-[var(--foreground)]">{t.strip}:</li>
         {busy.map((m) => (
           <li key={m.id} data-who={m.current ? "busy" : m.waiting ? "waiting" : "free"} data-self={m.id === c.me?.id ? "" : undefined} className="inline-flex items-center gap-1.5" suppressHydrationWarning>
-            <span className="font-medium text-[var(--foreground)]">{nameOfM(m, lang).split(" ")[0]}</span>
+            <span className="font-medium text-[var(--foreground)]">{short.get(m.id)}</span>
             <span>— {lc([
               m.current ? `«${m.current.title}»${m.current.started_at ? ` ${t.since} ${hhmm(m.current.started_at)}` : ""}` : m.waiting ? t.waitingN(m.waiting) : m.total ? t.doneOf(m.done, m.total) : "",
               m.routines?.total ? t.routineLine(m.routines.done, m.routines.total).toLowerCase() : "",
@@ -398,7 +405,7 @@ function Kanban({ c, tasks, decisionIds }: { c: Ctx; tasks: OsBoardTask[]; decis
               onDragOver={(e) => { if (ok) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (target !== k) setTarget(k); } }}
               onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTarget(null); }}
               onDrop={(e) => { e.preventDefault(); const x = drag; setTarget(null); setDrag(null); if (x) move(x, k); }}
-              className={`min-h-[120px] rounded-[var(--fos-radius)] border bg-[var(--fos-panel-2)] p-3 transition-colors min-[900px]:min-h-[140px] ${target === k && ok ? "border-[var(--accent)] bg-[var(--accent-soft)]" : ok ? "border-dashed border-[var(--accent)]" : "border-[var(--border)]"}`}>
+              className={`rounded-[var(--fos-radius)] border bg-[var(--fos-panel-2)] p-3 transition-colors min-[640px]:min-h-[120px] min-[900px]:min-h-[140px] ${target === k && ok ? "border-[var(--accent)] bg-[var(--accent-soft)]" : ok ? "border-dashed border-[var(--accent)]" : "border-[var(--border)]"}`}>
               <p id={`kcol-${k}`} className="mx-1.5 mb-3 mt-1 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.07em] text-[var(--muted)]">
                 <i aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: KDOT[k] }} />{t.kcol[k]}
                 <span className="ml-auto rounded-full border border-[var(--border)] bg-[var(--fos-panel)] px-2 text-[12px] font-medium normal-case tracking-normal text-[var(--text-secondary)]">{list.length}</span>
@@ -408,7 +415,7 @@ function Kanban({ c, tasks, decisionIds }: { c: Ctx; tasks: OsBoardTask[]; decis
                   {list.map((x) => <KCard key={x.id} c={c} task={x} col={k} busy={pending(x.id)} onMove={move} decisionIds={decisionIds}
                     onDragStart={() => setDrag(x)} onDragEnd={() => { setDrag(null); setTarget(null); }} />)}
                 </ul>
-              ) : <p data-kcol-empty="" className="px-1.5 py-5 text-center text-fos-cap text-[var(--text-secondary)]"><span aria-hidden="true">{t.emptyCol}</span><span className="sr-only">0</span></p>}
+              ) : <p data-kcol-empty="" className="px-1.5 py-1 text-center min-[640px]:py-5 text-fos-cap text-[var(--text-secondary)]"><span aria-hidden="true">{t.emptyCol}</span><span className="sr-only">0</span></p>}
             </section>
           );
         })}

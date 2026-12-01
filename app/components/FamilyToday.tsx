@@ -13,18 +13,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Cake } from "lucide-react";
-import { mostUrgent } from "../lib/family-today.mjs";
+import { mostUrgent, shortNames } from "../lib/family-today.mjs";
 import { avatars as avatarsOf } from "../lib/family-avatars.mjs";
 import { DOC_LABELS, fmtDocDate } from "../lib/family-docs.mjs";
 import { tx, typograph } from "../lib/typograph.mjs";
-import { BTN_PRIMARY, BTN_SECONDARY } from "../lib/family-ui";
+import { BTN_PRIMARY, BTN_SECONDARY, HEAD, HEAD_ACT, HEAD_H1, HEAD_LINE, HEAD_TEXT } from "../lib/family-ui";
 import { osSend, TodayBoard } from "./FamilyBoard";
 import { TodayPrinciple, TodayRecognition } from "./FamilyKodeks";
 import type { OsMyBoard, OsBoard, OsPerson, OsPrinciple, OsRecognition, OsKodeksPrinciple, OsReminder } from "../lib/family-os";
 import { ruPlural } from "../lib/family-routines.mjs";
 
 type Lang = "EN" | "RU";
-type Item = { key: string; type: "task" | "routine"; id: string; title: string; state?: string; kind?: string; done: boolean; checkable: boolean; nudge: boolean; time: string | null; slot: string | null; inProgress: boolean };
+type Item = { key: string; type: "task" | "routine"; id: string; title: string; state?: string; kind?: string; done: boolean; checkable: boolean; nudge: boolean; time: string | null; slot: string | null; inProgress: boolean; overdue?: boolean };
 type Sched = { key: string; kind: "council" | "event" | "birthday"; time: string | null; title: string; age: number | null };
 type Decision = { key: string; type: "task" | "plan"; title: string | null; who: string; why: "declined" | "not_accepted" | "plan"; date?: string; count?: number };
 type FamilyRow = { id: string; name: string; open: number; done: number; total: number; current: string | null; routines: { done: number; total: number } | null; me: boolean };
@@ -40,7 +40,7 @@ const T = {
     added: "Добавлено.", addedPlan: "Добавлено в план на сегодня — появится после утверждения плана.",
     mine: "Мои дела", left: (n: number) => `осталось ${n}`, allTasks: "Все задачи", schedule: "Расписание", calendar: "Календарь", waiting: "Ждёт решения", open: "Открыть",
     family: "Семья", people: "Люди", docs: "Документы", decisions: "Решения",
-    task: "задача", routine: "распорядок", chore: "дело", rotation: "по очереди", inProgress: "в работе", doneChip: "готово", parents: "решают родители",
+    task: "задача", routine: "распорядок", chore: "дело", rotation: "по очереди", inProgress: "в работе", overdue: "просрочено", doneChip: "готово", parents: "решают родители",
     slot: { morning: "утром", after_school: "после школы", after_dinner: "после ужина", evening: "вечером" } as Record<string, string>, by: "до",
     check: (s: string) => `Отметить: ${s}`, error: "Не удалось сохранить — попробуй ещё раз.", stillDoing: "Ещё делаешь?", finish: "Готово", goOn: "Продолжаю",
     paused: "День без ритма — распорядок на сегодня на паузе.", allDay: "весь день",
@@ -60,7 +60,7 @@ const T = {
     added: "Added.", addedPlan: "Added to today's plan — it shows once the plan is approved.",
     mine: "My things", left: (n: number) => `${n} left`, allTasks: "All tasks", schedule: "Schedule", calendar: "Calendar", waiting: "Waiting for a decision", open: "Open",
     family: "Family", people: "People", docs: "Documents", decisions: "Decisions",
-    task: "task", routine: "routine", chore: "chore", rotation: "in turns", inProgress: "in progress", doneChip: "done", parents: "parents decide",
+    task: "task", routine: "routine", chore: "chore", rotation: "in turns", inProgress: "in progress", overdue: "overdue", doneChip: "done", parents: "parents decide",
     slot: { morning: "in the morning", after_school: "after school", after_dinner: "after dinner", evening: "in the evening" } as Record<string, string>, by: "by",
     check: (s: string) => `Tick off: ${s}`, error: "Could not save — please try again.", stillDoing: "Still on it?", finish: "Done", goOn: "Still going",
     paused: "A day without rhythm — today's routine is paused.", allDay: "all day",
@@ -84,7 +84,7 @@ const MORE = "ml-auto inline-flex min-h-11 flex-none items-center gap-1 rounded-
 const ROW = "flex items-center gap-[11px] border-t border-[var(--border)] py-1.5 first:border-t-0";
 const SUB = "truncate text-fos-cap text-[var(--text-secondary)]";
 const ADD = "mt-2 flex min-h-11 w-full items-center gap-2 rounded-[10px] border border-dashed border-[var(--fos-control)] px-2.5 text-fos-sm text-[var(--text-secondary)] hover:border-[var(--fos-accent-2)] hover:text-[var(--foreground)]";
-const PILL = { g: "bg-[var(--ok-soft)] text-[var(--ok)]", a: "bg-[var(--warn-soft)] text-[var(--fos-amber)]", b: "bg-[var(--fos-blue-soft)] text-[var(--fos-blue)]" };
+const PILL = { r: "bg-[var(--fos-red-soft)] text-[var(--destructive)]", g: "bg-[var(--ok-soft)] text-[var(--ok)]", a: "bg-[var(--warn-soft)] text-[var(--fos-amber)]", b: "bg-[var(--fos-blue-soft)] text-[var(--fos-blue)]" };
 const pill = (tone: keyof typeof PILL) => `whitespace-nowrap rounded-full px-2.5 py-0.5 text-fos-cap font-medium ${PILL[tone]}`;
 // 16 px (1rem) in a field: iOS zooms the page on focus below that. Written as 1rem so the G1 size map leaves it alone.
 const field = "block min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 text-[1rem] text-[var(--foreground)]";
@@ -192,6 +192,7 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
   const decisions = model.adult ? model.decisions ?? [] : [];
   const busy = model.adult ? (model.family ?? []).filter((f) => !f.me && (f.open > 0 || f.current)) : [];
   const av = busy.length ? avatarsOf(busy.map((f) => ({ id: f.id, name: f.name }))) as Map<string, { text: string; bg: string }> : null;
+  const short = shortNames(model.family ?? []);
   const docs = urgentDocs(reminders, familyReminders);
   const newTasks = Boolean(myBoard && myBoard.new.length > 0);
   const ownPage = meId ? `${base}/people/${meId}#routines` : null;
@@ -206,21 +207,21 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
 
   return (
     <div data-today="" className="pb-8">
-      <header className="mb-[18px] flex flex-wrap items-end gap-x-4 gap-y-3">
-        <div className="min-w-0">
-          <h1 id="today-h" className="font-serif text-fos-h1">{model.greeting}</h1>
-          <p className="mt-1 text-fos-sm text-[var(--text-secondary)]" suppressHydrationWarning>{dateLine}</p>
+      <header className={`mb-[18px] ${HEAD}`}>
+        <div className={HEAD_TEXT}>
+          <h1 id="today-h" className={`font-serif text-fos-h1 ${HEAD_H1}`}>{model.greeting}</h1>
+          <p className={`mt-1 text-fos-sm text-[var(--text-secondary)] ${HEAD_LINE}`} suppressHydrationWarning>{dateLine}</p>
         </div>
         {model.canAdd
-          ? <button type="button" data-today-add="" onClick={openAdd} className={`${BTN_PRIMARY} ml-auto`}>{t.add}</button>
-          : ownPage && model.adult ? <Link prefetch={false} href={ownPage} data-today-add="" className={`${BTN_PRIMARY} ml-auto`}>{t.add}</Link> : null}
+          ? <button type="button" data-today-add="" onClick={openAdd} className={`${BTN_PRIMARY} ${HEAD_ACT}`}>{t.add}</button>
+          : ownPage && model.adult ? <Link prefetch={false} href={ownPage} data-today-add="" className={`${BTN_PRIMARY} ${HEAD_ACT}`}>{t.add}</Link> : null}
       </header>
 
       {showBrief && (
         <section aria-labelledby="brief-h" data-brief="" className="mb-[11px] flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-[var(--fos-radius)] bg-[linear-gradient(135deg,var(--fos-brief-from),var(--fos-brief-to))] px-[18px] py-3 text-fos-sm text-[var(--fos-brief-text)] shadow-[var(--fos-shadow)] [:root.hc_&]:border [:root.hc_&]:border-[var(--border)] [:root.hc_&]:text-[var(--foreground)]">
           <h2 id="brief-h" className="sr-only">{t.brief}</h2>
           {items.length > 0 && <Ring done={done} total={items.length} label={t.progress(done, items.length)} />}
-          <p data-summary="" aria-live="polite" className="min-w-0">
+          <p data-summary="" aria-live="polite" className="min-w-0 max-[559px]:flex-1 max-[559px]:basis-[200px]">
             <b className="font-medium text-white [:root.hc_&]:text-[var(--foreground)]">{items.length === 0 ? t.leadNone : left === 0 ? t.leadDone : t.leadLeft(left)}</b>
             {top && left > 0 && <> {t.urgent} {lang === "EN" ? `“${top.title}”` : `«${ty(top.title)}»`}</>}
           </p>
@@ -263,7 +264,7 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
                             </div>
                           )}
                         </div>
-                        {x.done ? <span className={pill("g")}>{t.doneChip}</span> : x.state === "declined" ? <span className={pill("a")}>{t.parents}</span> : x.inProgress ? <span className={pill("b")}>{t.inProgress}</span> : null}
+                        {x.done ? <span className={pill("g")}>{t.doneChip}</span> : x.state === "declined" ? <span className={pill("a")}>{t.parents}</span> : x.overdue ? <span data-overdue="" className={pill("r")}>{t.overdue}</span> : x.inProgress ? <span className={pill("b")}>{t.inProgress}</span> : null}
                       </li>
                     ))}
                   </ul>
@@ -330,7 +331,7 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
                     {busy.map((f) => (
                       <li key={f.id} data-member="" className="flex min-w-0 items-center gap-2">
                         <span aria-hidden="true" style={{ background: av?.get(f.id)?.bg }} className="grid h-6 w-6 flex-none place-items-center rounded-full text-fos-cap font-semibold text-white">{av?.get(f.id)?.text}</span>
-                        <span className="truncate"><span className="font-medium text-[var(--foreground)]">{f.name}</span> {f.current ? `${t.now}: ${ty(f.current)}` : t.things(f.open)}</span>
+                        <span className="truncate"><span className="font-medium text-[var(--foreground)]">{short.get(f.id) ?? f.name}</span> {f.current ? `${t.now}: ${ty(f.current)}` : t.things(f.open)}</span>
                       </li>
                     ))}
                   </ul>

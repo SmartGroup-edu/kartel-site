@@ -134,7 +134,7 @@ export default function FamilyKodeks({ lang, kodeks, principle }: { lang: Lang; 
                 <figcaption className="mx-auto mt-2 max-w-[52ch] text-[16px] leading-[1.6] text-[var(--text-body)]">{ty(cur.body.motto, lang).split(".").slice(1).join(".").trim()}</figcaption>
               </figure>
 
-              <Disclosure summary={`${t.history} (${kodeks!.history.length})`} className="mt-10" variant="inline" summaryClassName="w-fit font-serif text-[20px] text-[var(--foreground)]">
+              <Disclosure summary={`${t.history} (${kodeks!.history.length})`} className="mt-10" variant="inline" summaryClassName="w-fit text-fos-h2 font-semibold text-[var(--foreground)]">
                 <ul data-kodeks-history="" className="mt-3 divide-y divide-[var(--border)] border-y border-[var(--border)]">
                   {kodeks!.history.map((h) => (
                     <li key={h.version} className="py-2.5 text-[15px] text-[var(--foreground)]" suppressHydrationWarning>
@@ -197,9 +197,11 @@ export function TodayPrinciple({ lang, principle, link = true, children }: { lan
   const t = tx(T, lang);
   return (
     <section aria-labelledby="principle-h" data-principle-week={principle.index} className="mt-[11px] text-fos-sm text-[var(--text-secondary)]">
-      {/* inline, so «Отметить хорошее» follows on the same line; the opened form drops below as a block */}
+      {/* inline, so «Отметить хорошее» follows on the same line; the opened form drops below as a block. The principle is
+          a plain inline link (bus 182 G4): as a 44 px box it fell to a line of its own on a phone; a link in a line of
+          text is exempt from the target-size minimum (WCAG 2.5.8). */}
       <p className="inline"><span aria-hidden="true" className="mr-2 text-[var(--fos-accent-2)]">◆</span><span id="principle-h" className="font-medium text-[var(--foreground)]">{t.week}:</span>{" "}
-        {link ? <Link prefetch={false} href={kodeksHref(lang, principle.index)} className="inline-flex min-h-11 items-center underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)] min-[900px]:min-h-6">{ty(principle.principle, lang)}</Link> : ty(principle.principle, lang)}
+        {link ? <Link prefetch={false} href={kodeksHref(lang, principle.index)} className="underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]">{ty(principle.principle, lang)}</Link> : ty(principle.principle, lang)}
       </p>{" "}
       {children}
     </section>
