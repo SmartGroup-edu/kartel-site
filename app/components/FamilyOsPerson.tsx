@@ -41,7 +41,7 @@ const T = {
     scope: { routines: "routines", health: "health", education: "school", documents: "documents" },
     routinesPrivate: "An adult's routines are visible to that person only.", routinesNoAccess: "This child's routines are visible to their parents and to people given access.",
     retype: "Change type", retypeSave: "Save type", retyped: "Type changed.",
-    jump: "On this page", goals: "Goals", health: "Health", body: "Weight and food", letters: "Emails and pauses", push: "On-screen notifications", phone: "Phone calendar", signin: "Sign-in", notes: "Health and school",
+    jump: "On this page", goals: "Goals", health: "Health", body: "Weight and food", letters: "Emails and pauses", push: "On-screen notifications", phone: "Google Calendar", signin: "Sign-in", notes: "Health and school",
   },
   RU: {
     back: "Люди", born: "Дата рождения", age: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "год" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "года" : "лет"}`, adult: "Взрослый", child: "Ребёнок", parents: "Родители", relatives: "С доступом",
@@ -55,7 +55,7 @@ const T = {
     scope: { routines: "распорядок", health: "здоровье", education: "учёба", documents: "документы" },
     routinesPrivate: "Распорядок взрослого видит только он сам.", routinesNoAccess: "Распорядок этого ребёнка видят родители и те, кому дали доступ.",
     retype: "Изменить тип", retypeSave: "Сохранить тип", retyped: "Тип изменён.",
-    jump: "На этой странице", goals: "Цели", health: "Здоровье", body: "Вес и питание", letters: "Письма и паузы", push: "Уведомления на экран", phone: "Календарь в телефоне", signin: "Вход", notes: "Здоровье и учёба",
+    jump: "На этой странице", goals: "Цели", health: "Здоровье", body: "Вес и питание", letters: "Письма и паузы", push: "Уведомления на экран", phone: "Google Календарь", signin: "Вход", notes: "Здоровье и учёба",
   },
 } as const;
 type Dict = (typeof T)[Lang];
