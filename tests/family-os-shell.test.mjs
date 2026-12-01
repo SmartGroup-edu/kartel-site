@@ -30,11 +30,24 @@ test("no technical labels on screen: no Kodeks, Council, Board, Week, Access, re
   }
 });
 
-test("groups: main (Сегодня · Задачи · Календарь · Решения · Обзор недели), Семья, Бизнес, Управление; the phone tab bar is the main group's first four", () => {
-  assert.deepEqual(ids({ admin: true, os: true, member: true }), [["main", ["today", "board", "calendar", "council", "review"]], ["family", ["people", "kodeks", "heritage"]], ["business", ["companies", "registry"]], ["settings", ["access", "admin"]]]);
+test("groups (bus 182 G1): Сегодня · Задачи · Календарь · Решения on view, the rest under «Ещё»; the phone tab bar is the main four", () => {
+  assert.deepEqual(ids({ admin: true, os: true, member: true }), [["main", ["today", "board", "calendar", "council"]], ["more", ["review", "people", "kodeks", "heritage", "companies", "registry", "access", "admin"]]]);
   const n = osShellNav({ lang: "RU", admin: false, os: true, member: true });
   assert.deepEqual(n.tabs.map((t) => t.id), ["today", "board", "calendar", "council"]);
-  assert.deepEqual(n.groups.map((g) => g.label), [null, "Семья", "Бизнес"]);
+  assert.deepEqual(n.groups.map((g) => g.label), [null, "Ещё"]);
+  assert.deepEqual(osShellNav({ lang: "EN", admin: false, os: true, member: true }).groups.map((g) => g.label), [null, "More"]);
+  // the owner who is not a member: «Сегодня» on view, the rest under «Ещё»
+  assert.deepEqual(ids({ admin: true, os: true, member: false }), [["main", ["today"]], ["more", ["people", "heritage", "companies", "registry", "access", "admin"]]]);
+});
+
+test("«Ещё» (bus 182 G1): a <details> open when the current page lives in it; the tab bar ends with «Ещё», which opens the menu", () => {
+  const s = readFileSync("app/components/FamilyOsShell.tsx", "utf8");
+  assert.match(s, /const inside = moreOpen \|\| g\.items\.some\(\(x\) => x\.id === active\);/);
+  // bus 182 G1 acceptor: the phone menu (the tab bar's «Ещё») opens with «Ещё» already open — one tap to the rest
+  assert.match(s, /<NavList groups=\{groups\} active=\{active\} lang=\{lang\} onPick=\{\(\) => setMenu\(false\)\} moreOpen \/>/);
+  assert.match(s, /<details key=\{`\$\{g\.id\}-\$\{inside\}`\} data-nav-group=\{g\.id\} open=\{inside\}/);
+  assert.match(s, /<button type="button" onClick=\{\(\) => \{ remember\(\); setMenu\(true\); \}\} aria-label=\{t\.more\} aria-haspopup="dialog" data-tab="more"/);
+  assert.match(s, /\{!tabBar && \(\s*<button type="button" onClick=\{\(\) => \{ remember\(\); setMenu\(true\); \}\} aria-label=\{t\.menu\}/, "the top bar's menu only without the tab bar");
 });
 
 test("hidden, never dead: a section shows only when its page exists for this viewer", () => {
@@ -48,8 +61,9 @@ test("hidden, never dead: a section shows only when its page exists for this vie
   assert.ok(!ids({ admin: false, os: true, editor: true }).flatMap(([, x]) => x).includes("access"));
   // signed in, not in Family OS: the heritage page, and (bus 181 F2 acceptor) the registry, which the edge gate opens for
   // every approved viewer but a child; this shell is now the only menu on those pages
-  assert.deepEqual(ids({ admin: false, os: false, member: false }), [["family", ["heritage"]], ["business", ["registry"]]]);
-  assert.deepEqual(ids({ admin: false, os: false, member: false, editor: true }), [["family", ["heritage"]], ["business", ["registry"]], ["settings", ["admin"]]]);
+  // bus 182 G1: nothing to put above «Ещё», so one flat list
+  assert.deepEqual(ids({ admin: false, os: false, member: false }), [["main", ["heritage", "registry"]]]);
+  assert.deepEqual(ids({ admin: false, os: false, member: false, editor: true }), [["main", ["heritage", "registry", "admin"]]]);
   // every item's page exists in the app
   for (const id of Object.keys(OS_PATHS)) {
     const p = OS_PATHS[id];
@@ -123,9 +137,16 @@ for (const [sel, name] of [[":root:not(.hc) [data-fos]", "light"], [':root:not(.
   });
 }
 
-test("Family OS palette: radii 14/16, Playfair + Manrope (text 350, lead 300), high contrast keeps its AAA tokens", () => {
-  assert.match(css, /\[data-fos\] \{\s*--radius: 14px;\s*--fos-radius: 16px;\s*font-weight: 350;\s*\}/);
-  assert.match(css, /\[data-fos\] h1 \+ p:not\(\[role\]\) \{\s*font-weight: 300;/);
+test("Family OS type (bus 182 G1): compact scale, weights 400/500/600 and nothing heavier, Playfair H1 only; high contrast keeps its AAA tokens", () => {
+  assert.match(css, /\[data-fos\] \{\s*--radius: 12px;\s*--fos-radius: 14px;\s*--fos-pad: 14px;\s*--fos-gap: 11px;\s*font-size: 14\.5px;\s*font-weight: 400;\s*line-height: 1\.55;\s*font-variant-numeric: lining-nums tabular-nums;\s*\}/);
+  assert.doesNotMatch(css, /\[data-fos\] h1 \+ p/, "no 300 lead");
+  assert.match(css, /\[data-fos\] h1 \{\s*font-family: var\(--font-serif\);\s*font-size: 28px;\s*font-weight: 600;/);
+  assert.match(css, /\[data-fos\] :is\(h2, h3\) \{\s*font-family: var\(--font-sans\);\s*font-size: 15\.5px;\s*font-weight: 600;/);
+  assert.match(css, /\[data-fos\] :where\(\.font-bold, \.font-extrabold, \.font-black\) \{\s*font-weight: 600;/);
+  assert.match(css, /\[data-fos\] :where\(b, strong, th\) \{\s*font-weight: 600;/);
+  assert.match(css, /--text-fos-body: 14\.5px;\s*--text-fos-sm: 13px;\s*--text-fos-cap: 12px;\s*--text-fos-nav: 13\.5px;\s*--text-fos-h2: 15\.5px;\s*--text-fos-h1: 28px;/);
+  // no weight above 600 is written anywhere in the cabinet's styles
+  assert.doesNotMatch(css.slice(css.indexOf("[data-fos] {")), /font-weight: (?:[7-9]00|650|bold)/);
   assert.match(css, /--font-serif: "Playfair Display", Georgia/); assert.match(css, /--font-sans: "Manrope", /);
   const hc = css.slice(css.indexOf(":root.hc [data-fos] {"), css.indexOf("}", css.indexOf(":root.hc [data-fos] {")));
   assert.doesNotMatch(hc, /--(foreground|accent|muted|background|border):/, "HC text tokens are not overridden");

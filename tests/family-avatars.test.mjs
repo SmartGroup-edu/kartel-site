@@ -19,3 +19,8 @@ test("letters: single when unique; two, unique, when a first letter is shared", 
   const texts = [...qa.values()].map((x) => x.text);
   assert.equal(new Set(texts).size, texts.length, `all distinct: ${texts.join(" ")}`);
 });
+test("bus 182 G1: five colours of one family — gold, wine, olive, slate, plum — at matched lightness", () => {
+  assert.equal(AVATAR_COLOURS.length, 5);
+  const l = AVATAR_COLOURS.map(lum);
+  assert.ok(Math.max(...l) - Math.min(...l) <= 0.035, l.map((x) => x.toFixed(3)).join(" "));
+});

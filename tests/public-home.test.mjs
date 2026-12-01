@@ -238,9 +238,10 @@ describe("KARTEL Core and the registry are family-only (bus 176 P1)", () => {
     assert.ok(chunks.size > 0, "found the public chunks");
     for (const c of chunks) assert.doesNotMatch(src(`.next/static/chunks/${c}`), /Разделы реестра|Registry sections|Карта федерации|Federation map/, c);
   });
-  test("they sit in the cabinet's «Бизнес» group as «Реестр и KARTEL Core»", () => {
-    // bus 181 F2 acceptor: after «Компании и проекты» when there is one, and for every approved viewer but a child
-    assert.match(src("app/lib/family-os-shell.mjs"), /business\.push\(item\("companies"\)\);\n  \}\n(?:  \/\/.*\n)*  business\.push\(\{ id: "registry", href: `\/\$\{lang === "EN" \? "en" : "ru"\}\$\{REGISTRY_PATH\}`, label: t\.registry \}\);/);
+  test("they sit in the cabinet's «Ещё» group as «Реестр и KARTEL Core»", () => {
+    // bus 181 F2 acceptor: after «Компании и проекты» when there is one, and for every approved viewer but a child;
+    // bus 182 G1: the four groups became «main» + «Ещё», the order kept
+    assert.match(src("app/lib/family-os-shell.mjs"), /if \(os\) more\.push\(item\("companies"\)\);\n(?:  \/\/.*\n)*  more\.push\(\{ id: "registry", href: `\/\$\{lang === "EN" \? "en" : "ru"\}\$\{REGISTRY_PATH\}`, label: t\.registry \}\);/);
   });
 });
 

@@ -17,6 +17,10 @@
  *
  * A child (bus 172 P3) gets two sections only: «Мой день» (the /os address) and «Календарь». The other Family OS pages
  * send a child back to «Мой день» on the server (childHome in app/lib/family-child.ts), so this menu is the whole map.
+ *
+ * bus 182 G1 (cabinet readability, R0 01.12): two groups instead of four. «main» holds Сегодня · Задачи · Календарь ·
+ * Решения; everything else sits in «more», drawn as a collapsible «Ещё» (open when the current page lives in it). The
+ * order inside «more» is the old order of the four groups, so the flat list (⌘K, the tests) is unchanged.
  */
 const L = {
   RU: {
@@ -24,7 +28,7 @@ const L = {
     companies: "Компании и проекты", registry: "Реестр и KARTEL Core", business: "Бизнес",
     people: "Люди", kodeks: "Документы и правила", heritage: "Наследие",
     access: "Доступ и безопасность", admin: "Редактор наследия",
-    family: "Семья", settings: "Управление", nav: "Разделы семьи", tabs: "Главные разделы",
+    family: "Семья", settings: "Управление", more: "Ещё", nav: "Разделы семьи", tabs: "Главные разделы",
     cabinet: "Семейный кабинет", registryTabs: "Разделы реестра",
     core: "Ядро KARTEL", overview: "Обзор", layers: "Слои", organisations: "Организации", campuses: "Кампусы", federation: "Карта федерации", projects: "Проекты",
   },
@@ -33,7 +37,7 @@ const L = {
     companies: "Companies and projects", registry: "Registry and KARTEL Core", business: "Business",
     people: "People", kodeks: "Documents and rules", heritage: "Heritage",
     access: "Access and security", admin: "Heritage editor",
-    family: "Family", settings: "Management", nav: "Family sections", tabs: "Main sections",
+    family: "Family", settings: "Management", more: "More", nav: "Family sections", tabs: "Main sections",
     cabinet: "Family area", registryTabs: "Registry sections",
     core: "KARTEL Core", overview: "Overview", layers: "Layers", organisations: "Organisations", campuses: "Campuses", federation: "Federation map", projects: "Projects",
   },
@@ -102,21 +106,25 @@ export const REGISTRY_PATH = "/registry";
  *   `os`: the viewer is in Family OS (a member, or the owner); `member`: a family member (false for the owner who is not
  *   one — no Задачи, Календарь, Решения); `admin`: the owner; `editor`: a heritage editor; `child`: a child member —
  *   «Мой день» and «Календарь», nothing else; `guest` (bus 176 P4): a read-only guest's sections, and nothing else.
- * @returns {{ groups: { id: "main" | "family" | "business" | "settings", label: string | null, items: ShellItem[] }[], tabs: ShellItem[], label: string, tabsLabel: string }}
+ * @returns {{ groups: { id: "main" | "more", label: string | null, items: ShellItem[] }[], tabs: ShellItem[], label: string, tabsLabel: string }}
+ *   A viewer with no main section (an editor outside Family OS, a guest without «Календарь») gets their sections as
+ *   one flat «main» group: a collapsible «Ещё» with nothing above it would only hide the menu.
  * @typedef {{ id: keyof typeof OS_PATHS | "registry", href: string, label: string, badge?: number }} ShellItem
  */
 export function osShellNav({ lang, admin, os, editor = false, member = true, child = false, badges = {}, guest = null }) {
   const t = L[lang], base = `/${lang === "EN" ? "en" : "ru"}/family`;
+  const shape = (main, more) => {
+    const groups = main.length === 0 ? [{ id: "main", label: null, items: more }]
+      : [{ id: "main", label: null, items: main }, { id: "more", label: t.more, items: more }];
+    return { groups: groups.filter((g) => g.items.length > 0), tabs: main.slice(0, 4), label: t.nav, tabsLabel: t.tabs };
+  };
   // bus 176 P4: a read-only guest gets exactly the sections the owner opened — no «Сегодня», people, heritage, registry
-  // or settings. The groups keep their usual names; the phone tab bar holds them all (four at most).
+  // or settings.
   if (Array.isArray(guest)) {
     const has = (id) => guest.includes(id), it = (id) => ({ id, href: `${base}${OS_PATHS[id]}`, label: t[id] });
-    const groups = [
-      { id: "main", label: null, items: ["calendar", "review"].filter(has).map(it) },
-      { id: "family", label: t.family, items: ["kodeks"].filter(has).map(it) },
-      { id: "business", label: t.business, items: ["companies"].filter(has).map(it) },
-    ].filter((g) => g.items.length > 0);
-    return { groups, tabs: groups.flatMap((g) => g.items).slice(0, 4), label: t.nav, tabsLabel: t.tabs };
+    const all = ["calendar", "review", "kodeks", "companies"].filter(has).map(it);
+    // Four sections at most: all of them are in the menu and on the phone tab bar, no «Ещё».
+    return { groups: all.length ? [{ id: "main", label: null, items: all }] : [], tabs: all.slice(0, 4), label: t.nav, tabsLabel: t.tabs };
   }
   if (child && os && member) {
     const tabs = [{ id: "today", href: `${base}${OS_PATHS.today}`, label: t.myDay }, { id: "calendar", href: `${base}${OS_PATHS.calendar}`, label: t.calendar }];
@@ -128,28 +136,22 @@ export function osShellNav({ lang, admin, os, editor = false, member = true, chi
     const n = badges[id];
     return Number.isInteger(n) && n > 0 ? { ...x, badge: n } : x;
   };
-  const main = [], family = [], business = [], settings = [];
+  const main = [], more = [];
   if (os) {
     main.push(item("today"));
-    if (member) main.push(item("board"), item("calendar"), item("council"), item("review"));
-    family.push(item("people"));
-    if (member) family.push(item("kodeks"));
-    business.push(item("companies"));
+    if (member) { main.push(item("board"), item("calendar"), item("council")); more.push(item("review")); }
+    more.push(item("people"));
+    if (member) more.push(item("kodeks"));
   }
+  more.push(item("heritage"));
+  if (os) more.push(item("companies"));
   // bus 181 F2 acceptor: KARTEL Core and the registry open for every approved viewer but a child (proxy.ts, area
   // "business"), Family OS record or not — and since this shell is the cabinet's only menu, an editor who is not in
   // Family OS reaches them from here too.
-  business.push({ id: "registry", href: `/${lang === "EN" ? "en" : "ru"}${REGISTRY_PATH}`, label: t.registry });
-  family.push(item("heritage"));
-  if (admin && os) settings.push(item("access"));
-  if (admin || editor) settings.push(item("admin"));
-  const groups = [
-    { id: "main", label: null, items: main },
-    { id: "family", label: t.family, items: family },
-    { id: "business", label: t.business, items: business },
-    { id: "settings", label: t.settings, items: settings },
-  ].filter((g) => g.items.length > 0);
-  return { groups, tabs: main.slice(0, 4), label: t.nav, tabsLabel: t.tabs };
+  more.push({ id: "registry", href: `/${lang === "EN" ? "en" : "ru"}${REGISTRY_PATH}`, label: t.registry });
+  if (admin && os) more.push(item("access"));
+  if (admin || editor) more.push(item("admin"));
+  return shape(main, more);
 }
 
 /**
