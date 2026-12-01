@@ -86,7 +86,7 @@ test("L1 + M1: sign-out is a same-origin POST; a sign-in link is requested only 
   // it posts the language too (audit 180 L11), and the route reads it before the Referer.
   const shell = src("app/components/FamilyOsShell.tsx");
   // bus 183 U3: an onSubmit turns screen notifications off on this browser first, then submits the same POST form
-  assert.match(shell, /<form method="post" action="\/api\/family-auth\/logout" className="contents" onSubmit=\{\(e\) => \{[\s\S]*?form\.requestSubmit\(\)\);\s*\}\}>\s*\{[^}]*\}\s*<input type="hidden" name="lang" value=\{lang === "EN" \? "en" : "ru"\} \/>/);
+  assert.match(shell, /<form method="post" action="\/api\/family-auth\/logout" className="contents" onSubmit=\{\(e\) => \{[\s\S]*?form\.requestSubmit\(\), 0\)\);\s*\}\}>\s*\{[^}]*\}\s*<input type="hidden" name="lang" value=\{lang === "EN" \? "en" : "ru"\} \/>/);
   assert.match(out, /const posted = form\?\.get\("lang"\);\s*const lang = posted === "ru" \|\| posted === "en" \? posted : new URL\(request\.headers\.get\("referer"\)/);
   assert.match(src("app/api/family-auth/request/route.ts"), /if \(!familyEnv\.gateOn\(\)\)[^\n]*\n\s*if \(request\.headers\.get\("origin"\) !== familyEnv\.siteOrigin\(\)\) return new NextResponse\("Forbidden", \{ status: 403 \}\);/);
 });

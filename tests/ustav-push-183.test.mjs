@@ -87,6 +87,8 @@ test("«Напомнить всем» calls the service with the people who have
 
 test("sign-out turns push off on this browser first, for at most 2 s, then signs out regardless", () => {
   const s = src("app/components/FamilyOsShell.tsx");
-  assert.match(s, /Promise\.race\(\[disablePushHere\(\), new Promise\(\(r\) => setTimeout\(r, 2000\)\)\]\)\.finally\(\(\) => form\.requestSubmit\(\)\)/);
+  // U3 acceptor: requestSubmit() from a new task, never a microtask of the first submit (the browser would ignore it)
+  assert.match(s, /Promise\.race\(\[disablePushHere\(\), new Promise\(\(r\) => setTimeout\(r, 2000\)\)\]\)\.finally\(\(\) => setTimeout\(\(\) => form\.requestSubmit\(\), 0\)\)/);
+  assert.doesNotMatch(s, /\.finally\(\(\) => form\.requestSubmit\(\)\)/, "a microtask requestSubmit() is dropped while the first submit is dispatched");
   assert.match(s, /if \(form\.dataset\.pushOff\) return;/, "the second submit goes through");
 });

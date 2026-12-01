@@ -139,12 +139,15 @@ function MeBlock({ me, lang, theme }: { me: OsShellMe; lang: Lang; theme: Theme 
         <ThemeToggle placement="up" initial={theme} />
         <button type="button" onClick={toggleLang} aria-label={t.lang} className="inline-flex h-11 w-9 items-center justify-center rounded-md text-fos-sm font-medium text-[var(--accent)] hover:opacity-80">{t.langShort}</button>
         {/* bus 183 U3: signing out turns screen notifications off on this browser first (a shared phone or tablet must not
-            keep showing the last member's reminders); at most 2 s, then the sign-out goes ahead regardless. */}
+            keep showing the last member's reminders); at most 2 s, then the sign-out goes ahead regardless.
+            U3 acceptor: the second submit waits for a new task. Without notifications allowed, disablePushHere() settles
+            at once, so a microtask would call requestSubmit() while this submit event is still being dispatched, and the
+            browser ignores it («firing submission events»): «Выйти» did nothing (Chrome and WebKit). */}
         <form method="post" action="/api/family-auth/logout" className="contents" onSubmit={(e) => {
           const form = e.currentTarget;
           if (form.dataset.pushOff) return;
           e.preventDefault(); form.dataset.pushOff = "1";
-          void Promise.race([disablePushHere(), new Promise((r) => setTimeout(r, 2000))]).finally(() => form.requestSubmit());
+          void Promise.race([disablePushHere(), new Promise((r) => setTimeout(r, 2000))]).finally(() => setTimeout(() => form.requestSubmit(), 0));
         }}>
           {/* bus 181 F2 (audit 180 L11): the language travels with the form, not in the Referer (which privacy settings drop). */}
           <input type="hidden" name="lang" value={lang === "EN" ? "en" : "ru"} />
