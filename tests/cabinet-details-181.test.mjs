@@ -91,8 +91,8 @@ test("M12: the badge counts what the board shows — today's tasks in the column
   assert.deepEqual(laterOpenTasks(null), []);
   assert.match(src("app/[lang]/family/os/board/page.tsx"), /const later = state\.me \? laterOpenTasks\(await getMyBoard\(session\)\) : \[\];/);
   assert.match(src("app/components/FamilyBoard.tsx"), /\{board\.date === board\.today && later\.length > 0 && <Later c=\{c\} tasks=\{later\} \/>\}/);
-  // «Открытых задач» on «Сегодня» and the badge: one function
-  assert.match(src("app/lib/family-today.mjs"), /const openTasks = openTaskCount\(myBoard\);/);
+  // bus 182 G2: «Сегодня» has no «Открытых задач» card any more (one summary strip), so the badge is the only open count
+  assert.doesNotMatch(src("app/components/FamilyToday.tsx"), /kpi|Открытых задач/i);
   assert.match(src("app/components/CabinetShell.tsx"), /board = openTaskCount\(await getMyBoard\(session\)\)/);
 });
 

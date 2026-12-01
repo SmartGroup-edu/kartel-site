@@ -1,8 +1,9 @@
 // Bus 171 (Family OS redesign, phase 1): «Сегодня» from real data only; a child never receives adult blocks.
+// Bus 182 G2: no KPI cards (one summary strip), empty blocks hidden, the given name in the greeting, a parent adds a task.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { todayModel, summaryLine, greetingAt, plural, weekEnd, myItems, mostUrgent, waitingDecisions, familyHour } from "../app/lib/family-today.mjs";
+import { todayModel, greetingAt, plural, myItems, mostUrgent, waitingDecisions, familyHour } from "../app/lib/family-today.mjs";
 
 // Synthetic family (no real names).
 const ADULT = { id: "a1", kind: "adult", name_en: "Parent A", name_ru: "Родитель А" };
@@ -29,7 +30,7 @@ const calendar = { today: "2026-11-26", items: [
 ] };
 const base = { lang: "RU", people, myBoard, routines, calendar, reminders: [], hour: 9, today: "2026-11-26", admin: false };
 
-test("adult: every block from data — tasks + due routines, schedule today, decisions, family, KPIs", () => {
+test("adult: every block from data — tasks + due routines, schedule today, decisions, family; no KPI cards", () => {
   const m = todayModel({ ...base, me: ADULT, board });
   assert.equal(m.child, false);
   assert.deepEqual(m.items.map((x) => x.key), ["t:t1", "t:t2", "t:t3", "t:t4", "r:r1", "r:r2"], "due routines only");
@@ -37,18 +38,19 @@ test("adult: every block from data — tasks + due routines, schedule today, dec
   assert.deepEqual(m.schedule.map((e) => [e.kind, e.time, e.title]), [["birthday", null, "Ребёнок В"], ["event", "18:00", "Ужин"]]);
   assert.deepEqual(m.decisions.map((d) => d.why), ["declined", "plan"]);
   assert.deepEqual(m.family.map((f) => [f.id, f.open, f.done, f.current, f.me]), [["a1", 2, 1, "Уроки", true], ["c1", 0, 2, null, false]]);
-  assert.deepEqual(m.kpis.map((k) => [k.id, k.value]), [["open", 3], ["decisions", 2], ["events", 3]], "events: today … Sunday");
-  assert.equal(m.greeting, "Доброе утро, Родитель А");
+  assert.equal(m.summary.decisions, 2);
+  assert.equal("kpis" in m, false, "bus 182 G2: the KPI cards are gone — the strip carries the counts");
+  assert.equal(m.greeting, "Доброе утро, Родитель", "bus 182 G2: the given name only, not the full name");
+  assert.equal(m.canAdd, true, "a parent who approves the plan may add a task for today");
 });
 
-test("child: no adult blocks in the model — no decisions, no family, no decisions KPI, no decisions clause", () => {
+test("child: no adult blocks in the model — no decisions, no family, no decisions count, cannot add", () => {
   const m = todayModel({ ...base, me: CHILD, board });
   assert.equal(m.child, true);
   assert.equal(m.decisions, null); assert.equal(m.family, null); assert.equal(m.summary.decisions, null);
-  assert.ok(!m.kpis.some((k) => k.id === "decisions"));
+  assert.equal(m.canAdd, false);
   const json = JSON.stringify(m);
   assert.doesNotMatch(json, /Пылесос|needs_decision|Parent A|Родитель А/, "nothing of the family board leaks into a child's model");
-  assert.doesNotMatch(summaryLine("RU", m.items, m.summary.decisions), /решени/);
 });
 
 test("server: the page does not fetch the family board for a child, and the component renders adult blocks only for adults", () => {
@@ -56,9 +58,11 @@ test("server: the page does not fetch the family board for a child, and the comp
   assert.match(page, /me && !child \? getBoard\(session\) : Promise\.resolve\(null\)/);
   assert.match(page, /const child = me\?\.kind === "child";/);
   const c = readFileSync("app/components/FamilyToday.tsx", "utf8");
-  const adultBlock = c.slice(c.indexOf("{model.adult && ("), c.indexOf('<div data-today-more=""'));
-  assert.match(adultBlock, /data-decisions=""/); assert.match(adultBlock, /data-family-today=""/);
-  assert.equal((c.match(/data-decisions=""/g) ?? []).length, 1, "decisions render only inside the adult branch");
+  // bus 182 G2: the adult blocks read from lists that are empty unless model.adult — and only the adult view has them
+  assert.match(c, /const decisions = model\.adult \? model\.decisions \?\? \[\] : \[\];/);
+  assert.match(c, /const busy = model\.adult \? \(model\.family \?\? \[\]\)/);
+  assert.equal((c.match(/data-decisions=""/g) ?? []).length, 1, "decisions render once");
+  assert.ok(c.indexOf('data-decisions=""') < c.indexOf("function ChildDay("), "and not in «Мой день»");
 });
 
 test("no mockup data: the component and the model carry no sample names or numbers", () => {
@@ -68,30 +72,37 @@ test("no mockup data: the component and the model carry no sample names or numbe
   }
 });
 
-test("empty states: no data → empty lists and no invented KPI", () => {
+test("empty states: no data → empty lists; the page hides every empty block and shows one calm line", () => {
   const m = todayModel({ ...base, me: ADULT, myBoard: { new: [], mine: [] }, routines: null, board: { can: { approve: false }, members: [] }, calendar: { today: "2026-11-26", items: [] } });
   assert.deepEqual(m.items, []); assert.deepEqual(m.schedule, []); assert.deepEqual(m.decisions, []); assert.deepEqual(m.family, []);
-  assert.deepEqual(m.kpis.map((k) => [k.id, k.value]), [["open", 0], ["decisions", 0], ["events", 0]]);
+  assert.equal(m.canAdd, false, "no approve right → no quick add (the service would refuse it)");
   const down = todayModel({ ...base, me: ADULT, myBoard: null, routines: null, board: null, calendar: null });
-  assert.deepEqual(down.kpis, [], "a source that did not answer gives no card, not a zero");
-  assert.equal(down.schedule, null);
+  assert.equal(down.schedule, null); assert.equal(down.summary.decisions, null, "a source that did not answer gives no number, not a zero");
   const c = readFileSync("app/components/FamilyToday.tsx", "utf8");
-  for (const k of ["emptyMine", "emptySchedule", "noCalendar", "emptyDecisions", "emptyFamily"]) assert.match(c, new RegExp(`\\{t\\.${k}\\}|t\\.${k}`), k);
+  assert.doesNotMatch(c, /emptyMine|emptySchedule|emptyDecisions|emptyFamily|noCalendar|Очередь пуста|ничего нет/, "no empty-state cards");
+  assert.match(c, /\{!showBrief && !showMine && !showRight && <p data-today-calm=""/, "everything empty → one calm line");
+  assert.match(c, /calm: "Сегодня всё спокойно: дел, событий и решений нет\."/);
 });
 
-test("fourth KPI only with real data: documents expiring within 3 months", () => {
-  assert.ok(!todayModel({ ...base, me: ADULT, board }).kpis.some((k) => k.id === "documents"));
-  const m = todayModel({ ...base, me: ADULT, board, reminders: [{ tier: "lt3" }, { tier: "lt12" }, { tier: "expired" }] });
-  assert.deepEqual(m.kpis.find((k) => k.id === "documents"), { id: "documents", value: 2 });
+test("documents on «Сегодня»: only expired or ending within 3 months, own and the family's, each once", () => {
+  const c = readFileSync("app/components/FamilyToday.tsx", "utf8");
+  assert.match(c, /\(r\.tier === "expired" \|\| r\.tier === "lt3"\) && !seen\.has\(r\.id\)/);
+  assert.match(c, /const docs = urgentDocs\(reminders, familyReminders\);/);
 });
 
-test("summary: done/total, the most urgent item, decisions waiting", () => {
+test("quick add: a parent's task for today through the board's own route, then taken at once", () => {
+  const c = readFileSync("app/components/FamilyToday.tsx", "utf8");
+  assert.match(c, /osSend\("POST", `plan\/\$\{model\.today\}\/tasks`, \{ title: [^}]*assignee_id: meId/);
+  assert.match(c, /if \(made\?\.id && made\.state === "approved"\) await osSend\("POST", `tasks\/\$\{made\.id\}\/accept`\);/);
+  assert.equal((c.match(/className=\{`\$\{BTN_PRIMARY\} ml-auto`\}/g) ?? []).length, 2, "one primary «+ Добавить» at the top (button or link, never both)");
+  const api = readFileSync("app/api/family-os/[...op]/route.ts", "utf8");
+  assert.match(api, /plan\/\\\\d\{4\}-\\\\d\{2\}-\\\\d\{2\}\/\(build\|tasks\)/, "the proxy already forwards it");
+});
+
+test("summary strip: the most urgent open item", () => {
   const items = myItems({ myBoard, routines });
   assert.equal(mostUrgent(items).id, "t2", "what is running first");
-  assert.equal(summaryLine("RU", items, 2), "Осталось 4 дела на сегодня. Самое срочное — «Уроки». 2 решения ждут тебя.");
-  assert.equal(summaryLine("RU", items.map((x) => ({ ...x, done: true })), 0), "Все дела на сегодня сделаны. Решений в очереди нет.");
-  assert.equal(summaryLine("RU", [], null), "На сегодня у тебя ничего не запланировано.");
-  assert.equal(summaryLine("EN", items, 1), "4 things left for today. Most urgent: “Уроки”. 1 decision is waiting for you.");
+  assert.equal(mostUrgent(items.map((x) => ({ ...x, done: true }))), null);
 });
 
 test("greeting by time of day and name; never an email; plural forms", () => {
@@ -106,8 +117,7 @@ test("greeting by time of day and name; never an email; plural forms", () => {
   assert.equal(familyHour(new Date("2026-07-01T09:30:00Z")), 10, "BST");
 });
 
-test("week end and decisions helper", () => {
-  assert.equal(weekEnd("2026-11-26"), "2026-11-29"); assert.equal(weekEnd("2026-11-29"), "2026-11-29"); assert.equal(weekEnd("2026-11-30"), "2026-12-06");
+test("decisions helper", () => {
   assert.deepEqual(waitingDecisions({ can: { approve: false }, needs_decision: [{ id: "x" }] }, people, "RU"), [], "only someone who can decide sees the queue");
 });
 

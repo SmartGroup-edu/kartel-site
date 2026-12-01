@@ -158,11 +158,11 @@ test("bus 159 #1: section H2 is ink, ~22 px, below the burgundy H1; H3 sits belo
   assert.ok((css.match(/--foreground:/g) ?? []).length >= 4, "every theme defines the ink");
 });
 
-test("bus 159 #2: «Принцип недели» on Today is a card label, not an H2; Today's first H2 is a section", () => {
+test("bus 159 #2: «Принцип недели» on Today is a label, not an H2 (bus 182 G2: one line at the bottom)", () => {
   const k = comp("FamilyKodeks.tsx");
   const today = k.slice(k.indexOf("export function TodayPrinciple"), k.indexOf("export function", k.indexOf("export function TodayPrinciple") + 10));
-  assert.doesNotMatch(today, /<h[1-6]\b/, "no heading inside the principle card");
-  assert.match(today, /<p id="principle-h" className=\{`\$\{CARD_LABEL\} flex items-center gap-1\.5`\}><KodeksIcon size=\{16\} \/>\{t\.week\}<\/p>/);
+  assert.doesNotMatch(today, /<h[1-6]\b/, "no heading inside the principle line");
+  assert.match(today, /<span id="principle-h" className="font-medium text-\[var\(--foreground\)\]">\{t\.week\}:<\/span>/);
   assert.match(today, /<section aria-labelledby="principle-h"/, "the region keeps its name");
   assert.match(src("app/lib/family-ui.ts"), /export const CARD_LABEL = "text-\[14px\] font-medium text-\[var\(--muted\)\]";/);
 });
@@ -280,8 +280,10 @@ test("D8: a left rule means values (grey), private (червлень) or goals (
   assert.match(ui, /RULE_PRIVATE = "border-l-2 border-\[var\(--pillar-health\)\] pl-4"/);
   assert.match(comp("FamilyOs.tsx"), /data-reminders=\{id\} className=\{`mt-10 \$\{RULE_PRIVATE\}`\}/);
   const k = comp("FamilyKodeks.tsx");
-  assert.match(k, /data-principle-week=\{principle\.index\} className=\{`mt-8 flex gap-4 \$\{RULE_VALUES\}`\}/);
-  assert.match(k, /data-recognition="" className=\{`mt-10 \$\{RULE_VALUES\}`\}/);
+  // bus 182 G2: on «Сегодня» the principle is one line and recognition a card that opens from it — no left rule; the
+  // council's «Принцип недели» keeps the values rule. Today's documents card wears the private rule.
+  assert.match(k, /data-council-principle="" className=\{`mt-10 \$\{RULE_VALUES\}`\}/);
+  assert.match(comp("FamilyToday.tsx"), /data-today-docs="" className=\{`\$\{CARD\} border-l-2 border-l-\[var\(--pillar-health\)\]`\}/);
   assert.match(comp("FamilyHealth.tsx"), /border-l-2 border-\[var\(--pillar-health\)\]/);
   const notes = src("docs/family-os-design.md");
   assert.match(notes, /left rule/i); assert.match(notes, /values and principles/); assert.match(notes, /private and sensitive/);

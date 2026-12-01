@@ -65,7 +65,9 @@ test("wiring: the panel makes only the board's existing moves; no vote is invent
   assert.match(page, /board\?\.can\.approve && p && p\.ready && !p\.approved && p\.proposed > 0 \? await getPlan\(session, p\.date\) : null/, "/plan only for a parent while it waits");
   // Today points «Ждут решения» at «Решения» now (bus 171 residual 2)
   const today = readFileSync("app/components/FamilyToday.tsx", "utf8");
-  assert.equal((today.match(/href=\{`\$\{base\}\/council`\}/g) ?? []).length, 2);
+  // bus 182 G2: the summary strip's one link goes to «Решения» while decisions wait; the «Ждёт решения» card opens it too
+  assert.match(today, /const go = decisionsN > 0 \? \{ href: `\$\{base\}\/council`, label: t\.decisions \} : null;/);
+  assert.equal((today.match(/href=\{`\$\{base\}\/council`\}/g) ?? []).length, 1);
 });
 
 // bus 172 P3 QA (acceptor)

@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import Disclosure from "./Disclosure";
 import { CREST_MARKERS } from "../content/crest";
 import { H1, META } from "../lib/typeScale";
-import { BTN_PRIMARY, BTN_SECONDARY, CARD_LABEL, OS_H2, OS_H3, RULE_VALUES } from "../lib/family-ui";
+import { BTN_PRIMARY, BTN_SECONDARY, OS_H2, OS_H3, RULE_VALUES } from "../lib/family-ui";
 import { tx } from "../lib/typograph.mjs";
 import { sectionName } from "../lib/family-os-shell.mjs";
 import { kodeksText, kodeksElement } from "../lib/kodeks-text.mjs";
@@ -189,21 +189,19 @@ function KodeksEdit({ lang, body }: { lang: Lang; body: OsKodeksBody }) {
   );
 }
 
-/** Today: one line for everyone — the principle of the week and its practice, linked to the Кодекс.
- *  «Принцип недели» is the card's label, not a section heading (R0 25.11, bus 159): the first H2 after «Привет» is
- *  «Новые задачи». `link`: false on a child's «Мой день» (bus 172 P3) — their menu has no Кодекс, so the line is plain text. */
-export function TodayPrinciple({ lang, principle, link = true }: { lang: Lang; principle: OsPrinciple; link?: boolean }) {
+/** Today: one line for everyone — the principle of the week, linked to the Кодекс (bus 182 G2: one line at the bottom
+ *  of «Сегодня»; the practice of the day is on the Кодекс page). «Принцип недели» is a label, not a heading (R0 25.11,
+ *  bus 159). `link`: false on a child's «Мой день» (bus 172 P3) — their menu has no Кодекс, so the line is plain text.
+ *  `children`: what follows on the same line («Отметить хорошее»). */
+export function TodayPrinciple({ lang, principle, link = true, children }: { lang: Lang; principle: OsPrinciple; link?: boolean; children?: React.ReactNode }) {
   const t = tx(T, lang);
   return (
-    <section aria-labelledby="principle-h" data-principle-week={principle.index} className={`mt-8 flex gap-4 ${RULE_VALUES}`}>
-      <span className="mt-1"><CrestThumb element={principle.element} size={44} /></span>
-      <div className="min-w-0">
-        <p id="principle-h" className={`${CARD_LABEL} flex items-center gap-1.5`}><KodeksIcon size={16} />{t.week}</p>
-        <p className="mt-1 text-[17px] leading-snug text-[var(--foreground)]">
-          {link ? <Link prefetch={false} href={kodeksHref(lang, principle.index)} className="underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]">{ty(principle.principle, lang)}</Link> : ty(principle.principle, lang)}
-        </p>
-        <p className="mt-0.5 text-[14px] text-[var(--muted)]">{t.practice}: {ty(principle.practice, lang)}</p>
-      </div>
+    <section aria-labelledby="principle-h" data-principle-week={principle.index} className="mt-[11px] text-fos-sm text-[var(--text-secondary)]">
+      {/* inline, so «Отметить хорошее» follows on the same line; the opened form drops below as a block */}
+      <p className="inline"><span aria-hidden="true" className="mr-2 text-[var(--fos-accent-2)]">◆</span><span id="principle-h" className="font-medium text-[var(--foreground)]">{t.week}:</span>{" "}
+        {link ? <Link prefetch={false} href={kodeksHref(lang, principle.index)} className="inline-flex min-h-11 items-center underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)] min-[900px]:min-h-6">{ty(principle.principle, lang)}</Link> : ty(principle.principle, lang)}
+      </p>{" "}
+      {children}
     </section>
   );
 }
@@ -235,7 +233,7 @@ export function RecognitionList({ lang, items, headingId, heading, level = 3 }: 
 /** On Today, at most three of the week's recognitions; the full list is at the council. */
 export const TODAY_RECOGNITIONS = 3;
 
-/** Today: one button «Отметить хорошее» opens the form inline; the week as a short list (≤ 3) + a link to the council. */
+/** Today: «Отметить хорошее» opens the form; the week as a short list (≤ 3) + a link to the council. */
 export function TodayRecognition({ lang, people, meId, principles, current, items, councilLink = true }: {
   lang: Lang; people: OsPerson[]; meId: string; principles: { principle: string }[]; current: number; items: OsRecognition[];
   /** false on a child's «Мой день» (bus 172 P3 QA): their menu has no «Решения», where the full list lives */ councilLink?: boolean;
@@ -257,43 +255,50 @@ export function TodayRecognition({ lang, people, meId, principles, current, item
   };
   if (others.length === 0) return null;
   const shown = items.slice(-TODAY_RECOGNITIONS); // the service lists the week oldest first; Today shows the latest three
-  return (
-    <section aria-labelledby="rec-h" data-recognition="" className={`mt-10 ${RULE_VALUES}`}>
-      <h2 id="rec-h" className={`${OS_H2} flex items-center gap-2`}><KodeksIcon />{t.rec}</h2>
-      {!open ? (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button type="button" data-rec-open="" aria-expanded="false" aria-controls="rec-form" onClick={() => { setOpen(true); setStatus(""); }} className={BTN_SECONDARY}>{t.open}</button>
-          {status && <span role="status" aria-live="polite" className="text-[14px] text-[var(--muted)]">{status}</span>}
-        </div>
-      ) : (
-        <form id="rec-form" onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-2">
-          <p className="text-[15px] text-[var(--text-secondary)] sm:col-span-2">{t.recLead}</p>
-          <label className={label}>{t.to}
-            <select name="to_id" required className={field} defaultValue="" autoFocus>
-              <option value="" disabled>—</option>
-              {others.map((p) => <option key={p.id} value={p.id}>{lang === "EN" ? p.name_en : p.name_ru}</option>)}
-            </select>
-          </label>
-          <label className={label}>{t.which}
-            <select name="index" className={field} defaultValue={String(current)}>
-              {principles.map((p, i) => <option key={i} value={i}>{p.principle}</option>)}
-            </select>
-          </label>
-          <label className={`${label} sm:col-span-2`}>{t.text}
-            <textarea name="text" required maxLength={200} rows={2} onChange={(e) => setLen(e.target.value.length)} className={field} aria-describedby="rec-len" />
-            <span id="rec-len" className="mt-1 block text-right text-[14px] font-normal text-[var(--muted)]">{len}/200</span>
-          </label>
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <button type="submit" className={primary}>{t.send}</button>
-            <button type="button" onClick={() => { setOpen(false); setStatus(""); }} className={BTN_SECONDARY}>{t.cancel}</button>
-            <span role="status" aria-live="polite" className="text-[14px] text-[var(--muted)]">{status}</span>
-          </div>
-        </form>
-      )}
-      <div className="mt-6" data-rec-today="">
-        <RecognitionList lang={lang} items={shown} headingId="rec-week-h" heading={t.recWeek} />
-        {councilLink && items.length > 0 && <p className="mt-2"><Link prefetch={false} href={councilHref(lang)} data-rec-all="" className="inline-flex min-h-11 items-center text-[15px] underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]">{t.allAtCouncil}</Link></p>}
+  const form = (
+    <form id="rec-form" onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-2">
+      <p className="text-[15px] text-[var(--text-secondary)] sm:col-span-2">{t.recLead}</p>
+      <label className={label}>{t.to}
+        <select name="to_id" required className={field} defaultValue="" autoFocus>
+          <option value="" disabled>—</option>
+          {others.map((p) => <option key={p.id} value={p.id}>{lang === "EN" ? p.name_en : p.name_ru}</option>)}
+        </select>
+      </label>
+      <label className={label}>{t.which}
+        <select name="index" className={field} defaultValue={String(current)}>
+          {principles.map((p, i) => <option key={i} value={i}>{p.principle}</option>)}
+        </select>
+      </label>
+      <label className={`${label} sm:col-span-2`}>{t.text}
+        <textarea name="text" required maxLength={200} rows={2} onChange={(e) => setLen(e.target.value.length)} className={field} aria-describedby="rec-len" />
+        <span id="rec-len" className="mt-1 block text-right text-[14px] font-normal text-[var(--muted)]">{len}/200</span>
+      </label>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <button type="submit" className={primary}>{t.send}</button>
+        <button type="button" onClick={() => { setOpen(false); setStatus(""); }} className={BTN_SECONDARY}>{t.cancel}</button>
+        <span role="status" aria-live="polite" className="text-[14px] text-[var(--muted)]">{status}</span>
       </div>
+    </form>
+  );
+  const week = (
+    <div className="mt-6" data-rec-today="">
+      <RecognitionList lang={lang} items={shown} headingId="rec-week-h" heading={t.recWeek} />
+      {councilLink && items.length > 0 && <p className="mt-2"><Link prefetch={false} href={councilHref(lang)} data-rec-all="" className="inline-flex min-h-11 items-center text-[15px] underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]">{t.allAtCouncil}</Link></p>}
+    </div>
+  );
+  // bus 182 G2: it sits on the «Принцип недели» line. Closed, only «Отметить хорошее»; open, the form and the week's list.
+  return !open ? (
+    <span data-recognition="" className="inline-flex flex-wrap items-center gap-x-2 align-middle">
+      <span aria-hidden="true">·</span>
+      <button type="button" data-rec-open="" aria-expanded="false" aria-controls="rec-form" onClick={() => { setOpen(true); setStatus(""); }}
+        className="inline-flex min-h-11 items-center font-medium text-[var(--accent)] underline-offset-4 hover:underline min-[900px]:min-h-6">{t.open}</button>
+      {status && <span role="status" aria-live="polite" className="text-[var(--muted)]">{status}</span>}
+    </span>
+  ) : (
+    <section aria-labelledby="rec-h" data-recognition="" className="mt-2 rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] px-4 py-3.5 text-[var(--foreground)] shadow-[var(--fos-shadow)]">
+      <h2 id="rec-h" className={`${OS_H2} flex items-center gap-2`}><KodeksIcon />{t.rec}</h2>
+      {form}
+      {items.length > 0 && week}
     </section>
   );
 }

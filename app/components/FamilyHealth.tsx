@@ -1,6 +1,7 @@
 "use client";
 
-// Stage 3e-1 «Здоровье-лайт» on Today (plan §2.4 / §6.2; bus 86/109). Pillar: Здоровье = червлень (`--pillar-health`),
+// Stage 3e-1 «Здоровье-лайт» (plan §2.4 / §6.2; bus 86/109). bus 182 G2: on the person's own page («Моя страница»),
+// no longer on «Сегодня» — same features; the service answers /health and /evening for the caller only. Pillar: Здоровье = червлень (`--pillar-health`),
 // a thin rule only. Movement and sleep are ticked for oneself; the family sees ONE weekly number, and only once three
 // people tick. The evening question is opt-in and only its author reads it. No scores, no colours of judgement,
 // no medical advice, no sleep hours (still to be checked against NHS figures).
@@ -44,7 +45,7 @@ const btn = BTN_SECONDARY;
 const send = (method: "POST" | "PUT", path: string, body: unknown) =>
   fetch(`/api/family-os/${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin", cache: "no-store" }).catch(() => null);
 
-export default function FamilyHealth({ lang }: { lang: Lang }) {
+export default function FamilyHealth({ lang, onShown }: { lang: Lang; /** the page's «На этой странице» index adds «Здоровье» once loaded */ onShown?: (shown: boolean) => void }) {
   const [h, setH] = useState<Health | null>(null);
   const [ev, setEv] = useState<Evening | null>(null);
   const [draft, setDraft] = useState("");
@@ -56,6 +57,7 @@ export default function FamilyHealth({ lang }: { lang: Lang }) {
     }).catch(() => setEv(null));
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { onShown?.(Boolean(h)); }, [h, onShown]);
   const t = tx(T, lang);
   if (!h) return null;
 
@@ -65,7 +67,7 @@ export default function FamilyHealth({ lang }: { lang: Lang }) {
   const save = async () => { const r = await send("PUT", `evening/${h.today}`, { text: draft }); setMsg(r?.ok ? (draft.trim() ? t.saved : t.cleared) : t.error); load(); };
 
   return (
-    <section aria-labelledby="health-h" data-health="" className="mt-10 border-l-2 border-[var(--pillar-health)] pl-4">
+    <section id="health" aria-labelledby="health-h" data-health="" className="mt-12 scroll-mt-24 border-l-2 border-[var(--pillar-health)] pl-4">
       <h2 id="health-h" className={OS_H2}>{t.head}</h2>
       <p className={`${META} mt-2 max-w-[60ch]`}>{t.lead}</p>
       <p data-health-family="" className="mt-4 text-[17px] text-[var(--foreground)]">

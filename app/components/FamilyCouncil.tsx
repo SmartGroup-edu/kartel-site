@@ -437,21 +437,3 @@ function AddDecision({ t, date, people, lang }: { t: Dict; date: string; people:
   );
 }
 
-/** Today: my open council tasks (tick when done) and, on Sundays, the council line. */
-/** Today: my open council tasks as tick rows (ticked ones stay, struck through, until tomorrow) and, on Sundays, the council line. */
-export function TodayCouncil({ lang, tasks, sunday }: { lang: Lang; tasks: { id: string; title: string; due_date: string }[]; sunday: boolean }) {
-  const L = tx({ EN: { head: "From the council", today: "Family council today at 19:00", open: "Open the council", due: "by" },
-    RU: { head: "С семейного совета", today: "Сегодня в 19:00 — семейный совет", open: "Открыть совет", due: "до" } }, lang);
-  if (!sunday && tasks.length === 0) return null;
-  return (
-    <section aria-labelledby="council-today-h" data-today-council="" className="mt-10">
-      <h2 id="council-today-h" className={OS_H2}>{L.head}</h2>
-      {sunday && <p className="mt-2 flex flex-wrap items-center gap-x-3 text-[16px] text-[var(--foreground)]">{L.today} <Link prefetch={false} href={`/${lang === "EN" ? "en" : "ru"}/family/os/council`} className="inline-flex min-h-11 items-center underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]">{L.open}</Link></p>}
-      {tasks.length > 0 && (
-        <ul className="mt-2 divide-y divide-[var(--border)] border-y border-[var(--border)]">
-          {tasks.map((x) => <TaskTick key={x.id} lang={lang} task={{ ...x, done: false }} canTick meta={`${L.due} ${fmtFamilyDate(x.due_date, lang)}`} />)}
-        </ul>
-      )}
-    </section>
-  );
-}

@@ -945,7 +945,7 @@ export function TodayBoard({ lang, data, board, me, only, people: known }: { lan
           <ul className="mt-2 grid gap-3">
             {data.new.map((x) => (
               <li key={x.id} data-new-task="" className="rounded-lg border border-[var(--border)] p-3.5">
-                <p className="text-[16px] font-semibold text-[var(--foreground)]"><Tag task={x} t={t} />{ty(x.title, lang)}</p>
+                <p className="text-[16px] font-medium text-[var(--foreground)]"><Tag task={x} t={t} />{ty(x.title, lang)}</p>
                 {[whenText(x, t), withText(x, me?.id ?? null, c)].filter(Boolean).length > 0 && <p className="mt-0.5 text-[14px] text-[var(--muted)]">{[whenText(x, t), withText(x, me?.id ?? null, c)].filter(Boolean).join(" · ")}</p>}
                 {cant === x.id ? <Decline c={c} task={x} onCancel={() => setCant(null)} /> : (
                   <div className="mt-3 grid grid-cols-2 gap-2"><AcceptButton c={c} task={x} /><button type="button" className={btn} onClick={() => setCant(x.id)}>{t.cant}</button></div>

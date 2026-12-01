@@ -7,6 +7,7 @@
  * thumbnails of ID pages anywhere).
  */
 import FamilyBody from "./FamilyBody";
+import FamilyHealth from "./FamilyHealth";
 import FamilyAdultConfirm from "./FamilyAdultConfirm";
 import { checkEnded } from "../lib/family-ended";
 import Disclosure from "./Disclosure";
@@ -39,7 +40,7 @@ const T = {
     scope: { routines: "routines", health: "health", education: "school", documents: "documents" },
     routinesPrivate: "An adult's routines are visible to that person only.", routinesNoAccess: "This child's routines are visible to their parents and to people given access.",
     retype: "Change type", retypeSave: "Save type", retyped: "Type changed.",
-    jump: "On this page", goals: "Goals", body: "Weight and food", letters: "Emails and pauses", phone: "Phone calendar", signin: "Sign-in", notes: "Health and school",
+    jump: "On this page", goals: "Goals", health: "Health", body: "Weight and food", letters: "Emails and pauses", phone: "Phone calendar", signin: "Sign-in", notes: "Health and school",
   },
   RU: {
     back: "Люди", born: "Дата рождения", age: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "год" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "года" : "лет"}`, adult: "Взрослый", child: "Ребёнок", parents: "Родители", relatives: "С доступом",
@@ -53,7 +54,7 @@ const T = {
     scope: { routines: "распорядок", health: "здоровье", education: "учёба", documents: "документы" },
     routinesPrivate: "Распорядок взрослого видит только он сам.", routinesNoAccess: "Распорядок этого ребёнка видят родители и те, кому дали доступ.",
     retype: "Изменить тип", retypeSave: "Сохранить тип", retyped: "Тип изменён.",
-    jump: "На этой странице", goals: "Цели", body: "Вес и питание", letters: "Письма и паузы", phone: "Календарь в телефоне", signin: "Вход", notes: "Здоровье и учёба",
+    jump: "На этой странице", goals: "Цели", health: "Здоровье", body: "Вес и питание", letters: "Письма и паузы", phone: "Календарь в телефоне", signin: "Вход", notes: "Здоровье и учёба",
   },
 } as const;
 type Dict = (typeof T)[Lang];
@@ -83,8 +84,12 @@ export default function FamilyOsPerson({ passkeys = null, lang, state, profile, 
   // the section has loaded (QA-158 N4), between goals and letters — so the index never names it to anyone else.
   const goalsShown = Boolean(goals && (goals.can.write || goals.goals.length > 0));
   const [bodyShown, setBodyShown] = useState(false);
+  // bus 182 G2: «Здоровье» and «Вечерний вопрос» moved here from «Сегодня» — the person's own page only (child or adult).
+  const own = "me" in state && state.me?.id === p.id;
+  const [healthShown, setHealthShown] = useState(false);
   const jump: [string, string][] = [["#routines", t.routines],
     ...(goalsShown ? [["#goals", t.goals] as [string, string]] : []),
+    ...(healthShown ? [["#health", t.health] as [string, string]] : []),
     ...(bodyShown ? [["#body", t.body] as [string, string]] : []),
     ...(prefs && pauses ? [["#letters", t.letters] as [string, string]] : []),
     ...(ics ? [["#phone-calendar", t.phone] as [string, string]] : []),
@@ -130,6 +135,7 @@ export default function FamilyOsPerson({ passkeys = null, lang, state, profile, 
           </section>
 
           {goals && <FamilyGoals lang={lang} personId={p.id} data={goals} />}
+          {own && <FamilyHealth lang={lang} onShown={setHealthShown} />}
           {/* 3e-2: the person's own weight and calories — own page, adults only (the service refuses anyone under 18). */}
           {"me" in state && state.me?.id === p.id && p.kind === "adult" && <FamilyBody lang={lang} onShown={setBodyShown} />}
 

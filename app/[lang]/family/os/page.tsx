@@ -82,15 +82,14 @@ export default async function FamilyOsTodayPage({ params }: { params: Promise<{ 
       </div>
     );
   }
-  const model = todayModel({ lang: L, me, admin: state.admin, people: state.people, myBoard, routines, board, calendar, reminders, hour, today: now.toISOString().slice(0, 10) }) as TodayModel;
-  const day = model.today;
+  const model = todayModel({ lang: L, me, admin: state.admin, people: state.people, myBoard, routines, board, calendar, hour, today: now.toISOString().slice(0, 10) }) as TodayModel;
   return (
     <>
     {onboarding && <FamilyOnboarding lang={L} me={{ id: me.id, name: L === "EN" ? me.name_en : me.name_ru, kind: me.kind }}
       passkeys={{ on: familyEnv.passkeysOn(), canAdd: canRegister(session) }} />}
     <FamilyToday lang={L} model={model} dateLine={dateLine} myBoard={myBoard} board={board} people={state.people} meId={me.id}
       principle={principle} recognitions={recognitions?.recognitions ?? null} principles={kodeks?.current?.body.principles ?? null}
-      reminders={reminders} familyReminders={family} sunday={new Date(`${day}T12:00:00Z`).getUTCDay() === 0} />
+      reminders={reminders} familyReminders={family} />
     </>
   );
 }
