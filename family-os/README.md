@@ -212,7 +212,7 @@ only).
 4. **Code:** `git archive <head>` of `server.mjs store.mjs push.mjs notify.mjs pult.mjs passkeys.mjs runner.mjs schema.sql
    roles.sql Dockerfile compose.yaml` → over ssh → `install -o root -m 644`; compare sha256 with the commit. Mail relay:
    `relay/server.mjs` → `/opt/kartel-mail-relay/server.mjs` the same way.
-5. **Schema before the service:** `psql` as the owner, `ON_ERROR_STOP=1`, `schema.sql` (7 tables, 6 indexes, 2 triggers;
+5. **Schema before the service:** `psql` as the owner, `ON_ERROR_STOP=1`, `schema.sql` (7 tables, 7 indexes, 2 triggers;
    additive). The service applies `roles.sql` at start.
 6. **Start:** `docker compose … up -d --build os`; mail relay: `cd /opt/kartel-mail-relay && sudo docker compose up -d --build`.
 7. **Health:** `/healthz` ok; the log shows «requests run as kfo_app», `[os] push on (key …)`, **`[os] pult on (relay key
