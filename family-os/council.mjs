@@ -103,24 +103,51 @@ export function fold(line) {
   return out.join("\r\n ");
 }
 
+/** The first date ≥ dtstart on which a rule fires (RFC 5545: DTSTART must be an occurrence, else clients add it as one). */
+export function firstOccurrence(rule, dtstart, horizon = 400) {
+  for (let i = 0; i < horizon; i++) { const d = addDays(dtstart, i); if (occursOn(rule, dtstart, d)) return d; }
+  return null;
+}
+
 /**
  * One person's feed: their routines (as RRULEs), their rotation turns (next 30 days, single events),
  * the weekly council, family events and the birthdays they may see. Times are Europe/London wall time.
+ * bus 183 U4: a schedule item («Устав дня», a routine with a pillar) carries its end time (DTEND), its pillar
+ * (CATEGORIES) and, for the person's paused days («День без ритма»), EXDATEs; `tasks` are the person's own tasks of
+ * approved plans (already filtered and decrypted by the caller), as single events.
  */
-export function buildIcs({ today, stamp, calName, routines, rotations, personId, events, birthdayPeople, nameOf, labels }) {
-  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//KARTEL//Family OS//RU", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${esc(calName)}`, "X-WR-TIMEZONE:Europe/London", ...VTIMEZONE_LONDON];
-  const ev = (uid, start, time, summary, extra = []) => {
+export function buildIcs({ today, stamp, calName, routines, rotations, personId, events, birthdayPeople, nameOf, labels, tasks = [], pausedDates = [] }) {
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//KARTEL//Family OS//RU", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${esc(calName)}`, "X-WR-TIMEZONE:Europe/London",
+    // A hint to clients that honour it (Apple, Outlook). Google ignores it and refreshes subscribed feeds on its own
+    // schedule (every few hours); the instant reminders are the screen notifications (U3).
+    "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H", ...VTIMEZONE_LONDON];
+  const ev = (uid, start, time, summary, extra = [], { until = null, minutes = 30 } = {}) => {
     L.push("BEGIN:VEVENT", `UID:${uid}@family.kartel.org.uk`, `DTSTAMP:${stamp}`);
-    if (time) { L.push(`DTSTART;TZID=Europe/London:${ymd(start)}T${hm(time)}`, "DURATION:PT30M"); }
-    else { L.push(`DTSTART;VALUE=DATE:${ymd(start)}`, `DTEND;VALUE=DATE:${ymd(addDays(start, 1))}`); }
+    if (time) L.push(`DTSTART;TZID=Europe/London:${ymd(start)}T${hm(time)}`, until && until > time ? `DTEND;TZID=Europe/London:${ymd(start)}T${hm(until)}` : `DURATION:PT${minutes}M`);
+    else L.push(`DTSTART;VALUE=DATE:${ymd(start)}`, `DTEND;VALUE=DATE:${ymd(addDays(start, 1))}`);
     L.push(`SUMMARY:${esc(summary)}`, ...extra, "END:VEVENT");
   };
-  for (const r of routines) ev(`routine-${r.id}`, r.dtstart, r.at_time, r.title, [`RRULE:${r.rrule}`]);
+  const pillarOf = (p) => (p && labels.pillars?.[p]) || null;
+  for (const r of routines) {
+    const rule = parseRule(r.rrule), first = rule ? firstOccurrence(rule, r.dtstart) : r.dtstart;
+    if (!first) continue;
+    const p = pillarOf(r.pillar), training = r.pillar === "strength" && Boolean(r.until_time);
+    const ex = rule ? pausedDates.filter((d) => d >= first && occursOn(rule, r.dtstart, d))
+      .map((d) => (r.at_time ? `EXDATE;TZID=Europe/London:${ymd(d)}T${hm(r.at_time)}` : `EXDATE;VALUE=DATE:${ymd(d)}`)) : [];
+    const info = p ? [`CATEGORIES:${esc(p)}`, `DESCRIPTION:${esc([labels.ustav, p, training ? labels.training : null].filter(Boolean).join(" · "))}`] : [];
+    ev(`routine-${r.id}`, first, r.at_time, r.title, [`RRULE:${r.rrule}`, ...ex, ...info], { until: r.until_time ?? null });
+  }
   for (const x of rotations) for (let i = 0; i <= 30; i++) { const d = addDays(today, i); if (rotationAssignee(x, d) === personId) ev(`rotation-${x.id}-${ymd(d)}`, d, x.at_time, x.title); }
   ev("council", councilDate(today), COUNCIL_TIME, labels.council, ["RRULE:FREQ=WEEKLY;BYDAY=SU"]);
   for (const e of events) ev(`event-${e.id}`, e.on_date, e.at_time, e.title);
   // Birthdays start on their next date, never on the birth date: the feed carries no birth year (bus 81).
   for (const p of birthdayPeople) { const d = nextBirthday(p.md, today); if (d) ev(`birthday-${p.id}`, d, null, `${labels.birthday}: ${nameOf(p)}`, ["RRULE:FREQ=YEARLY"]); }
+  // The approved plan: the person's own tasks, one event each. A task without a time is a whole-day item («после школы»).
+  for (const t of tasks) {
+    const p = pillarOf(t.pillar);
+    const desc = [labels.plan, p, !t.due_time && t.when_slot ? labels.slots?.[t.when_slot] : null, t.done ? labels.done : null].filter(Boolean).join(" · ");
+    ev(`task-${t.id}`, t.plan_date, t.due_time ?? null, t.title, [...(p ? [`CATEGORIES:${esc(p)}`] : []), `DESCRIPTION:${esc(desc)}`], { minutes: t.estimate_min ?? 30 });
+  }
   L.push("END:VCALENDAR");
   return L.map(fold).join("\r\n") + "\r\n";
 }

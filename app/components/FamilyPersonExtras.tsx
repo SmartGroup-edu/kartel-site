@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Person page blocks for Stage 3b (bus 79): goals, health and education notes, the phone-calendar link.
+ * Person page blocks for Stage 3b (bus 79): goals, health and education notes, the calendar link (bus 183 U4: «Google Календарь»).
  * The service decides what is visible; these components only show what they were given.
  * - Goals: only the owner adds, checks in or shares (a child's goals are only what the child entered).
  * - Notes: encrypted and logged by the service; no AI touches them.
@@ -12,8 +12,9 @@ import { useRouter } from "next/navigation";
 import Disclosure from "./Disclosure";
 import { fmtFamilyDate } from "../lib/family-docs.mjs";
 import type { OsGoals, OsGoal, OsNotes, OsIcs } from "../lib/family-os";
-import { BTN_PRIMARY, BTN_SECONDARY, CARD_LABEL, OS_H2, RULE_GOALS } from "../lib/family-ui";
+import { BTN_PRIMARY, BTN_SECONDARY, CARD_LABEL, OS_H2, OS_H3, RULE_GOALS } from "../lib/family-ui";
 import { tx } from "../lib/typograph.mjs";
+import { icsLinks } from "../lib/family-ics.mjs";
 
 type Lang = "EN" | "RU";
 const T = {
@@ -25,8 +26,6 @@ const T = {
     checked: "На этой неделе отмечено", done: "Достигнуто", markDone: "Цель достигнута", reopen: "Вернуть в работу", archive: "Убрать", last: "Последние недели",
     notes: "Здоровье и учёба", noNotes: "Записей пока нет.", addNote: "Добавить запись", kind: "Раздел", kinds: { health: "Здоровье", education: "Учёба" } as Record<string, string>, title: "Заголовок", body: "Текст",
     notesHint: "Записи зашифрованы, каждое чтение записывается в журнал.",
-    phone: "Календарь в телефоне", phoneHint: "Распорядок, совет, события и дни рождения — в календаре телефона. Ссылку не пересылай: по ней календарь видит любой.",
-    make: "Создать ссылку", remake: "Сменить ссылку", off: "Отключить", active: "Ссылка действует с", none: "Ссылки нет.", once: "Скопируй сейчас — второй раз ссылку не покажем:", copy: "Копировать", copied: "Скопировано.",
     saved: "Сохранено.", error: "Не удалось сохранить — попробуй ещё раз.",
     woop: "План WOOP (необязательно)", woopHint: "Видишь только ты.", woopKeys: { wish: "Мечта", outcome: "Лучший результат", obstacle: "Главное препятствие", plan: "План «если — то»" } as Record<string, string>,
     woopPlaceholder: { wish: "Чего я хочу", outcome: "Как будет, когда получится", obstacle: "Что во мне может помешать", plan: "Если …, то я …" } as Record<string, string>, woopEdit: "Изменить план", woopSave: "Сохранить план",
@@ -39,8 +38,6 @@ const T = {
     checked: "Checked in this week", done: "Reached", markDone: "Goal reached", reopen: "Back to in progress", archive: "Remove", last: "Recent weeks",
     notes: "Health and school", noNotes: "No notes yet.", addNote: "Add a note", kind: "Section", kinds: { health: "Health", education: "School" } as Record<string, string>, title: "Title", body: "Text",
     notesHint: "Notes are encrypted; every read is logged.",
-    phone: "Calendar on your phone", phoneHint: "Routines, the council, events and birthdays in your phone's calendar. Do not forward the link: anyone with it sees the calendar.",
-    make: "Create a link", remake: "Change the link", off: "Switch off", active: "Link active since", none: "No link.", once: "Copy it now — it will not be shown again:", copy: "Copy", copied: "Copied.",
     saved: "Saved.", error: "Could not save — please try again.",
     woop: "WOOP plan (optional)", woopHint: "Only you can see it.", woopKeys: { wish: "Wish", outcome: "Best outcome", obstacle: "Main obstacle", plan: "If–then plan" } as Record<string, string>,
     woopPlaceholder: { wish: "What I want", outcome: "How it will be when it works", obstacle: "What in me may get in the way", plan: "If …, then I …" } as Record<string, string>, woopEdit: "Change the plan", woopSave: "Save the plan",
@@ -223,35 +220,127 @@ export function FamilyNotes({ lang, personId, data }: { lang: Lang; personId: st
   );
 }
 
+/**
+ * bus 183 U4 «Подключить Google Календарь» (mockup view «Уведомления и календарь», card 2): the person's own feed — the
+ * weekly «Устав дня», trainings and classes, the approved plan — by subscribing to their personal link (no access to
+ * anyone's Google account; direct Google sync is a later step). The link is shown once; Google gets it by
+ * calendar.google.com/calendar/render?cid=webcal://…, Apple by the webcal:// link itself. Google refreshes subscribed
+ * calendars every few hours, so the instant reminders stay the screen notifications (U3, the card above).
+ */
+const ICS_T = {
+  RU: {
+    head: "Google Календарь",
+    phoneHint: "Распорядок, тренировки, занятия и утверждённый план — в твоём Google Календаре или Календаре Apple.",
+    connect: "Подключить Google Календарь", connecting: "Готовлю ссылку…",
+    ready: "Ссылка готова. Скопируй её сейчас — второй раз мы её не покажем.",
+    google: "Открыть в Google Календаре", apple: "Добавить в Календарь Apple", copy: "Копировать ссылку", copied: "Скопировано.",
+    account: "Календарь добавится в Google-аккаунт, открытый сейчас в браузере. У каждого в семье свой аккаунт — подключай в своём.",
+    active: (d: string) => `Подключено: ссылка действует с ${d}.`,
+    activeHint: "Ссылку показываем один раз. Для ещё одного устройства или если ссылка потерялась — сделай новую: старая перестанет работать везде.",
+    remake: "Новая ссылка", off: "Отключить", offDone: "Ссылка отключена — календарь больше не обновляется.", error: "Не получилось — попробуй ещё раз.",
+    privacy: "Ссылку не пересылай: по ней твой календарь видит любой.",
+    refresh: "Google обновляет такой календарь раз в несколько часов; мгновенные напоминания — уведомления на экран.",
+    what: "Что попадает в календарь",
+    whatList: ["распорядок недели — подъём, школа или работа, еда, отбой (в дни «без ритма» его нет);", "тренировки и занятия — с началом и концом;", "утверждённый план дня — твои задачи за неделю назад и на неделю вперёд; завтрашний — когда его утвердит мама или папа;", "семейный совет, события семьи, дни рождения."],
+    never: "Здоровье, заметки, документы и задачи других членов семьи в календарь не попадают.",
+    how: "Как подключить",
+    steps: [
+      { head: "Google — на компьютере", items: ["Нажми «Подключить Google Календарь», затем «Открыть в Google Календаре» и подтверди «Добавить».", "Или вручную: calendar.google.com → слева «Другие календари» → «+» → «Добавить по URL» → вставь ссылку → «Добавить календарь»."] },
+      { head: "Google — на телефоне (Android и iPhone)", items: ["В приложении Google Календарь добавить календарь по ссылке нельзя. Подключи его один раз на компьютере тем же Google-аккаунтом — или открой calendar.google.com в браузере телефона в режиме «Версия для ПК» и сделай шаги выше.", "Android: Google Календарь → меню → «Настройки» → «KARTEL · Семья» → включи «Синхронизация».", "iPhone: календарь появится в приложении Google Календарь сам."] },
+      { head: "Календарь Apple — iPhone, iPad, Mac", items: ["На этом устройстве нажми «Добавить в Календарь Apple» и подтверди подписку.", "Или вручную на iPhone: «Настройки» → «Календарь» (в iOS 18 — «Приложения» → «Календарь») → «Учётные записи» → «Добавить учётную запись» → «Другое» → «Подписной календарь» → вставь ссылку.", "На Mac: программа «Календарь» → «Файл» → «Новая подписка на календарь» → вставь ссылку."] },
+    ],
+  },
+  EN: {
+    head: "Google Calendar",
+    phoneHint: "Your routine, training, classes and the approved plan — in your Google Calendar or Apple Calendar.",
+    connect: "Connect Google Calendar", connecting: "Making the link…",
+    ready: "The link is ready. Copy it now — it will not be shown again.",
+    google: "Open in Google Calendar", apple: "Add to Apple Calendar", copy: "Copy the link", copied: "Copied.",
+    account: "The calendar is added to the Google account open in this browser now. Everyone in the family has their own — connect it in yours.",
+    active: (d: string) => `Connected: the link is active since ${d}.`,
+    activeHint: "The link is shown only once. For another device, or if it is lost, make a new one: the old one stops working everywhere.",
+    remake: "New link", off: "Switch off", offDone: "The link is switched off — the calendar no longer updates.", error: "Could not do that — please try again.",
+    privacy: "Do not forward the link: anyone with it can see your calendar.",
+    refresh: "Google refreshes such a calendar every few hours; the instant reminders are the on-screen notifications.",
+    what: "What goes into the calendar",
+    whatList: ["your weekly routine — getting up, school or work, meals, lights out (not on «no rhythm» days);", "training and classes — with their start and end;", "the approved plan for the day — your tasks from a week back to a week ahead; tomorrow's once mum or dad approves it;", "the family council, family events, birthdays."],
+    never: "Health, notes, documents and other family members' tasks never go into the calendar.",
+    how: "How to connect",
+    steps: [
+      { head: "Google — on a computer", items: ["Press «Connect Google Calendar», then «Open in Google Calendar» and confirm «Add».", "Or by hand: calendar.google.com → «Other calendars» on the left → «+» → «From URL» → paste the link → «Add calendar»."] },
+      { head: "Google — on a phone (Android and iPhone)", items: ["The Google Calendar app cannot add a calendar from a link. Connect it once on a computer with the same Google account — or open calendar.google.com in the phone's browser as «Desktop site» and follow the steps above.", "Android: Google Calendar → menu → «Settings» → «KARTEL · Семья» → turn on «Sync».", "iPhone: the calendar appears in the Google Calendar app by itself."] },
+      { head: "Apple Calendar — iPhone, iPad, Mac", items: ["On this device press «Add to Apple Calendar» and confirm the subscription.", "Or by hand on iPhone: «Settings» → «Calendar» (on iOS 18: «Apps» → «Calendar») → «Accounts» → «Add Account» → «Other» → «Add Subscribed Calendar» → paste the link.", "On a Mac: «Calendar» → «File» → «New Calendar Subscription» → paste the link."] },
+    ],
+  },
+} as const;
+const ICS_TEXT = "text-fos-body text-[var(--foreground)]";
+const ICS_SUB = "text-fos-sm text-[var(--text-secondary)]";
+
 export function FamilyIcs({ lang, personId, data }: { lang: Lang; personId: string; data: OsIcs }) {
-  const t = tx(T, lang);
+  const t = tx(ICS_T, lang);
   const router = useRouter();
   const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const make = async () => {
+    if (busy) return;
+    setBusy(true); setMsg("");
     const r = await send("POST", `people/${personId}/ics`);
+    setBusy(false);
     if (!r?.ok) return setMsg(t.error);
     const { token } = (await r.json()) as { token: string };
-    setUrl(`${location.origin}/api/family-ics/${token}.ics`); setMsg(""); router.refresh();
+    setUrl(`${location.origin}/api/family-ics/${token}.ics`); router.refresh();
   };
-  const off = async () => { const r = await send("DELETE", `people/${personId}/ics`); setUrl(null); setMsg(r?.ok ? t.saved : t.error); if (r?.ok) router.refresh(); };
+  const off = async () => { setBusy(true); const r = await send("DELETE", `people/${personId}/ics`); setBusy(false); setUrl(null); setMsg(r?.ok ? t.offDone : t.error); if (r?.ok) router.refresh(); };
+  const links = url ? icsLinks(url) : null;
+  // Actions are secondary buttons (family-ui D3: the filled primary is a form's submit only).
   return (
     <section id="phone-calendar" aria-labelledby="ics-h" data-ics="" className="mt-12 scroll-mt-24">
-      <h2 id="ics-h" className={OS_H2}>{t.phone}</h2>
-      <p className="mt-2 max-w-[60ch] text-[15px] text-[var(--text-secondary)]">{t.phoneHint}</p>
-      {data.active && data.created_at ? <p className="mt-2 text-[14px] text-[var(--muted)]" suppressHydrationWarning>{t.active} {fmtFamilyDate(String(data.created_at).slice(0, 10), lang)}</p> : null}
-      {url && (
+      <h2 id="ics-h" className={OS_H2}>{t.head}</h2>
+      <p className={`${ICS_SUB} mt-2 max-w-[60ch]`}>{t.phoneHint}</p>
+
+      {links ? (
         <div data-ics-url="" className="mt-3 rounded-md border border-[var(--accent)] p-3">
-          <p className="text-[15px] text-[var(--foreground)]">{t.once}</p>
-          <p className="mt-1 break-all font-mono text-[14px] text-[var(--foreground)]">{url}</p>
-          <button type="button" className={`${btn} mt-2`} onClick={async () => { await navigator.clipboard.writeText(url).catch(() => {}); setMsg(t.copied); }}>{t.copy}</button>
+          <p className={ICS_TEXT}>{t.ready}</p>
+          <p className="mt-1 break-all font-mono text-fos-sm text-[var(--foreground)]">{url}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <a data-ics-google="" href={links.google} target="_blank" rel="noopener noreferrer" className={btn}>{t.google}</a>
+            <a data-ics-apple="" href={links.webcal} className={btn}>{t.apple}</a>
+            <button type="button" className={btn} onClick={async () => { await navigator.clipboard.writeText(url!).catch(() => {}); setMsg(t.copied); }}>{t.copy}</button>
+          </div>
+          <p className={`${ICS_SUB} mt-2`}>{t.account}</p>
+        </div>
+      ) : data.active ? (
+        <div data-ics-state="active" className="mt-3">
+          {data.created_at && <p className={ICS_TEXT} suppressHydrationWarning>{t.active(fmtFamilyDate(String(data.created_at).slice(0, 10), lang))}</p>}
+          <p className={`${ICS_SUB} mt-1 max-w-[60ch]`}>{t.activeHint}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className={btn} onClick={make}>{t.remake}</button>
+            <button type="button" className={btn} disabled={busy} onClick={off}>{t.off}</button>
+          </div>
+        </div>
+      ) : (
+        <div data-ics-state="none" className="mt-3">
+          <button type="button" className={btn} onClick={make}>{busy ? t.connecting : t.connect}</button>
         </div>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={btn} onClick={make}>{data.active ? t.remake : t.make}</button>
-        {data.active && <button type="button" className={btn} onClick={off}>{t.off}</button>}
-      </div>
-      {msg && <p role="status" aria-live="polite" className="mt-2 text-[14px] text-[var(--muted)]">{msg}</p>}
+      {links && <div className="mt-2"><button type="button" className={btn} disabled={busy} onClick={off}>{t.off}</button></div>}
+      {msg && <p role="status" aria-live="polite" className={`${ICS_SUB} mt-2`}>{msg}</p>}
+      <p className={`${ICS_SUB} mt-3 max-w-[60ch]`}>{t.privacy}</p>
+      <p data-ics-refresh="" className={`${ICS_SUB} mt-1 max-w-[60ch]`}>{t.refresh}</p>
+
+      <Disclosure summary={t.how} className="mt-4">
+        {t.steps.map((g) => (
+          <div key={g.head} data-ics-steps="" className="mt-2">
+            <h3 className={OS_H3}>{g.head}</h3>
+            <ol className={`${ICS_TEXT} mt-1 list-decimal space-y-1 pl-5`}>{g.items.map((s) => <li key={s}>{s}</li>)}</ol>
+          </div>
+        ))}
+      </Disclosure>
+      <Disclosure summary={t.what} className="mt-3">
+        <ul className={`${ICS_TEXT} mt-2 list-disc space-y-0.5 pl-5`}>{t.whatList.map((s) => <li key={s}>{s}</li>)}</ul>
+        <p className={`${ICS_SUB} mt-1`}>{t.never}</p>
+      </Disclosure>
     </section>
   );
 }
