@@ -196,11 +196,11 @@ function KodeksEdit({ lang, body }: { lang: Lang; body: OsKodeksBody }) {
 export function TodayPrinciple({ lang, principle, link = true, children }: { lang: Lang; principle: OsPrinciple; link?: boolean; children?: React.ReactNode }) {
   const t = tx(T, lang);
   return (
-    <section aria-labelledby="principle-h" data-principle-week={principle.index} className="mt-[11px] flex flex-wrap items-center gap-x-2 text-fos-sm text-[var(--text-secondary)]">
-      <span aria-hidden="true" className="text-[var(--fos-accent-2)]">◆</span>
-      <p className="min-w-0"><span id="principle-h" className="font-medium text-[var(--foreground)]">{t.week}:</span>{" "}
+    <section aria-labelledby="principle-h" data-principle-week={principle.index} className="mt-[11px] text-fos-sm text-[var(--text-secondary)]">
+      {/* inline, so «Отметить хорошее» follows on the same line; the opened form drops below as a block */}
+      <p className="inline"><span aria-hidden="true" className="mr-2 text-[var(--fos-accent-2)]">◆</span><span id="principle-h" className="font-medium text-[var(--foreground)]">{t.week}:</span>{" "}
         {link ? <Link prefetch={false} href={kodeksHref(lang, principle.index)} className="inline-flex min-h-11 items-center underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)] min-[900px]:min-h-6">{ty(principle.principle, lang)}</Link> : ty(principle.principle, lang)}
-      </p>
+      </p>{" "}
       {children}
     </section>
   );
@@ -288,14 +288,14 @@ export function TodayRecognition({ lang, people, meId, principles, current, item
   );
   // bus 182 G2: it sits on the «Принцип недели» line. Closed, only «Отметить хорошее»; open, the form and the week's list.
   return !open ? (
-    <span data-recognition="" className="inline-flex flex-wrap items-center gap-x-2">
+    <span data-recognition="" className="inline-flex flex-wrap items-center gap-x-2 align-middle">
       <span aria-hidden="true">·</span>
       <button type="button" data-rec-open="" aria-expanded="false" aria-controls="rec-form" onClick={() => { setOpen(true); setStatus(""); }}
         className="inline-flex min-h-11 items-center font-medium text-[var(--accent)] underline-offset-4 hover:underline min-[900px]:min-h-6">{t.open}</button>
       {status && <span role="status" aria-live="polite" className="text-[var(--muted)]">{status}</span>}
     </span>
   ) : (
-    <section aria-labelledby="rec-h" data-recognition="" className="mt-2 basis-full rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] px-4 py-3.5 text-[var(--foreground)] shadow-[var(--fos-shadow)]">
+    <section aria-labelledby="rec-h" data-recognition="" className="mt-2 rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] px-4 py-3.5 text-[var(--foreground)] shadow-[var(--fos-shadow)]">
       <h2 id="rec-h" className={`${OS_H2} flex items-center gap-2`}><KodeksIcon />{t.rec}</h2>
       {form}
       {items.length > 0 && week}

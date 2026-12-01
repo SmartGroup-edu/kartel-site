@@ -11,7 +11,7 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowRight, Cake } from "lucide-react";
 import { mostUrgent } from "../lib/family-today.mjs";
 import { avatars as avatarsOf } from "../lib/family-avatars.mjs";
@@ -86,7 +86,8 @@ const SUB = "truncate text-fos-cap text-[var(--text-secondary)]";
 const ADD = "mt-2 flex min-h-11 w-full items-center gap-2 rounded-[10px] border border-dashed border-[var(--fos-control)] px-2.5 text-fos-sm text-[var(--text-secondary)] hover:border-[var(--fos-accent-2)] hover:text-[var(--foreground)]";
 const PILL = { g: "bg-[var(--ok-soft)] text-[var(--ok)]", a: "bg-[var(--warn-soft)] text-[var(--fos-amber)]", b: "bg-[var(--fos-blue-soft)] text-[var(--fos-blue)]" };
 const pill = (tone: keyof typeof PILL) => `whitespace-nowrap rounded-full px-2.5 py-0.5 text-fos-cap font-medium ${PILL[tone]}`;
-const field = "block min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 text-[16px] text-[var(--foreground)]";
+// 16 px (1rem) in a field: iOS zooms the page on focus below that. Written as 1rem so the G1 size map leaves it alone.
+const field = "block min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 text-[1rem] text-[var(--foreground)]";
 
 function Ring({ done, total, label }: { done: number; total: number; label: string }) {
   const C = 100.5, off = C - C * (total ? done / total : 0);
@@ -146,7 +147,6 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
   const [err, setErr] = useState("");
   const [adding, setAdding] = useState(false);
   const [addMsg, setAddMsg] = useState("");
-  const addRef = useRef<HTMLInputElement>(null);
   const items = model.items.map((x) => (x.key in over ? { ...x, done: over[x.key] } : x));
   const done = items.filter((x) => x.done).length;
 
@@ -169,7 +169,8 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
 
   // bus 182 G2: a parent adds a task for themselves to today's plan (the board's own route) and takes it at once; anyone
   // else adds a routine or chore on their own page.
-  const openAdd = () => { setAddMsg(""); setAdding(true); requestAnimationFrame(() => addRef.current?.focus()); };
+  // The form mounts only on this click, so its field takes the focus itself (autoFocus; WebKit too).
+  const openAdd = () => { setAddMsg(""); setAdding(true); };
   const add = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget, f = new FormData(form), at = String(f.get("due_time") ?? "");
@@ -198,7 +199,8 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
   const showMine = items.length > 0 || model.paused || adding || newTasks || Boolean(addMsg);
   const showRight = schedule.length > 0 || decisions.length > 0 || docs.length > 0 || busy.length > 0;
   const showBrief = items.length > 0 || decisionsN > 0 || schedule.length > 0;
-  const go = decisionsN > 0 ? { href: `${base}/council`, label: t.decisions } : model.adult ? { href: `${base}/board`, label: t.allTasks } : null;
+  // The strip's one link: to «Решения» while decisions wait («Все задачи» is already on «Мои дела»).
+  const go = decisionsN > 0 ? { href: `${base}/council`, label: t.decisions } : null;
   const recognition = meId && principles && recognitions
     ? <TodayRecognition lang={lang} people={people} meId={meId} principles={principles} current={principle?.index ?? 0} items={recognitions} /> : null;
 
@@ -222,8 +224,8 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
             <b className="font-medium text-white [:root.hc_&]:text-[var(--foreground)]">{items.length === 0 ? t.leadNone : left === 0 ? t.leadDone : t.leadLeft(left)}</b>
             {top && left > 0 && <> {t.urgent} {lang === "EN" ? `“${top.title}”` : `«${ty(top.title)}»`}</>}
           </p>
-          {decisionsN > 0 && <><span aria-hidden="true" className="h-1 w-1 rounded-full bg-current opacity-50" /><span data-brief-decisions="">{t.decisionsChip(decisionsN)}</span></>}
-          {schedule.length > 0 && <><span aria-hidden="true" className="h-1 w-1 rounded-full bg-current opacity-50" /><span data-brief-events="">{t.eventsToday(schedule.length)}</span></>}
+          {decisionsN > 0 && <><span aria-hidden="true" className="h-1 w-1 rounded-full bg-current opacity-50 max-[559px]:hidden" /><span data-brief-decisions="">{t.decisionsChip(decisionsN)}</span></>}
+          {schedule.length > 0 && <><span aria-hidden="true" className="h-1 w-1 rounded-full bg-current opacity-50 max-[559px]:hidden" /><span data-brief-events="">{t.eventsToday(schedule.length)}</span></>}
           {go && <Link prefetch={false} href={go.href} className="ml-auto inline-flex min-h-11 items-center gap-1 font-medium text-[var(--fos-brief-ring)] hover:underline hover:underline-offset-4 [:root.hc_&]:text-[var(--accent)]">{go.label}<ArrowRight aria-hidden="true" className="h-3.5 w-3.5" /></Link>}
         </section>
       )}
@@ -269,7 +271,7 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
                 <p role="status" aria-live="polite" className="text-fos-sm text-[var(--destructive)] empty:hidden">{err}</p>
                 {model.canAdd ? (adding ? (
                   <form data-quick-add="" onSubmit={add} className="mt-2 grid gap-2 min-[560px]:grid-cols-[1fr_9rem_auto_auto] min-[560px]:items-end">
-                    <label className="text-fos-cap text-[var(--text-secondary)]">{t.what}<input ref={addRef} name="title" required maxLength={160} className={`${field} mt-1`} /></label>
+                    <label className="text-fos-cap text-[var(--text-secondary)]">{t.what}<input autoFocus name="title" required maxLength={160} className={`${field} mt-1`} /></label>
                     <label className="text-fos-cap text-[var(--text-secondary)]">{t.at}<input name="due_time" type="time" className={`${field} mt-1`} /></label>
                     <button type="submit" className={BTN_PRIMARY}>{t.save}</button>
                     <button type="button" onClick={() => { setAdding(false); setAddMsg(""); }} className={BTN_SECONDARY}>{t.cancel}</button>

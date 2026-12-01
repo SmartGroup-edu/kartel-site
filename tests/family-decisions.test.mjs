@@ -66,7 +66,7 @@ test("wiring: the panel makes only the board's existing moves; no vote is invent
   // Today points «Ждут решения» at «Решения» now (bus 171 residual 2)
   const today = readFileSync("app/components/FamilyToday.tsx", "utf8");
   // bus 182 G2: the summary strip's one link goes to «Решения» while decisions wait; the «Ждёт решения» card opens it too
-  assert.match(today, /const go = decisionsN > 0 \? \{ href: `\$\{base\}\/council`, label: t\.decisions \}/);
+  assert.match(today, /const go = decisionsN > 0 \? \{ href: `\$\{base\}\/council`, label: t\.decisions \} : null;/);
   assert.equal((today.match(/href=\{`\$\{base\}\/council`\}/g) ?? []).length, 1);
 });
 
