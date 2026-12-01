@@ -14,6 +14,7 @@
  * sections on view and the rest under a collapsible «Ещё»; the phone tab bar ends with «Ещё», which opens the menu.
  * Sizes and weights are the compact scale (nav 13.5 px, 400; the current item 500).
  */
+import { disablePushHere } from "../lib/family-push";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -137,7 +138,14 @@ function MeBlock({ me, lang, theme }: { me: OsShellMe; lang: Lang; theme: Theme 
       <div className="ml-auto flex items-center gap-2">
         <ThemeToggle placement="up" initial={theme} />
         <button type="button" onClick={toggleLang} aria-label={t.lang} className="inline-flex h-11 w-9 items-center justify-center rounded-md text-fos-sm font-medium text-[var(--accent)] hover:opacity-80">{t.langShort}</button>
-        <form method="post" action="/api/family-auth/logout" className="contents">
+        {/* bus 183 U3: signing out turns screen notifications off on this browser first (a shared phone or tablet must not
+            keep showing the last member's reminders); at most 2 s, then the sign-out goes ahead regardless. */}
+        <form method="post" action="/api/family-auth/logout" className="contents" onSubmit={(e) => {
+          const form = e.currentTarget;
+          if (form.dataset.pushOff) return;
+          e.preventDefault(); form.dataset.pushOff = "1";
+          void Promise.race([disablePushHere(), new Promise((r) => setTimeout(r, 2000))]).finally(() => form.requestSubmit());
+        }}>
           {/* bus 181 F2 (audit 180 L11): the language travels with the form, not in the Referer (which privacy settings drop). */}
           <input type="hidden" name="lang" value={lang === "EN" ? "en" : "ru"} />
           <button type="submit" aria-label={t.signOut} title={t.signOut} className="inline-flex h-11 w-9 items-center justify-center rounded-md text-[var(--text-secondary)] hover:text-[var(--foreground)]">

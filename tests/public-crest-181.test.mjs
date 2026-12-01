@@ -54,7 +54,8 @@ describe("bus 181 F1 — public crest pages", () => {
   });
 
   test("L5: the family area (sign-in, pending, cabinet — all noindex) carries no canonical and no hreflang", () => {
-    assert.match(src("app/[lang]/family/layout.tsx"), /export const metadata: Metadata = \{ alternates: null \};/);
+    // bus 183 U3: generateMetadata (the cabinet's own manifest per language) — still no canonical / hreflang
+    assert.match(src("app/[lang]/family/layout.tsx"), /return \{ alternates: null, manifest: /);
     assert.doesNotMatch(src("app/[lang]/family/page.tsx"), /canonical:/);
     for (const f of ["signin", "pending"]) assert.doesNotMatch(src(`app/[lang]/family/${f}/page.tsx`), /alternates/, f);
     // the public homes keep theirs

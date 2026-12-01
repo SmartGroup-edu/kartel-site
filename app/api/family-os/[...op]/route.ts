@@ -66,6 +66,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ op: stri
   }
   // bus 172 P4: the first-login tour loads the viewer's own letter settings here (the service allows only self or a parent).
   if (new RegExp(`^/people/${ID}/prefs$`).test(path)) { const r = await forward("GET", path, g); return json(r.status, await r.json().catch(() => ({}))); }
+  // bus 183 U3: the viewer's own push status; `h` (this browser's endpoint hash) is the only query forwarded.
+  if (path === "/push/status") {
+    const h = new URL(req.url).searchParams.get("h");
+    const r = await forward("GET", h && /^[0-9a-f]{64}$/.test(h) ? `${path}?h=${h}` : path, g);
+    return json(r.status, await r.json().catch(() => ({})));
+  }
   if (/^\/(health|evening)$/.test(path)) { const r = await forward("GET", path, g); return json(r.status, await r.json().catch(() => ({}))); }
   // bus 176 P4: a guest's log for the owner (the service refuses anyone else) — JSON only.
   if (new RegExp(`^/guests/${ID}/log$`).test(path)) { const r = await forward("GET", path, g); return json(r.status, await r.json().catch(() => ({}))); }
@@ -128,7 +134,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ op: str
     return ended(r.status, await r.json().catch(() => ({})));
   }
   // bus 183 U2: «Устав дня» — seed the defaults and approve tomorrow's plan (parents; the service decides).
-  if (new RegExp(`^/(people/${ID}/(documents|routines|pauses|goals|notes|ics)|guests/${ID}/revoke|documents/${ID}/(reveal|copied)|(routines|rotations)/${ID}/check|people|grants|rotations|events|council/\\d{4}-\\d{2}-\\d{2}/tasks|goals/${ID}/checkins|tasks/accept-all|tasks/${ID}/(accept|decline|start|pause|done|continue|review|rework|reassign|cancel|carry)|plan/\\d{4}-\\d{2}-\\d{2}/(build|tasks)|templates|templates/activate|sprint/goals|sprint/goals/${ID}/tasks|kodeks|recognitions|people/${ID}/invite|passkeys/${ID}/(revoke|clear-flag)|people/${ID}/end-sessions|sessions/end-all|onboarding|ustav/seed|ustav/plan/\\d{4}-\\d{2}-\\d{2}/approve|health/tick)$`).test(path)) return forwardJson(req, "POST", path, g);
+  // bus 183 U3: «Напомнить» (parents) and the viewer's own push subscription and test message (the service decides).
+  if (new RegExp(`^/(people/${ID}/(documents|routines|pauses|goals|notes|ics)|guests/${ID}/revoke|documents/${ID}/(reveal|copied)|(routines|rotations)/${ID}/check|people|grants|rotations|events|council/\\d{4}-\\d{2}-\\d{2}/tasks|goals/${ID}/checkins|tasks/accept-all|tasks/${ID}/(accept|decline|start|pause|done|continue|review|rework|reassign|cancel|carry)|plan/\\d{4}-\\d{2}-\\d{2}/(build|tasks)|templates|templates/activate|sprint/goals|sprint/goals/${ID}/tasks|kodeks|recognitions|people/${ID}/invite|passkeys/${ID}/(revoke|clear-flag)|people/${ID}/end-sessions|sessions/end-all|onboarding|ustav/seed|ustav/plan/\\d{4}-\\d{2}-\\d{2}/approve|ustav/remind|push/(subscribe|unsubscribe|test)|health/tick)$`).test(path)) return forwardJson(req, "POST", path, g);
   return json(404, { error: "not_found" });
 }
 

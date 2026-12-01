@@ -47,5 +47,5 @@ export default async function FamilyOsPersonPage({ params }: { params: Promise<{
   const self = state.me?.id === id;
   const parentOfChild = subject?.kind === "child" && state.grants.some((g) => g.guardian_id === state.me?.id && g.child_id === id && g.relation === "parent");
   const passkeys = familyEnv.passkeysOn() && (self || parentOfChild || state.admin) ? { self, canAdd: self && canRegister(session) } : null;
-  return <FamilyOsPerson passkeys={passkeys} lang={lang === "ru" ? "RU" : "EN"} state={state} profile={page.profile} documents={page.documents} routines={page.routines} prefs={page.prefs} pauses={page.pauses} goals={page.goals} notes={page.notes} ics={page.ics} />;
+  return <FamilyOsPerson passkeys={passkeys} lang={lang === "ru" ? "RU" : "EN"} state={state} profile={page.profile} documents={page.documents} routines={page.routines} prefs={page.prefs} pauses={page.pauses} goals={page.goals} notes={page.notes} ics={page.ics} pushKey={self ? familyEnv.pushPublicKey() : null} />;
 }

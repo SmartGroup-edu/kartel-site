@@ -40,6 +40,10 @@ self.addEventListener("fetch", (event) => {
   // Only handle same-origin
   if (url.origin !== self.location.origin) return;
 
+  // bus 183 U3: the family cabinet and the API are never cached — a page with a family member's day must not stay in
+  // Cache Storage on a shared phone or tablet (the cabinet is now installable as an app). Straight to the network.
+  if (/^\\/(en|ru)\\/family(\\/|$)/.test(url.pathname) || url.pathname.startsWith("/api/")) return;
+
   // HTML pages: network-first
   if (request.mode === "navigate" || request.headers.get("accept")?.includes("text/html")) {
     event.respondWith(
@@ -76,6 +80,41 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
+});
+
+// bus 183 U3 — screen notifications. The message is encrypted end to end (RFC 8291): only this browser can read it.
+// It carries a title, a line of text and a cabinet path; nothing else is trusted from it.
+const SAFE_PATH = /^\\/(en|ru)\\/family(\\/[a-z0-9/-]*)?$/;
+self.addEventListener("push", (event) => {
+  let m = {};
+  try { m = event.data ? event.data.json() : {}; } catch { m = {}; }
+  const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+  const title = str(m.title, 120) || "KARTEL";
+  const url = typeof m.url === "string" && SAFE_PATH.test(m.url) ? m.url : "/ru/family/os";
+  // A browser must show something for every push (userVisibleOnly), even when the text could not be read.
+  event.waitUntil(self.registration.showNotification(title, {
+    body: str(m.body, 240), tag: str(m.tag, 64) || undefined, icon: "/icon-192.png", badge: "/icon-192.png",
+    lang: url.startsWith("/en") ? "en" : "ru", data: { url },
+  }));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const path = event.notification.data && SAFE_PATH.test(event.notification.data.url) ? event.notification.data.url : "/ru/family/os";
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of all) if (new URL(c.url).origin === self.location.origin && "focus" in c) { await c.focus(); return c.navigate ? c.navigate(path) : null; }
+    return self.clients.openWindow(path);
+  })());
+});
+// The browser renewed the subscription: hand the new one to the cabinet (signed-in session cookie; the service checks).
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const old = event.oldSubscription, key = old && old.options && old.options.applicationServerKey;
+  if (!key) return;
+  event.waitUntil(self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).then((sub) => {
+    const k = btoa(String.fromCharCode(...new Uint8Array(key))).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
+    return fetch("/api/family-os/push/subscribe", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ subscription: sub.toJSON(), key: k, ua: navigator.userAgent }) });
+  }).catch(() => null));
 });
 `;
 

@@ -297,6 +297,9 @@ export type OsUstavPerson = {
 };
 /** approval.title: "father" | "mother" of the parent who approved («Мама утвердила»); null for «auto» or no title. */
 export type OsUstavStamp = { auto: boolean; by: string | null; title: "father" | "mother" | null; at: string | null };
+// bus 183 U3: screen notifications. The status is the viewer's own; «Напомнить» answers counts only.
+export type OsRemind = { reached: number; no_device: number; quiet: number; nothing: number; limited: number };
+export type OsPushStatus = { enabled: boolean; fingerprint: string | null; this_device: boolean | null; devices: { id: string; device: string; since: string; last_ok: string | null }[]; quiet: { from: string; to: string } };
 export type OsUstavDay = { date: string; today: string; now: string; parent: boolean; published: boolean; approval: OsUstavStamp | null; people: OsUstavPerson[] };
 export type OsScheduleItem = { id: string; title: string; pillar: OsPillar; rrule: string; mask: string | null; day_type: "weekday" | "weekend" | "all" | "mixed"; at_time: string | null; until_time: string | null; seed_default: "r0" | "example" | null };
 export type OsSchedule = { person_id: string; role: OsUstavPerson["role"]; can_manage: boolean; weekday: OsScheduleItem[]; weekend: OsScheduleItem[]; other: OsScheduleItem[] };

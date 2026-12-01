@@ -8,6 +8,7 @@
  */
 import FamilyBody from "./FamilyBody";
 import FamilyHealth from "./FamilyHealth";
+import FamilyPush from "./FamilyPush";
 import FamilyAdultConfirm from "./FamilyAdultConfirm";
 import { checkEnded } from "../lib/family-ended";
 import Disclosure from "./Disclosure";
@@ -40,7 +41,7 @@ const T = {
     scope: { routines: "routines", health: "health", education: "school", documents: "documents" },
     routinesPrivate: "An adult's routines are visible to that person only.", routinesNoAccess: "This child's routines are visible to their parents and to people given access.",
     retype: "Change type", retypeSave: "Save type", retyped: "Type changed.",
-    jump: "On this page", goals: "Goals", health: "Health", body: "Weight and food", letters: "Emails and pauses", phone: "Phone calendar", signin: "Sign-in", notes: "Health and school",
+    jump: "On this page", goals: "Goals", health: "Health", body: "Weight and food", letters: "Emails and pauses", push: "On-screen notifications", phone: "Phone calendar", signin: "Sign-in", notes: "Health and school",
   },
   RU: {
     back: "Люди", born: "Дата рождения", age: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "год" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "года" : "лет"}`, adult: "Взрослый", child: "Ребёнок", parents: "Родители", relatives: "С доступом",
@@ -54,7 +55,7 @@ const T = {
     scope: { routines: "распорядок", health: "здоровье", education: "учёба", documents: "документы" },
     routinesPrivate: "Распорядок взрослого видит только он сам.", routinesNoAccess: "Распорядок этого ребёнка видят родители и те, кому дали доступ.",
     retype: "Изменить тип", retypeSave: "Сохранить тип", retyped: "Тип изменён.",
-    jump: "На этой странице", goals: "Цели", health: "Здоровье", body: "Вес и питание", letters: "Письма и паузы", phone: "Календарь в телефоне", signin: "Вход", notes: "Здоровье и учёба",
+    jump: "На этой странице", goals: "Цели", health: "Здоровье", body: "Вес и питание", letters: "Письма и паузы", push: "Уведомления на экран", phone: "Календарь в телефоне", signin: "Вход", notes: "Здоровье и учёба",
   },
 } as const;
 type Dict = (typeof T)[Lang];
@@ -65,7 +66,7 @@ const btn = BTN_SECONDARY;
 const field = "mt-1 block min-h-[46px] w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-2.5 text-[16px] leading-6 text-[var(--foreground)]";
 const label = "block text-[14px] font-medium text-[var(--text-secondary)]";
 
-export default function FamilyOsPerson({ passkeys = null, lang, state, profile, documents, routines, prefs = null, pauses = null, goals = null, notes = null, ics = null }: { passkeys?: { self: boolean; canAdd: boolean } | null; lang: Lang; state: OsState; profile: OsProfile; documents: OsDocument[] | null; routines: OsRoutines | null; prefs?: OsPrefs | null; pauses?: OsPause[] | null; goals?: OsGoals | null; notes?: OsNotes | null; ics?: OsIcs | null }) {
+export default function FamilyOsPerson({ passkeys = null, lang, state, profile, documents, routines, prefs = null, pauses = null, goals = null, notes = null, ics = null, pushKey = null }: { passkeys?: { self: boolean; canAdd: boolean } | null; /** bus 183 U3: the public VAPID key (site env), for the own page only */ pushKey?: string | null; lang: Lang; state: OsState; profile: OsProfile; documents: OsDocument[] | null; routines: OsRoutines | null; prefs?: OsPrefs | null; pauses?: OsPause[] | null; goals?: OsGoals | null; notes?: OsNotes | null; ics?: OsIcs | null }) {
   const t = tx(T, lang);
   const ok = state.status === "ok";
   const people = ok ? state.people : [];
@@ -92,6 +93,7 @@ export default function FamilyOsPerson({ passkeys = null, lang, state, profile, 
     ...(healthShown ? [["#health", t.health] as [string, string]] : []),
     ...(bodyShown ? [["#body", t.body] as [string, string]] : []),
     ...(prefs && pauses ? [["#letters", t.letters] as [string, string]] : []),
+    ...(own ? [["#push", t.push] as [string, string]] : []),
     ...(ics ? [["#phone-calendar", t.phone] as [string, string]] : []),
     ...(passkeys ? [["#signin-keys", t.signin] as [string, string]] : []),
     ...(notes && notes.kinds.length > 0 ? [["#notes", t.notes] as [string, string]] : []),
@@ -140,6 +142,8 @@ export default function FamilyOsPerson({ passkeys = null, lang, state, profile, 
           {"me" in state && state.me?.id === p.id && p.kind === "adult" && <FamilyBody lang={lang} onShown={setBodyShown} />}
 
           {prefs && pauses && <FamilyPrefs lang={lang} personId={p.id} prefs={prefs} pauses={pauses} today={routines?.today ?? new Date().toISOString().slice(0, 10)} adult={p.kind === "adult"} />}
+          {/* bus 183 U3: screen notifications and the app install — the person's own page only, adults and children alike */}
+          {own && <FamilyPush lang={lang} publicKey={pushKey} />}
           {ics && <FamilyIcs lang={lang} personId={p.id} data={ics} />}
           {passkeys && <FamilyPasskeys lang={lang} personId={p.id} self={passkeys.self} canAdd={passkeys.canAdd} signinHref={`/${lang === "EN" ? "en" : "ru"}/family/signin?returnTo=${encodeURIComponent(`/${lang === "EN" ? "en" : "ru"}/family/os/people/${p.id}#signin-keys`)}`} />}
           {notes && notes.kinds.length > 0 && <FamilyNotes lang={lang} personId={p.id} data={notes} />}

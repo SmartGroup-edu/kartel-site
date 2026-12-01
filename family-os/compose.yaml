@@ -26,7 +26,10 @@ services:
     # The master key (32 bytes) never enters the image, the database or a backup. Root-only file on
     # the host, read-only in the container. Replace by stopping the service first (single-file bind
     # mounts pin the inode).
-    volumes: ["./secrets/master.key:/run/secrets/master_key:ro", "docs:/data/docs"]
+    # bus 183 U3: the VAPID (Web Push) private key — same handling as the master key: uid 1000, mode 400, read-only,
+    # never in the image, the database, a backup or the site. Create it BEFORE the first `up` (README § Screen
+    # notifications); a missing file makes Docker create a directory there, and push stays off until it is replaced.
+    volumes: ["./secrets/master.key:/run/secrets/master_key:ro", "./secrets/vapid.key:/run/secrets/vapid_key:ro", "docs:/data/docs"]
     depends_on:
       db: { condition: service_healthy }
     networks: [dbnet, edge]

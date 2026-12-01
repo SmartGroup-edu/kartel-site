@@ -13,6 +13,7 @@ import { boardTick } from "./board-jobs.mjs";
 import { isParent } from "./board.mjs";
 import { purgePhotos } from "./photo.mjs";
 import { planSecurityNotices } from "./security-notices.mjs";
+import { pushTick, loadPush } from "./push.mjs";
 
 const RELAY_URL = process.env.RELAY_URL ?? "https://mail-relay.kartel.org.uk";
 const SITE = process.env.FAMILY_SITE_ORIGIN ?? "https://kartel.org.uk";
@@ -29,6 +30,10 @@ const D = "'YYYY-MM-DD'";
 // Board (bus 82): 20:30 builds tomorrow's plan, 07:00 auto-approves today's template set if no parent did.
 const kek = parseMasterKey(await readFile(process.env.FAMILY_OS_MASTER_KEY_FILE ?? "/run/secrets/master_key"));
 const board = await boardTick(now, pgStore(pool), kek);
+// bus 183 U3: screen notifications — after the board step, so a 07:00 auto-approval is announced in the same tick.
+// No VAPID key on this host → push is off and nothing is planned. Counts only.
+const push = await loadPush(readFile, process.env.FAMILY_OS_VAPID_KEY_FILE ?? "/run/secrets/vapid_key");
+const pushed = await pushTick(now, pgStore(pool), kek, push).catch(() => ({ error: true }));
 // Review photos (bus 97 item 4): deleted 7 days after upload — the sealed file, then the row is marked.
 const photosDeleted = await purgePhotos({ store: pgStore(pool), filesDir: process.env.FAMILY_OS_FILES_DIR ?? "/data/docs", now });
 const boardCounts = { tomorrow: (await q("SELECT count(*)::int AS n FROM task WHERE plan_date = $1::date + 1 AND state = 'proposed'", [date]))[0].n,
@@ -115,6 +120,9 @@ for (const n of secDue) {
 await pool.query("DELETE FROM passkey_challenge WHERE expires_at <= now()");
 await pool.query("DELETE FROM passkey_attempt WHERE at < now() - interval '2 days'");
 await pool.query("DELETE FROM passkey WHERE revoked_at < now() - interval '90 days'");
+// bus 183 U3: the push ledger after 14 days; revoked subscriptions after 30 days.
+await pool.query("DELETE FROM push_sent WHERE family_date < $1::date - 14", [date]);
+await pool.query("DELETE FROM push_subscription WHERE revoked_at < now() - interval '30 days'");
 // bus 165: pending sign-ins, a day after they expire.
 await pool.query("DELETE FROM signin_pending WHERE expires_at < now() - interval '1 day'");
 // bus 176 P4: the guest log is kept 12 months; a grant that ended more than 12 months ago goes once its log has gone.
@@ -125,4 +133,5 @@ async function event(type, subject, ref) {
   await pool.query("INSERT INTO event (type, actor, subject_person_id, ref) VALUES ($1, 'system:runner', $2, $3)", [type.replace(/[^a-z_.]/g, "_"), subject, ref]);
 }
 await pool.end();
-if (out.due || out.invites || out.security || photosDeleted || Object.keys(board).length || process.env.RUNNER_VERBOSE) console.log(`[runner] ${JSON.stringify({ ...out, photos_deleted: photosDeleted, date, board })}`);
+const pushLine = pushed.due || pushed.error ? { push: pushed } : {};
+if (out.due || out.invites || out.security || photosDeleted || Object.keys(board).length || pushLine.push || process.env.RUNNER_VERBOSE) console.log(`[runner] ${JSON.stringify({ ...out, photos_deleted: photosDeleted, date, board, ...pushLine })}`);

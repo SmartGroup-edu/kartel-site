@@ -25,6 +25,8 @@ import { pkConfig, registerOptions, registerVerify, authOptions, authVerify, key
 import { KODEKS_V1, KODEKS_V1_APPROVED_ON, validKodeks, mondayOf, principleOfWeek, weekCount, countModeFor, canSeeRecognition, RECOGNITION_MAX, RECOGNITIONS_PER_DAY, cleanWoop, cleanAnchor } from "./kodeks.mjs";
 import { bodyAllowed, cleanWeight, cleanKcal, cleanGoal, weightTrend, gpLine } from "./body.mjs";
 import { newBodyKey, openBodyKey, wrapUnder, rowKey, rewrapBodyRows } from "./body-keys.mjs";
+import { subscribe as pushSubscribe, deliver as pushDeliver, pushTick, loadPush, overdueOf, quietFor, wakeOf, deviceOf, msg as pushMsg, QUIET_START, DEFAULT_WAKE } from "./push.mjs";
+import { cleanSubscription, endpointHash } from "./webpush.mjs";
 import { HEALTH_KINDS, healthPrefFor, familyTotals, tickDateOk, cleanEvening } from "./health.mjs";
 import { encryptNote, decryptNote, parseMasterKey, seal, open, sealBytes, openBytes, newDataKey, unwrapDataKey } from "./crypto.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -61,12 +63,15 @@ function limiter() {
 const text = (v, max) => (typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null);
 
 /** @param {{ store: any, secret: string, masterKey: Buffer, filesDir?: string }} deps */
-export function createApp({ store, secret, masterKey, filesDir = "/data/docs", clock = () => new Date(), passkeys = pkConfig() }) {
+export function createApp({ store, secret, masterKey, filesDir = "/data/docs", clock = () => new Date(), passkeys = pkConfig(), push = null }) {
   if (!secret || secret.length < 32) throw new Error("FAMILY_OS_SECRET must be >= 32 chars");
   const kek = parseMasterKey(masterKey);
   const allow = limiter();
   const seen = new Map();
   setInterval(() => { const n = Date.now(); for (const [k, t] of seen) if (t < n) seen.delete(k); }, 30_000).unref();
+
+  // bus 183 U3: right after an approval, «План утверждён» goes out at once (the runner's 5-minute tick is the fallback).
+  const announce = () => { if (push) pushTick(clock(), store, kek, push, { only: "plan" }).then((r) => { if (r.due) console.log(`[os] push.plan ${JSON.stringify(r)}`); }, () => console.error("[os] push.plan failed")); };
 
   const reply = (res, code, obj) => {
     res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" });
@@ -1545,7 +1550,9 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
         // The first approval wins: claim the day before moving anything; the second parent gets the stamp back.
         if (!(await store.approvePlan(date, who.email, false))) return reply(res, 409, { error: "already_approved", approval: stampOf(await store.planApproval(date)) });
         const r = await approveItems(date, items);
-        return reply(res, 200, { ...r, published: await publishDay(store, date, who.email) }); // bus 183 U1: approval publishes the day
+        const published = await publishDay(store, date, who.email); // bus 183 U1: approval publishes the day
+        announce(); // U3: «План утверждён» on the screens at once
+        return reply(res, 200, { ...r, published });
       }
       return reply(res, 404, { error: "not_found" });
     }
@@ -1564,6 +1571,80 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
       }
       await emit("plan.approved", null, date);
       return { approved, skipped };
+    }
+
+    // ================= bus 183 U3 screen notifications (Web Push) =================
+    // GET  /push/status?h= — push on/off on this host, the viewer's own devices, whether this browser (endpoint hash) is
+    //      theirs, their quiet hours today.
+    // POST /push/subscribe { subscription, key, ua } — the viewer's own browser; `key` must be this host's public key.
+    // POST /push/unsubscribe { endpoint? | id? } — the viewer's own subscription only.
+    // POST /push/test — one message to the viewer's own devices (5 per 10 minutes; the only send that ignores quiet hours).
+    // POST /ustav/remind { person_ids? } (parent) — each person's OWN overdue items to their devices; quiet hours respected.
+    // Members only: an owner without a person row and a guest have no devices here.
+    if (path === "/push/status" || path === "/push/subscribe" || path === "/push/unsubscribe" || path === "/push/test" || path === "/ustav/remind") {
+      if (!me) return reply(res, 403, { error: "not_a_member" });
+      const today = localDate(clock()), { hhmm } = localParts(clock());
+      const wakeFor = async (pid) => wakeOf((await store.listRoutines(pid)).filter((r) => r.pillar), today, (d) => pausedOn(pausesAll, pid, d));
+      const pausesAll = await store.allPauses();
+      if (path === "/push/status") {
+        if (req.method !== "GET") return reply(res, 405, { error: "method" });
+        const wake = await wakeFor(me.id), h = url.searchParams.get("h");
+        // ?h=<sha256 of this browser's endpoint>: is THIS browser subscribed for the viewer (a shared browser may have moved)
+        const here = /^[0-9a-f]{64}$/.test(h ?? "") ? await store.pushSubByHash(h) : null;
+        return reply(res, 200, { enabled: Boolean(push), fingerprint: push?.vapid.fingerprint ?? null, this_device: h === null ? null : Boolean(here && !here.revoked_at && here.person_id === me.id),
+          devices: (await store.listPushSubs(me.id)).map((d) => ({ id: d.id, device: d.device, since: localDate(new Date(d.created_at)), last_ok: d.last_ok_at ? localDate(new Date(d.last_ok_at)) : null })),
+          quiet: { from: QUIET_START, to: wake?.at_time && wake.at_time < QUIET_START ? wake.at_time : DEFAULT_WAKE } });
+      }
+      if (req.method !== "POST") return reply(res, 405, { error: "method" });
+      const b = json(body) ?? {};
+      if (path === "/push/unsubscribe") {
+        const hash = typeof b.endpoint === "string" && b.endpoint.length <= 1024 ? endpointHash(b.endpoint) : null, id = UUID_RE.test(b.id ?? "") ? b.id : null;
+        if (!hash && !id) return reply(res, 400, { error: "bad_request" });
+        const n = await store.revokeOwnPushSub(me.id, { hash, id });
+        if (n) await emit("push.unsubscribed", me.id, null);
+        return reply(res, 200, { revoked: n });
+      }
+      if (!push) return reply(res, 503, { error: "push_off" });
+      if (path === "/push/subscribe") {
+        if (!allow(`push:sub:${me.id}`, 20, 3600_000)) return reply(res, 429, { error: "rate_limited" });
+        if (b.key !== push.vapid.publicKey) return reply(res, 409, { error: "key_mismatch" });
+        const sub = cleanSubscription(b.subscription);
+        if (!sub) return reply(res, 400, { error: "bad_subscription" });
+        const r = await pushSubscribe(store, kek, me.id, sub, deviceOf(typeof b.ua === "string" ? b.ua.slice(0, 400) : ""));
+        if (r.error) return reply(res, 409, { error: r.error });
+        await emit("push.subscribed", me.id, null);
+        return reply(res, 201, { id: r.id });
+      }
+      const lang = (await store.getPrefs(me.id))?.lang === "en" ? "en" : "ru";
+      if (path === "/push/test") {
+        if (!allow(`push:test:${me.id}`, 5, 600_000)) return reply(res, 429, { error: "rate_limited" });
+        const r = await pushDeliver(store, kek, push, me.id, pushMsg.test(lang));
+        return reply(res, 200, { devices: r.devices, ok: r.ok });
+      }
+      // /ustav/remind
+      const grants = await grantsNow();
+      if (!isParent(me, grants)) return reply(res, 403, { error: "forbidden", reason: "parent_only" });
+      const people = await store.listPeople();
+      const ids = b.person_ids === undefined ? people.map((p) => p.id) : Array.isArray(b.person_ids) && b.person_ids.length <= 20 && b.person_ids.every((x) => UUID_RE.test(x)) ? [...new Set(b.person_ids)] : null;
+      if (!ids || Object.keys(b).some((k) => k !== "person_ids") || ids.some((id) => !people.some((p) => p.id === id))) return reply(res, 400, { error: "bad_request" });
+      const tasks = await store.boardTasks(today, today), out = { reached: 0, no_device: 0, quiet: 0, nothing: 0, limited: 0 };
+      const from = me.parent_title === "mother" || me.parent_title === "father" ? me.parent_title : "parent";
+      for (const pid of ids) {
+        if (pid === me.id) continue; // the parent pressing it knows; never a reminder to oneself
+        const mine = tasks.filter((t) => participants(t).includes(pid)).map((t) => ({ ...t, title: openWith("task", t, "title_ct", `task:${t.id}`) }));
+        const routines = (await store.listRoutines(pid)).filter((r) => r.pillar);
+        const open = overdueOf(pid, clock(), { routines, checks: await store.listChecks(routines.map((r) => r.id), today), tasks: mine, pauses: pausesAll });
+        if (!open.length) { out.nothing++; continue; }
+        if (quietFor(hhmm, await wakeFor(pid))) { out.quiet++; continue; }
+        if (!(await store.listPushSubs(pid)).length) { out.no_device++; continue; }
+        if (!allow(`remind:${pid}`, 1, 15 * 60_000)) { out.limited++; continue; }
+        if (pid !== me.id && !(await logged(res, { actor: who.email, subject: pid, entity: "ustav:remind", action: "write" }))) return;
+        const lang = (await store.getPrefs(pid))?.lang === "en" ? "en" : "ru";
+        const r = await pushDeliver(store, kek, push, pid, pushMsg.remind(open, lang, from));
+        if (r.ok) out.reached++; else out.no_device++;
+      }
+      await emit("ustav.reminded", null, String(out.reached));
+      return reply(res, 200, out);
     }
 
     // ================= bus 183 U1 «Устав дня» (R0 2026-12-01) =================
@@ -1651,7 +1732,9 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
         if (!(await store.approvePlan(date, who.email, false))) return reply(res, 409, { error: "already_approved", approval: stampOf(await store.planApproval(date)) });
         const proposed = (await store.boardTasks(date, date)).filter((t) => t.state === "proposed").map((t) => ({ id: t.id }));
         const r = await approveItems(date, proposed);
-        return reply(res, 200, { ...r, published: await publishDay(store, date, who.email) });
+        const published = await publishDay(store, date, who.email);
+        announce();
+        return reply(res, 200, { ...r, published });
       }
       if (req.method !== "GET") return reply(res, 405, { error: "method" });
       if (!(await logOthers(people.map((p) => p.id), "ustav:plan"))) return;
@@ -1811,7 +1894,8 @@ export function routeClass(url = "") {
   if (/^\/evening\/[^/]+$/.test(p)) return "/evening/:date";
   if (/^\/people\/[^/]+\/routines$/.test(p)) return "/people/:id/routines";
   if (/^\/people\/[^/]+\/schedule$/.test(p)) return "/people/:id/schedule";
-  if (p === "/ustav/seed" || p === "/ustav/day" || p === "/ustav/plan") return p;
+  if (p === "/ustav/seed" || p === "/ustav/day" || p === "/ustav/plan" || p === "/ustav/remind") return p;
+  if (p === "/push/status" || p === "/push/subscribe" || p === "/push/unsubscribe" || p === "/push/test") return p;
   if (/^\/ustav\/plan\/\d{4}-\d{2}-\d{2}\/approve$/.test(p)) return "/ustav/plan/:date/approve";
   if (/^\/routines\/[^/]+\/check$/.test(p)) return "/routines/:id/check";
   if (/^\/routines\/[^/]+$/.test(p)) return "/routines/:id";
@@ -1901,7 +1985,10 @@ async function main() {
   const pool = await appRolePool(pg, owner, process.env.DATABASE_URL, process.env.FAMILY_OS_APP_DB_PASSWORD);
   await owner.end();
   console.log("[os] requests run as kfo_app (access_log: select+insert only)");
-  const handler = createApp({ store: pgStore(pool), secret: process.env.FAMILY_OS_SECRET, masterKey, filesDir: process.env.FAMILY_OS_FILES_DIR ?? "/data/docs" });
+  // bus 183 U3: the VAPID key (app-01 only, a mode-400 file like the master key, read-only here). Missing → push off; the rest runs.
+  const push = await loadPush(readFile, process.env.FAMILY_OS_VAPID_KEY_FILE ?? "/run/secrets/vapid_key");
+  console.log(push ? `[os] push on (key ${push.vapid.fingerprint})` : "[os] push off (no VAPID key)");
+  const handler = createApp({ store: pgStore(pool), secret: process.env.FAMILY_OS_SECRET, masterKey, filesDir: process.env.FAMILY_OS_FILES_DIR ?? "/data/docs", push });
   const port = Number(process.env.PORT ?? 8789);
   const logged = (req, res) => {
     const t0 = Date.now();

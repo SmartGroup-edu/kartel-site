@@ -66,3 +66,6 @@ GRANT USAGE ON SEQUENCE guest_access_log_id_seq TO kfo_app;
 -- by the table grants above.
 GRANT SELECT, INSERT, UPDATE (built_at, built_by, created) ON ustav_plan TO kfo_app;
 GRANT SELECT, INSERT, UPDATE (notified_at) ON plan_publication TO kfo_app;
+-- bus 183 U3: push subscriptions are inserted and updated (re-subscribe, delivery state, revoke); never deleted by the
+-- app (the runner purges revoked rows after 30 days as the owner). The push ledger belongs to the runner only.
+GRANT SELECT, INSERT, UPDATE (person_id, wrapped_key, sub_ct, device, created_at, last_ok_at, fail_count, revoked_at, revoked_reason) ON push_subscription TO kfo_app;

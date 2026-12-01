@@ -1,0 +1,20 @@
+{
+  "id": "/family-os",
+  "name": "KARTEL · Семья",
+  "short_name": "KARTEL",
+  "description": "Семейный кабинет: мой день, распорядок, напоминания на экран.",
+  "start_url": "/ru/family/os?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f3ee",
+  "theme_color": "#f6f3ee",
+  "lang": "ru-RU",
+  "dir": "ltr",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/apple-icon", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ],
+  "prefer_related_applications": false
+}

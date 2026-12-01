@@ -48,6 +48,12 @@ export const familyEnv = {
   /** Passkeys (bus 98/100): dormant unless "on". The service also needs its RP config, or it answers 404. */
   passkeysOn: (): boolean => process.env.FAMILY_PASSKEYS === "on",
   siteOrigin: (): string => process.env.FAMILY_SITE_ORIGIN ?? "https://kartel.org.uk",
+  /**
+   * bus 183 U3: the Web Push (VAPID) PUBLIC key — the browser needs it to subscribe; it is public by design (every
+   * subscribing browser receives it). The private half exists only on app-01. Unset or malformed → screen notifications
+   * are shown as not connected; the service also refuses a subscription made with any other key.
+   */
+  pushPublicKey: (): string | null => { const k = process.env.FAMILY_OS_PUSH_PUBLIC_KEY?.trim() ?? ""; return /^B[A-Za-z0-9_-]{86}$/.test(k) ? k : null; },
 
   // Mail goes through kartel-mail-relay on Hetzner (Brevo blocks unlisted IPs; Vercel has none
   // fixed). The relay holds the Brevo key, sender and template. See relay/README.md.
