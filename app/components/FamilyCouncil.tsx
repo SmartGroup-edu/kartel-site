@@ -159,7 +159,8 @@ export default function FamilyCouncil({ lang, council, people, me, sprint = null
 
                 {/* bus 86: the principle of the week is the first item of the agenda */}
                 {council.principle && principles && <CouncilPrinciple lang={lang} principle={council.principle} canPick={Boolean(council.can.pick_principle)} principles={principles} />}
-                {recognitions && <section aria-labelledby="council-rec-h" data-council-recognitions="" className={`mt-10 ${RULE_VALUES}`}>
+                {/* bus 182 G3 (acceptor): no recognitions this week → no block, not a «пока нет» line */}
+                {recognitions && recognitions.length > 0 && <section aria-labelledby="council-rec-h" data-council-recognitions="" className={`mt-10 ${RULE_VALUES}`}>
                   <RecognitionList lang={lang} items={recognitions} headingId="council-rec-h" heading={tx(KODEKS_T, lang).recCouncil} level={3} />
                 </section>}
                 {(council.agenda.items.scheduled > 0 || Boolean(council.previous?.tasks.length)) && <section aria-labelledby="agenda-h" data-agenda-week="" className="mt-8">

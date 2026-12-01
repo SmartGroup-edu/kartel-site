@@ -50,6 +50,7 @@ test("Решения: an empty queue, an empty «Принято», no sprint goa
   assert.doesNotMatch(c, /data-pending-calm/);
   assert.doesNotMatch(c, /SMALL_PRIMARY/);
   assert.match(c, /<button type="submit" className=\{btn\}>\{t\.saveNotes\}<\/button>/);
+  assert.match(c, /\{recognitions && recognitions\.length > 0 && <section aria-labelledby="council-rec-h"/, "no recognitions → no «признаний пока нет» block");
   assert.match(c, /\{\(council\.agenda\.items\.scheduled > 0 \|\| Boolean\(council\.previous\?\.tasks\.length\)\) && <section aria-labelledby="agenda-h"/);
   const b = comp("FamilyBoard.tsx");
   assert.match(b, /if \(!sprint\.goals\.length && !sprint\.can\.write\) return null;/);
