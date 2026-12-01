@@ -125,16 +125,29 @@ export async function authVerify({ store, cfg, challengeId, response, now }) {
   const no = { error: "failed", status: 401 };
   const c = typeof challengeId === "string" ? await store.pkChallengeTake(challengeId, "auth", null, now) : null;
   if (!c || !response || typeof response !== "object") return no;
+  const r = await verifyAssertion({ store, cfg, challenge: c.challenge, response, now });
+  return r.key ? { email: r.key.email } : no;
+}
+
+/**
+ * The signature check shared by sign-in and the Пульт step-up (bus 184 B3): the credential must exist, be active and not
+ * flagged; its user handle must match; the signature and user verification must hold; then the counter is compared (see
+ * the NOTE at the top). `email` (step-up): the key must belong to that person — anyone else's key is refused.
+ * @returns {Promise<{ key: object } | { error: "failed" }>}
+ */
+export async function verifyAssertion({ store, cfg, challenge, response, now, email = null }) {
+  const no = { error: "failed" };
+  if (!response || typeof response !== "object") return no;
   const credId = fromB64u(response.id);
   const key = credId ? await store.pkByCredential(credId) : null;
-  if (!key || key.revoked_at || key.flagged_at) return no;
+  if (!key || key.revoked_at || key.flagged_at || (email !== null && key.email !== email)) return no;
   if (await store.pkAttempts(key.id, "auth_fail", hourAgo(now)) >= AUTH_FAILS_PER_HOUR) return no;
   const user = await store.pkUser(key.email);
   const handle = fromB64u(response.response?.userHandle);
   if (!user || !handle || Buffer.compare(handle, Buffer.from(user.user_handle)) !== 0) { await store.pkAttempt(key.id, "auth_fail", now); return no; }
   let v;
   try {
-    v = await verifyAuthenticationResponse({ response, expectedChallenge: c.challenge, expectedOrigin: cfg.origins, expectedRPID: cfg.rpID, requireUserVerification: true,
+    v = await verifyAuthenticationResponse({ response, expectedChallenge: challenge, expectedOrigin: cfg.origins, expectedRPID: cfg.rpID, requireUserVerification: true,
       credential: { id: b64u(key.credential_id), publicKey: new Uint8Array(key.public_key), counter: 0, transports: key.transports } });
   } catch { await store.pkAttempt(key.id, "auth_fail", now); return no; }
   if (!v.verified || !v.authenticationInfo.userVerified) { await store.pkAttempt(key.id, "auth_fail", now); return no; }
@@ -144,7 +157,19 @@ export async function authVerify({ store, cfg, challengeId, response, now }) {
     return no;
   }
   await store.pkTouch(key.id, next, Boolean(v.authenticationInfo.credentialBackedUp));
-  return { email: key.email };
+  return { key };
+}
+
+/**
+ * Step-up options (bus 184 B3): an assertion request limited to this person's own active keys, user verification
+ * required. The challenge itself is stored by the caller (pult.mjs), bound to one item and one decision.
+ */
+export async function stepUpOptions({ store, cfg, email }) {
+  const keys = (await store.pkList(email)).filter((k) => !k.flagged_at);
+  if (!keys.length) return { error: "no_passkey", status: 409 };
+  const options = await generateAuthenticationOptions({ rpID: cfg.rpID, userVerification: "required", timeout: CHALLENGE_TTL_MS,
+    allowCredentials: keys.map((k) => ({ id: b64u(k.credential_id), transports: k.transports })) });
+  return { options };
 }
 
 /** The list a viewer gets: no credential id, no public key, dates only. */

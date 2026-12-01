@@ -65,10 +65,12 @@ test("no old green left in the site's code (the ops console at app/console is a 
   assert.deepEqual(hits, []);
 });
 
-test("person colours: no green, white text ≥ 4.5:1; the logo tile is ink with a gold K", () => {
+test("person colours: no green, white text ≥ 4.5:1; the logo tile is the crest (bus 184; was a gold K)", () => {
   for (const c of AVATAR_COLOURS) assert.ok(!isGreen(c), c);
   const shell = readFileSync("app/components/FamilyOsShell.tsx", "utf8");
-  assert.match(shell, /function Logo\(\) \{\s*return <span[^>]*bg-\[#1a1a1a\][^>]*text-\[#b08d57\][^>]*>K<\/span>/);
+  // bus 184 (R0 rule, mockup v2 01.12): the header mark is the family crest on its dark ground — never the letter «K»
+  assert.match(shell, /function Logo\(\) \{[\s\S]{0,400}?return <img src="\/crest-mark-64\.png" alt="" aria-hidden="true"[^>]*bg-\[#121110\][^>]*ring-\[#b08d57\]\/40/);
+  assert.doesNotMatch(shell.slice(shell.indexOf("function Logo()"), shell.indexOf("function Logo()") + 600), />K</);
   // active nav: burgundy text with a gold indicator (bus 182 G1: the gold line, on a card-tone row)
   assert.match(shell, /text-\[var\(--accent\)\] shadow-\[inset_3px_0_0_var\(--fos-gold-line\),var\(--fos-shadow\)\]/);
   assert.match(shell, /text-\[var\(--accent\)\] shadow-\[inset_0_3px_0_var\(--fos-gold-line\)\]/);

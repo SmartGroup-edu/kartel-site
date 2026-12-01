@@ -69,3 +69,15 @@ GRANT SELECT, INSERT, UPDATE (notified_at) ON plan_publication TO kfo_app;
 -- bus 183 U3: push subscriptions are inserted and updated (re-subscribe, delivery state, revoke); never deleted by the
 -- app (the runner purges revoked rows after 30 days as the owner). The push ledger belongs to the runner only.
 GRANT SELECT, INSERT, UPDATE (person_id, wrapped_key, sub_ct, device, created_at, last_ok_at, fail_count, revoked_at, revoked_reason) ON push_subscription TO kfo_app;
+-- bus 184 «Пульт R0» + § A: preferences are upserted; the delivery log is inserted and moved through its states (never
+-- deleted by the app — the runner purges rows after 30 days as the owner); relay items are upserted and never deleted;
+-- decisions and heartbeats are append-only for the app; nonces are insert-only (the runner purges them); step-up
+-- challenges are single-use and therefore deletable.
+GRANT SELECT, INSERT, UPDATE (mode, updated_at) ON notify_pref TO kfo_app;
+GRANT SELECT, INSERT, UPDATE (status, route, flush_id, wrapped_key, msg_ct, sent_at, opened_at, escalated_at) ON push_delivery TO kfo_app;
+GRANT SELECT, INSERT, UPDATE (topic, priority, title, ask, risk, if_later, payload_hash, status, updated_at, opened_at, decided_at) ON r0_items TO kfo_app;
+GRANT SELECT, INSERT ON r0_decisions TO kfo_app;
+GRANT SELECT, INSERT ON relay_heartbeat TO kfo_app;
+GRANT SELECT, INSERT ON relay_nonce TO kfo_app;
+GRANT SELECT, INSERT, DELETE ON pult_stepup TO kfo_app;
+GRANT USAGE ON SEQUENCE r0_decisions_id_seq, relay_heartbeat_id_seq TO kfo_app;

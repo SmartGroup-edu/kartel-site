@@ -18,7 +18,7 @@ import { disablePushHere } from "../lib/family-push";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookMarked, Briefcase, CalendarDays, Check, ChevronDown, ClipboardCheck, Ellipsis, Eye, FileText, Landmark, Lock, LogOut, Menu, Monitor, Moon, PenLine, Scale, Search, Shield, SquareCheckBig, Sun, Users, type LucideIcon } from "lucide-react";
+import { BookMarked, Briefcase, CalendarDays, Gauge, Check, ChevronDown, ClipboardCheck, Ellipsis, Eye, FileText, Landmark, Lock, LogOut, Menu, Monitor, Moon, PenLine, Scale, Search, Shield, SquareCheckBig, Sun, Users, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import ThemeToggle from "./ThemeToggle";
 import { useTheme, type Theme } from "./useTheme";
@@ -29,17 +29,17 @@ import { guestBarText, guestHome } from "../lib/family-guest.mjs";
 import { tx } from "../lib/typograph.mjs";
 
 type Lang = "EN" | "RU";
-type SectionId = "today" | "ustav" | "board" | "calendar" | "council" | "review" | "companies" | "registry" | "people" | "kodeks" | "heritage" | "access" | "admin";
+type SectionId = "pult" | "today" | "ustav" | "board" | "calendar" | "council" | "review" | "companies" | "registry" | "people" | "kodeks" | "heritage" | "access" | "admin";
 type Item = { id: SectionId; href: string; label: string; badge?: number };
 /** A ⌘K command (not a section): sets the theme. */
 type Cmd = { id: `theme-${Theme}`; label: string; theme: Theme };
 /** `guest` (bus 176 P4): a read-only guest — only their sections, the blue «Только чтение · доступ до …» bar. */
-export type OsShellNav = { admin: boolean; editor: boolean; os: boolean; member: boolean; child?: boolean; guest?: { sections: string[]; until: string } | null };
+export type OsShellNav = { admin: boolean; editor: boolean; os: boolean; member: boolean; child?: boolean; guest?: { sections: string[]; until: string } | null; pult?: boolean };
 /** `id`: the viewer's own person page (their keys and letters) — the name in the user block opens it. */
 export type OsShellMe = { name: string | null; id?: string | null; role: "owner" | "editor" | "member" | "child" | "guest" };
 
 const ICON: Record<SectionId, LucideIcon> = {
-  today: Sun, ustav: Shield, board: SquareCheckBig, calendar: CalendarDays, council: Scale, review: ClipboardCheck, companies: Briefcase, registry: BookMarked, people: Users, kodeks: FileText,
+  pult: Gauge, today: Sun, ustav: Shield, board: SquareCheckBig, calendar: CalendarDays, council: Scale, review: ClipboardCheck, companies: Briefcase, registry: BookMarked, people: Users, kodeks: FileText,
   heritage: Landmark, access: Lock, admin: PenLine,
 };
 
@@ -65,7 +65,9 @@ const T = {
 } as const;
 
 function Logo() {
-  return <span aria-hidden="true" className="grid h-8 w-8 flex-none place-items-center rounded-[9px] bg-[#1a1a1a] font-serif text-fos-h2 font-semibold text-[#b08d57] ring-1 ring-[#b08d57]/40">K</span>;
+  // bus 184 (R0 rule, mockup v2): the header mark is the family crest on its own dark ground, never the letter «K».
+  // eslint-disable-next-line @next/next/no-img-element -- a 64 px static mark; the image optimiser adds nothing here
+  return <img src="/crest-mark-64.png" alt="" aria-hidden="true" width={32} height={32} className="h-8 w-8 flex-none rounded-[9px] bg-[#121110] object-cover ring-1 ring-[#b08d57]/40" />;
 }
 
 function Badge({ n, lang }: { n: number; lang: Lang }) {

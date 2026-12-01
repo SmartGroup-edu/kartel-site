@@ -21,11 +21,13 @@ import { familyWeek, adoptionRows } from "./adoption.mjs";
 import { canAddPhoto, canSeePhoto, deleteAfter, photoFile } from "./photo.mjs";
 import { addPending, pendingStatus, consumePending, checkCode } from "./signin.mjs";
 import { GUEST_SECTIONS, guestSectionOf, guestActive, cleanGuestInvite, guestView } from "./guest.mjs";
-import { pkConfig, registerOptions, registerVerify, authOptions, authVerify, keyView, cleanLabel } from "./passkeys.mjs";
+import { pkConfig, registerOptions, registerVerify, authOptions, authVerify, keyView, cleanLabel, stepUpOptions, verifyAssertion } from "./passkeys.mjs";
 import { KODEKS_V1, KODEKS_V1_APPROVED_ON, validKodeks, mondayOf, principleOfWeek, weekCount, countModeFor, canSeeRecognition, RECOGNITION_MAX, RECOGNITIONS_PER_DAY, cleanWoop, cleanAnchor } from "./kodeks.mjs";
 import { bodyAllowed, cleanWeight, cleanKcal, cleanGoal, weightTrend, gpLine } from "./body.mjs";
 import { newBodyKey, openBodyKey, wrapUnder, rowKey, rewrapBodyRows } from "./body-keys.mjs";
-import { subscribe as pushSubscribe, deliver as pushDeliver, pushTick, loadPush, overdueOf, quietFor, wakeOf, deviceOf, msg as pushMsg, QUIET_START, DEFAULT_WAKE } from "./push.mjs";
+import { subscribe as pushSubscribe, pushTick, loadPush, overdueOf, quietFor, wakeOf, deviceOf, msg as pushMsg, QUIET_START, DEFAULT_WAKE, notifyCtx } from "./push.mjs";
+import { notify, GROUPS, MODES, prefsView } from "./notify.mjs";
+import { pultConfig, loadRelayKey, verifyRelay, cleanItem, ingestItem, decisionsSince, cleanHeartbeat, itemNotice, pultView, itemView, stepUp, decide as pultDecide, later as pultLater, localMidnight, ID_RE as ITEM_ID_RE } from "./pult.mjs";
 import { cleanSubscription, endpointHash } from "./webpush.mjs";
 import { HEALTH_KINDS, healthPrefFor, familyTotals, tickDateOk, cleanEvening } from "./health.mjs";
 import { encryptNote, decryptNote, parseMasterKey, seal, open, sealBytes, openBytes, newDataKey, unwrapDataKey } from "./crypto.mjs";
@@ -63,7 +65,12 @@ function limiter() {
 const text = (v, max) => (typeof v === "string" && v.trim().length > 0 && v.length <= max ? v.trim() : null);
 
 /** @param {{ store: any, secret: string, masterKey: Buffer, filesDir?: string }} deps */
-export function createApp({ store, secret, masterKey, filesDir = "/data/docs", clock = () => new Date(), passkeys = pkConfig(), push = null }) {
+/**
+ * @param {{ store: any, secret: string, masterKey: Buffer, filesDir?: string, pult?: { r0Email: string } | null, relayKey?: string | null }} deps
+ *   bus 184: `pult` (PULT_ENABLED=1 + PULT_R0_EMAIL) switches «Пульт R0» on; `relayKey` (/run/secrets/relay_key) lets the
+ *   Mac relay in. Either missing → those routes are closed (fail-closed).
+ */
+export function createApp({ store, secret, masterKey, filesDir = "/data/docs", clock = () => new Date(), passkeys = pkConfig(), push = null, pult = null, relayKey = null }) {
   if (!secret || secret.length < 32) throw new Error("FAMILY_OS_SECRET must be >= 32 chars");
   const kek = parseMasterKey(masterKey);
   const allow = limiter();
@@ -72,6 +79,15 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
 
   // bus 183 U3: right after an approval, «План утверждён» goes out at once (the runner's 5-minute tick is the fallback).
   const announce = () => { if (push) pushTick(clock(), store, kek, push, { only: "plan" }).then((r) => { if (r.due) console.log(`[os] push.plan ${JSON.stringify(r)}`); }, () => console.error("[os] push.plan failed")); };
+
+  // bus 184: the one send function (§ A) and «Пульт R0». An R0 item is announced to R0's own devices (if R0 is a person).
+  const nctx = () => notifyCtx(store, kek, push);
+  const langOf = async (pid) => ((await store.getPrefs(pid))?.lang === "en" ? "en" : "ru");
+  const announceItem = async (it, opts = {}) => {
+    const r0 = pult ? await store.findPersonByEmail(pult.r0Email) : null;
+    try { return await notify(nctx(), itemNotice(it, r0?.id ?? null, r0 ? await langOf(r0.id) : "ru"), { now: clock(), ...opts }); }
+    catch { console.error("[os] pult.notify failed"); return null; }
+  };
 
   const reply = (res, code, obj) => {
     res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" });
@@ -202,6 +218,35 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
       if (section && !(await log({ action: "read", section, route: "page" }))) return;
       return reply(res, 200, { guest: guestView(g) });
     }
+    // bus 184 B2: the Mac relay — through the site (actor "relay:mac", signed by the site) AND signed by the relay's own key,
+    // which only this service holds. Only these three routes accept that actor; no other actor may call them.
+    const relayM = url.pathname.match(/^\/relay\/v1\/(items|decisions|heartbeat)$/);
+    if (auth.actor === "relay:mac" || url.pathname.startsWith("/relay/")) {
+      if (auth.actor !== "relay:mac" || !relayM) return reply(res, 403, { error: "forbidden" });
+      if (!pult || !relayKey) return reply(res, 503, { error: "relay_off" });
+      const op = relayM[1];
+      if ((op === "decisions") !== (req.method === "GET") || (op !== "decisions" && req.method !== "POST")) return reply(res, 405, { error: "method" });
+      // No budget for failed signatures: a shared one would let anyone lock the real relay out (a 256-bit HMAC cannot be
+      // guessed anyway). The per-route budget below counts verified calls only (the relay makes ~180 an hour).
+      const v = await verifyRelay({ headers: req.headers, raw: body, secret: relayKey, now: clock(), takeNonce: (n) => store.relayNonce(n) });
+      if (!v.ok) { console.warn(`[os] relay rejected: ${v.error}`); return reply(res, v.status, { error: "unauthorized" }); }
+      if (!allow(`relay:${op}`, 600, 3600_000)) return reply(res, 429, { error: "rate_limited" });
+      if (op === "items") {
+        const c = cleanItem(json(body));
+        if (c.error) { console.warn(`[os] relay item refused: ${c.error}`); return reply(res, 422, { error: c.error }); }
+        const r = await ingestItem({ store, announce: (it) => announceItem(it) }, c.item, clock());
+        console.log(`[os] relay.item ${r.status}`);
+        return reply(res, r.status, r.body);
+      }
+      if (op === "decisions") { const r = await decisionsSince(store, url.searchParams.get("since") ?? undefined); return reply(res, r.status, r.body); }
+      const h = cleanHeartbeat(json(body));
+      if (h.error) return reply(res, 422, { error: h.error });
+      await store.addHeartbeat(h.hb, clock());
+      await store.resolveSilent("hb");
+      if (h.hb.card_present && h.hb.card_mtime && h.hb.card_mtime >= localMidnight(localDate(clock()))) await store.resolveSilent("card");
+      return reply(res, 200, { ok: true });
+    }
+
     const who = parseActor(auth.actor);
     if (!who) return reply(res, 403, { error: "actor_required" });
     const writes = req.method !== "GET";
@@ -1573,6 +1618,68 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
       return { approved, skipped };
     }
 
+    // ================= bus 184 «Пульт R0» (R0 only) and the shared notification settings =================
+    // GET  /pult — waiting items, «Состояние системы» (4 tiles), «Сегодня».      GET /pult/items/:id — one item (marks it opened).
+    // POST /pult/items/:id/stepup { decision } — passkey options bound to this item and decision (approve | reject).
+    // POST /pult/items/:id/decide { decision, challenge_id, response } — verified server-side; nothing is written without it.
+    // POST /pult/items/:id/later — «Позже»: no step-up; back into the next digest.
+    // Anyone but R0 (the owner whose address is PULT_R0_EMAIL) gets 403 here; with Пульт off, 404.
+    const pultM = path.match(/^\/pult(?:\/items\/([^/]+)(?:\/(stepup|decide|later))?)?$/);
+    if (pultM) {
+      if (!pult) return reply(res, 404, { error: "not_found" });
+      if (!(admin && who.email === pult.r0Email)) { console.warn("[os] pult refused: not R0"); return reply(res, 403, { error: "forbidden" }); }
+      const now = clock();
+      if (!pultM[1]) { if (req.method !== "GET") return reply(res, 405, { error: "method" }); return reply(res, 200, await pultView(store, now)); }
+      if (!ITEM_ID_RE.test(pultM[1])) return reply(res, 400, { error: "bad_id" });
+      const itemId = pultM[1];
+      if (!pultM[2]) {
+        if (req.method !== "GET") return reply(res, 405, { error: "method" });
+        const it = await store.r0Item(itemId);
+        if (!it) return reply(res, 404, { error: "not_found" });
+        await store.openedByItem(itemId, now);
+        const ds = (await store.r0DecisionsSince(new Date(0), 1000)).filter((d) => d.item_id === itemId);
+        return reply(res, 200, { item: itemView(it, ds), step_up: { available: Boolean(passkeys), keys: passkeys ? (await store.pkList(who.email)).filter((k) => !k.flagged_at).length : 0 } });
+      }
+      if (req.method !== "POST") return reply(res, 405, { error: "method" });
+      const b = json(body) ?? {};
+      if (pultM[2] === "later") {
+        if (!allow(`pult:later`, 60, 3600_000)) return reply(res, 429, { error: "rate_limited" });
+        const r = await pultLater({ store, itemId, now, requeue: (it) => announceItem({ ...it, ifLater: it.if_later }, { route: "digest" }) });
+        console.log(`[os] pult.later ${r.status}`);
+        return reply(res, r.status, r.body);
+      }
+      if (!passkeys) return reply(res, 409, { error: "passkeys_off" });
+      if (pultM[2] === "stepup") {
+        if (!allow(`pult:stepup`, 20, 600_000)) return reply(res, 429, { error: "rate_limited" });
+        const r = await stepUp({ store, cfg: passkeys, email: who.email, itemId, decision: b.decision, now, options: stepUpOptions });
+        return reply(res, r.status, r.body);
+      }
+      if (!allow(`pult:decide`, 30, 3600_000)) return reply(res, 429, { error: "rate_limited" });
+      const r = await pultDecide({ store, cfg: passkeys, email: who.email, itemId, decision: b.decision, challengeId: b.challenge_id, response: b.response, now, verify: verifyAssertion });
+      console.log(`[os] pult.decide ${r.status}${r.body.error ? ` ${r.body.error}` : ""}`);
+      return reply(res, r.status, r.body);
+    }
+    // GET /notify/prefs — the viewer's «Что присылать» (R0 also sees the Пульт groups). PUT /notify/prefs { group, mode }.
+    // POST /push/opened { id } — the service worker's beacon: the viewer's own message (or digest) was opened.
+    if (path === "/notify/prefs" || path === "/push/opened") {
+      if (!me) return reply(res, 403, { error: "not_a_member" });
+      const r0 = Boolean(pult && admin && who.email === pult.r0Email);
+      if (path === "/push/opened") {
+        if (req.method !== "POST") return reply(res, 405, { error: "method" });
+        const id = json(body)?.id;
+        if (!UUID_RE.test(id ?? "")) return reply(res, 400, { error: "bad_id" });
+        if (!allow(`push:opened:${me.id}`, 120, 3600_000)) return reply(res, 429, { error: "rate_limited" });
+        return reply(res, 200, { opened: await store.markOpened(me.id, id, clock()) });
+      }
+      if (req.method === "GET") return reply(res, 200, { groups: prefsView(await store.notifyPrefs(me.id), { r0 }) });
+      if (req.method !== "PUT") return reply(res, 405, { error: "method" });
+      const b = json(body) ?? {};
+      if (!Object.hasOwn(GROUPS, b.group) || !MODES.includes(b.mode) || Object.keys(b).some((k) => k !== "group" && k !== "mode")) return reply(res, 400, { error: "bad_request" });
+      if (GROUPS[b.group].r0 && !r0) return reply(res, 403, { error: "forbidden" });
+      await store.setNotifyPref(me.id, b.group, b.mode);
+      return reply(res, 200, { groups: prefsView(await store.notifyPrefs(me.id), { r0 }) });
+    }
+
     // ================= bus 183 U3 screen notifications (Web Push) =================
     // GET  /push/status?h= — push on/off on this host, the viewer's own devices, whether this browser (endpoint hash) is
     //      theirs, their quiet hours today.
@@ -1618,7 +1725,8 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
       const lang = (await store.getPrefs(me.id))?.lang === "en" ? "en" : "ru";
       if (path === "/push/test") {
         if (!allow(`push:test:${me.id}`, 5, 600_000)) return reply(res, 429, { error: "rate_limited" });
-        const r = await pushDeliver(store, kek, push, me.id, pushMsg.test(lang));
+        const m = pushMsg.test(lang);
+        const { r } = await notify(nctx(), { personId: me.id, topic: "family.test", priority: "urgent", kind: m.kind, title: m.title, body: m.body, url: m.url, collapseKey: m.tag }, { now: clock(), test: true });
         return reply(res, 200, { devices: r.devices, ok: r.ok });
       }
       // /ustav/remind
@@ -1640,8 +1748,9 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
         if (!allow(`remind:${pid}`, 1, 15 * 60_000)) { out.limited++; continue; }
         if (pid !== me.id && !(await logged(res, { actor: who.email, subject: pid, entity: "ustav:remind", action: "write" }))) return;
         const lang = (await store.getPrefs(pid))?.lang === "en" ? "en" : "ru";
-        const r = await pushDeliver(store, kek, push, pid, pushMsg.remind(open, lang, from));
-        if (r.ok) out.reached++; else out.no_device++;
+        const m = pushMsg.remind(open, lang, from);
+        const sent = await notify(nctx(), { personId: pid, topic: "family.remind", priority: "urgent", kind: m.kind, title: m.title, body: m.body, url: m.url, collapseKey: m.tag }, { now: clock() });
+        if (sent.r?.ok || ["queued", "email"].includes(sent.status)) out.reached++; else if (sent.status === "off") out.nothing++; else out.no_device++;
       }
       await emit("ustav.reminded", null, String(out.reached));
       return reply(res, 200, out);
@@ -1883,6 +1992,9 @@ export function sessionGuarded(method, p) {
 export function routeClass(url = "") {
   const p = url.split("?")[0];
   if (p === "/healthz" || p === "/me" || p === "/people" || p === "/grants") return p;
+  // bus 184: an item id is the agent's own label — never logged
+  if (/^\/relay\/v1\/(items|decisions|heartbeat)$/.test(p) || p === "/pult" || p === "/notify/prefs" || p === "/push/opened") return p;
+  if (/^\/pult\/items\/[^/]+(\/(stepup|decide|later))?$/.test(p)) return "/pult/items/:id" + (p.match(/\/(stepup|decide|later)$/)?.[0] ?? "");
   if (/^\/grants\/[^/]+$/.test(p)) return "/grants/:id";
   if (p === "/guests" || p === "/guests/lookup" || p === "/guests/signin") return p;
   if (/^\/guests\/[^/]+\/(log|revoke)$/.test(p)) return "/guests/:id/" + p.split("/").pop();
@@ -1988,7 +2100,12 @@ async function main() {
   // bus 183 U3: the VAPID key (app-01 only, a mode-400 file like the master key, read-only here). Missing → push off; the rest runs.
   const push = await loadPush(readFile, process.env.FAMILY_OS_VAPID_KEY_FILE ?? "/run/secrets/vapid_key");
   console.log(push ? `[os] push on (key ${push.vapid.fingerprint})` : "[os] push off (no VAPID key)");
-  const handler = createApp({ store: pgStore(pool), secret: process.env.FAMILY_OS_SECRET, masterKey, filesDir: process.env.FAMILY_OS_FILES_DIR ?? "/data/docs", push });
+  // bus 184: «Пульт R0» — on only with PULT_ENABLED=1 and PULT_R0_EMAIL; the relay key file like the VAPID key (mode 400,
+  // read-only mount). Missing → the relay routes answer 503 relay_off; nothing else changes. Never printed.
+  const pult = pultConfig();
+  const relayKey = pult ? await loadRelayKey(readFile, process.env.FAMILY_OS_RELAY_KEY_FILE ?? "/run/secrets/relay_key") : null;
+  console.log(!pult ? "[os] pult off" : relayKey ? "[os] pult on (relay key present)" : "[os] pult on, relay off (no relay key)");
+  const handler = createApp({ store: pgStore(pool), secret: process.env.FAMILY_OS_SECRET, masterKey, filesDir: process.env.FAMILY_OS_FILES_DIR ?? "/data/docs", push, pult, relayKey });
   const port = Number(process.env.PORT ?? 8789);
   const logged = (req, res) => {
     const t0 = Date.now();

@@ -535,6 +535,75 @@ export function pgStore(pool) {
       if (outcome === "retry") await q("DELETE FROM push_sent WHERE person_id = $1 AND key = $2", [personId, key]);
       else if (outcome === "failed") await q("UPDATE push_sent SET outcome = 'failed' WHERE person_id = $1 AND key = $2", [personId, key]);
     },
+    // ---- bus 184 «Пульт R0» + the shared notification layer (§ A)
+    async notifyPref(pid, grp) { return (await q("SELECT mode FROM notify_pref WHERE person_id = $1 AND grp = $2", [pid, grp])).rows[0]?.mode ?? null; },
+    async notifyPrefs(pid) { return Object.fromEntries((await q("SELECT grp, mode FROM notify_pref WHERE person_id = $1", [pid])).rows.map((r) => [r.grp, r.mode])); },
+    async setNotifyPref(pid, grp, mode) {
+      await q("INSERT INTO notify_pref (person_id, grp, mode) VALUES ($1, $2, $3) ON CONFLICT (person_id, grp) DO UPDATE SET mode = EXCLUDED.mode, updated_at = now()", [pid, grp, mode]);
+    },
+    async addDelivery(r) {
+      await q(`INSERT INTO push_delivery (id, person_id, topic, priority, route, status, item_id, wrapped_key, msg_ct, sent_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [r.id, r.person_id ?? null, r.topic, r.priority, r.route, r.status, r.item_id ?? null, r.wrapped_key ?? null, r.msg_ct ?? null, r.sent_at ?? null]);
+    },
+    /** Processed: the outcome, when, and the sealed text wiped. */
+    async settleDeliveries(ids, status, at) {
+      if (ids.length) await q("UPDATE push_delivery SET status = $2, sent_at = $3, wrapped_key = NULL, msg_ct = NULL WHERE id = ANY($1::uuid[])", [ids, status, at]);
+    },
+    async deliveriesWaiting(status, before) {
+      return (await q("SELECT id, person_id, topic, priority, route, item_id, wrapped_key, msg_ct, created_at FROM push_delivery WHERE status = $1 AND created_at <= $2 ORDER BY created_at", [status, before])).rows;
+    },
+    /** First claim wins: only rows still in `from` move to «sending» (another tick cannot take them twice). */
+    async claimDeliveries(ids, from, flushId) {
+      return (await q("UPDATE push_delivery SET status = 'sending', flush_id = coalesce($3::uuid, flush_id) WHERE id = ANY($1::uuid[]) AND status = $2 RETURNING id, person_id, topic, priority, route, item_id, wrapped_key, msg_ct", [ids, from, flushId])).rows;
+    },
+    async unclaimDeliveries(ids, to) { await q("UPDATE push_delivery SET status = $2 WHERE id = ANY($1::uuid[]) AND status = 'sending'", [ids, to]); },
+    async escalationDue(before) {
+      return (await q(`SELECT id, person_id, topic, priority, route, item_id, sent_at FROM push_delivery WHERE priority = 'urgent' AND route = 'now' AND opened_at IS NULL AND escalated_at IS NULL
+                       AND status IN ('sent', 'none', 'failed') AND sent_at <= $1 ORDER BY sent_at`, [before])).rows;
+    },
+    async claimEscalation(id, at) { return (await q("UPDATE push_delivery SET escalated_at = $2 WHERE id = $1 AND escalated_at IS NULL AND opened_at IS NULL", [id, at])).rowCount === 1; },
+    async releaseEscalation(id) { await q("UPDATE push_delivery SET escalated_at = NULL WHERE id = $1", [id]); },
+    /** The beacon: a message (or a digest, by its flush id) of THIS person was opened. */
+    async markOpened(pid, id, at) { return (await q("UPDATE push_delivery SET opened_at = $3 WHERE (id = $2 OR flush_id = $2) AND person_id = $1 AND opened_at IS NULL", [pid, id, at])).rowCount; },
+    async openedByItem(itemId, at) {
+      await q("UPDATE push_delivery SET opened_at = $2 WHERE item_id = $1 AND opened_at IS NULL", [itemId, at]);
+      await q("UPDATE r0_items SET opened_at = coalesce(opened_at, $2) WHERE id = $1", [itemId, at]);
+    },
+    async r0Item(id) { return (await q("SELECT * FROM r0_items WHERE id = $1", [id])).rows[0] ?? null; },
+    async r0Upsert(it, at) {
+      await q(`INSERT INTO r0_items (id, topic, priority, title, ask, risk, if_later, payload_hash, received_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+               ON CONFLICT (id) DO UPDATE SET topic = EXCLUDED.topic, priority = EXCLUDED.priority, title = EXCLUDED.title, ask = EXCLUDED.ask, risk = EXCLUDED.risk,
+                 if_later = EXCLUDED.if_later, payload_hash = EXCLUDED.payload_hash, updated_at = EXCLUDED.updated_at`,
+        [it.id, it.topic, it.priority, it.title, it.ask, it.risk ?? "", it.if_later ?? "", it.payload_hash, at]);
+    },
+    async r0Waiting() { return (await q("SELECT * FROM r0_items WHERE status IN ('open', 'later') ORDER BY received_at")).rows; },
+    async r0ReceivedSince(since) { return (await q("SELECT * FROM r0_items WHERE received_at >= $1 ORDER BY received_at DESC LIMIT 100", [since])).rows; },
+    /** One statement: the item leaves «open»/«later» and the decision is appended — or nothing happens (already decided). */
+    async r0Decide(itemId, decision, { stepUp, passkeyId }, at) {
+      const r = await q(`WITH u AS (UPDATE r0_items SET status = $2, decided_at = CASE WHEN $2 = 'later' THEN NULL ELSE $5::timestamptz END, updated_at = $5
+                                    WHERE id = $1 AND status IN ('open', 'later') RETURNING id)
+                         INSERT INTO r0_decisions (item_id, decision, decided_at, step_up, passkey_id) SELECT id, $3, $5, $4, $6 FROM u RETURNING decided_at`,
+        [itemId, decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "later", decision, stepUp, at, passkeyId]);
+      return r.rows[0]?.decided_at ?? null;
+    },
+    async r0DecisionsSince(since, limit) {
+      return (await q("SELECT d.item_id, d.decision, d.decided_at, d.step_up, i.title FROM r0_decisions d JOIN r0_items i ON i.id = d.item_id WHERE d.decided_at >= $1 ORDER BY d.decided_at, d.id LIMIT $2", [since, limit])).rows;
+    },
+    /** A heartbeat (or today's card) ends the matching open «Система молчит». */
+    async resolveSilent(suffix) { return (await q("UPDATE r0_items SET status = 'resolved', updated_at = now() WHERE topic = 'system.silent' AND status IN ('open', 'later') AND id LIKE $1", [`%-${suffix}`])).rowCount; },
+    async relayNonce(nonce) { return (await q("INSERT INTO relay_nonce (nonce) VALUES ($1) ON CONFLICT DO NOTHING", [nonce])).rowCount === 1; },
+    async addHeartbeat(hb, at) {
+      await q("INSERT INTO relay_heartbeat (received_at, relay_version, pending_items, rejected_files, card_present, card_mtime, card_verdict) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        [at, hb.relay_version, hb.pending_items, hb.rejected_files, hb.card_present, hb.card_mtime, hb.card_verdict]);
+    },
+    async lastHeartbeat() { return (await q("SELECT * FROM relay_heartbeat ORDER BY received_at DESC LIMIT 1")).rows[0] ?? null; },
+    async cardSince(since) { return (await q("SELECT 1 FROM relay_heartbeat WHERE received_at >= $1 AND card_present AND card_mtime >= $1 LIMIT 1", [since])).rowCount > 0; },
+    async stepUpAdd(c) { await q("INSERT INTO pult_stepup (id, email, item_id, decision, challenge, expires_at) VALUES ($1, $2, $3, $4, $5, $6)", [c.id, c.email, c.item_id, c.decision, c.challenge, c.expires_at]); },
+    async stepUpTake(id, email, itemId, decision, at) {
+      const c = (await q("DELETE FROM pult_stepup WHERE id = $1 AND email = $2 AND item_id = $3 AND decision = $4 RETURNING challenge, expires_at", [id, email, itemId, decision])).rows[0];
+      return c && new Date(c.expires_at) > at ? c : null;
+    },
+    async stepUpPrune(at) { await q("DELETE FROM pult_stepup WHERE expires_at <= $1", [at]); },
   };
 }
 
@@ -546,6 +615,7 @@ export function memoryStore({ clock = () => new Date() } = {}) {
   const kodeks = [], picks = new Map(), recs = [];
   const seen = new Map(), invites = [], photos = [], cutoffs = new Map(), hprefs = new Map(), hticks = new Map(), evenings = new Map(), bprefs = new Map(), blogs = new Map(), bgoals = new Map(), bkeys = new Map();
   const pk = { users: new Map(), keys: [], challenges: new Map(), attempts: [], notices: [] };
+  const nprefs = new Map(), deliveries = new Map(), r0items = new Map(), r0decisions = [], heartbeats = [], nonces = new Map(), stepups = new Map();
   const signins = new Map();
   const guests = new Map(), glog = [];
   const rules = new Map(["digest", "evening_checkin", "documents_in_digest", "missed_routine_parent_note", "council_reminder", "board_new_tasks", "plan_ready", "needs_decision"].map((id) => [id, { id, enabled: ["digest", "evening_checkin"].includes(id), dry_run: true }]));
@@ -823,6 +893,45 @@ export function memoryStore({ clock = () => new Date() } = {}) {
     async claimPush(pid, key, date) { const k = `${pid}|${key}`; if (psent.has(k)) return false; psent.set(k, { person_id: pid, key, family_date: date, outcome: "sent" }); return true; },
     async settlePush(pid, key, outcome) { const k = `${pid}|${key}`; if (outcome === "retry") psent.delete(k); else if (outcome === "failed" && psent.has(k)) psent.get(k).outcome = "failed"; },
 
-    _raw: { builds, pubs, psubs, psent, guests, glog, pk, photos: () => photos, notes, log, docs: () => docs, files: () => files, checks, events, rchecks, goals, meetings, ics, btasks, templates, approvals },
+    // ---- bus 184
+    async notifyPref(pid, grp) { return nprefs.get(`${pid}|${grp}`) ?? null; },
+    async notifyPrefs(pid) { return Object.fromEntries([...nprefs.entries()].filter(([k]) => k.startsWith(`${pid}|`)).map(([k, v]) => [k.split("|")[1], v])); },
+    async setNotifyPref(pid, grp, mode) { nprefs.set(`${pid}|${grp}`, mode); },
+    async addDelivery(r) { if (deliveries.has(r.id)) throw Object.assign(new Error("duplicate"), { code: "23505" }); deliveries.set(r.id, { person_id: null, item_id: null, flush_id: null, wrapped_key: null, msg_ct: null, sent_at: null, opened_at: null, escalated_at: null, ...r, created_at: clock() }); },
+    async settleDeliveries(ids, status, at) { for (const id of ids) { const d = deliveries.get(id); if (d) Object.assign(d, { status, sent_at: at, wrapped_key: null, msg_ct: null }); } },
+    async deliveriesWaiting(status, before) { return [...deliveries.values()].filter((d) => d.status === status && d.created_at <= before).map((d) => ({ ...d })); },
+    async claimDeliveries(ids, from, flushId) { const out = []; for (const id of ids) { const d = deliveries.get(id); if (d && d.status === from) { d.status = "sending"; if (flushId) d.flush_id = flushId; out.push({ ...d }); } } return out; },
+    async unclaimDeliveries(ids, to) { for (const id of ids) { const d = deliveries.get(id); if (d?.status === "sending") d.status = to; } },
+    async escalationDue(before) { return [...deliveries.values()].filter((d) => d.priority === "urgent" && d.route === "now" && !d.opened_at && !d.escalated_at && ["sent", "none", "failed"].includes(d.status) && d.sent_at && d.sent_at <= before).map((d) => ({ ...d })); },
+    async claimEscalation(id, at) { const d = deliveries.get(id); if (!d || d.escalated_at || d.opened_at) return false; d.escalated_at = at; return true; },
+    async releaseEscalation(id) { const d = deliveries.get(id); if (d) d.escalated_at = null; },
+    async markOpened(pid, id, at) { let n = 0; for (const d of deliveries.values()) if ((d.id === id || d.flush_id === id) && d.person_id === pid && !d.opened_at) { d.opened_at = at; n++; } return n; },
+    async openedByItem(itemId, at) { for (const d of deliveries.values()) if (d.item_id === itemId && !d.opened_at) d.opened_at = at; const it = r0items.get(itemId); if (it && !it.opened_at) it.opened_at = at; },
+    async r0Item(id) { const it = r0items.get(id); return it ? { ...it } : null; },
+    async r0Upsert(it, at) {
+      const prev = r0items.get(it.id), row = { id: it.id, topic: it.topic, priority: it.priority, title: it.title, ask: it.ask, risk: it.risk ?? "", if_later: it.if_later ?? "", payload_hash: it.payload_hash, updated_at: at };
+      r0items.set(it.id, prev ? { ...prev, ...row } : { ...row, status: "open", received_at: at, opened_at: null, decided_at: null });
+    },
+    async r0Waiting() { return [...r0items.values()].filter((x) => ["open", "later"].includes(x.status)).map((x) => ({ ...x })); },
+    async r0ReceivedSince(since) { return [...r0items.values()].filter((x) => new Date(x.received_at) >= since).map((x) => ({ ...x })); },
+    async r0Decide(itemId, decision, { stepUp, passkeyId }, at) {
+      const it = r0items.get(itemId);
+      if (!it || !["open", "later"].includes(it.status)) return null;
+      if ((decision === "later") === stepUp || stepUp !== (passkeyId !== null)) throw new Error("r0_decisions check violated");
+      Object.assign(it, { status: decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "later", decided_at: decision === "later" ? null : at, updated_at: at });
+      r0decisions.push(Object.freeze({ id: r0decisions.length + 1, item_id: itemId, decision, decided_at: at, step_up: stepUp, passkey_id: passkeyId }));
+      return at;
+    },
+    async r0DecisionsSince(since, limit) { return r0decisions.filter((d) => new Date(d.decided_at) >= since).sort((a, b) => new Date(a.decided_at) - new Date(b.decided_at) || a.id - b.id).slice(0, limit).map((d) => ({ ...d, title: r0items.get(d.item_id)?.title })); },
+    async resolveSilent(suffix) { let n = 0; for (const it of r0items.values()) if (it.topic === "system.silent" && ["open", "later"].includes(it.status) && it.id.endsWith(`-${suffix}`)) { it.status = "resolved"; n++; } return n; },
+    async relayNonce(nonce) { if (nonces.has(nonce)) return false; nonces.set(nonce, clock()); return true; },
+    async addHeartbeat(hb, at) { heartbeats.push({ id: heartbeats.length + 1, received_at: at, ...hb }); },
+    async lastHeartbeat() { return [...heartbeats].sort((a, b) => new Date(b.received_at) - new Date(a.received_at))[0] ?? null; },
+    async cardSince(since) { return heartbeats.some((h) => new Date(h.received_at) >= since && h.card_present && h.card_mtime && new Date(h.card_mtime) >= since); },
+    async stepUpAdd(c) { stepups.set(c.id, { ...c }); },
+    async stepUpTake(id, email, itemId, decision, at) { const c = stepups.get(id); if (!c || c.email !== email || c.item_id !== itemId || c.decision !== decision) return null; stepups.delete(id); return c.expires_at > at ? c : null; },
+    async stepUpPrune(at) { for (const [id, c] of stepups) if (c.expires_at <= at) stepups.delete(id); },
+
+    _raw: { nprefs, deliveries, r0items, r0decisions, heartbeats, nonces, stepups, builds, pubs, psubs, psent, guests, glog, pk, photos: () => photos, notes, log, docs: () => docs, files: () => files, checks, events, rchecks, goals, meetings, ics, btasks, templates, approvals },
   };
 }
