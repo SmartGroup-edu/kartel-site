@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { familyGateDecision, guestMay } from "@/app/lib/family-gate";
 import { familyEnv } from "@/app/lib/family-env";
-import { getOsState, getBoard, getSprint } from "@/app/lib/family-os";
+import { getOsState, getBoard, getSprint, getUstavDay } from "@/app/lib/family-os";
+import { weekUstav } from "@/app/lib/family-ustav.mjs";
+import { shortNames } from "@/app/lib/family-today.mjs";
+import type { UstavWeekRow } from "@/app/components/FamilyUstav";
 import { reviewDays, nextMonday, weekReview } from "@/app/lib/family-week-review.mjs";
 import FamilyWeekReview, { type WeekReview } from "@/app/components/FamilyWeekReview";
 import FamilyOsDown from "@/app/components/FamilyOsDown";
@@ -24,6 +27,9 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
  * existing three-goal store, GET /sprint?week= · POST /sprint/goals). Reads: the edge /me, /me, /people, /my-tasks
  * (shell), today's /board, one /board per earlier day of the week (0–6) and /sprint: at most 12, on a Sunday.
  * Members only (the owner who is not one gets the family 404, like «Задачи»); a child is sent back to «Мой день».
+ * bus 183 U2: «Устав недели» — one GET /ustav/day per day of the week (Monday to today, ≤ 7): a parent gets every
+ * member, an adult who is not a parent only themselves (the service decides and logs). Not for a guest (the service
+ * refuses a guest every «Устав» route, so it is not even asked).
  */
 export default async function FamilyReviewPage({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params;
@@ -42,7 +48,10 @@ export default async function FamilyReviewPage({ params }: { params: Promise<{ l
   if (!todayBoard) return <FamilyWeekReview lang={L} review={null} sprint={null} />;
   const today = todayBoard.today, days = reviewDays(today);
   const [sprint, ...past] = await Promise.all([getSprint(session, nextMonday(today)), ...days.slice(0, -1).map((d) => getBoard(session, d))]);
+  const ustavDays = session.guest ? [] : await Promise.all(days.map((d) => getUstavDay(session, d)));
+  const short = shortNames(state.people.map((p) => ({ id: p.id, name: L === "EN" ? p.name_en : p.name_ru })));
+  const ustav = { rows: weekUstav(ustavDays, short) as UstavWeekRow[], missing: ustavDays.filter((d) => !d).length };
   const people = session.guest ? todayBoard.members.map(({ id, name_en, name_ru, kind }) => ({ id, name_en, name_ru, kind })) : state.people;
   const review = weekReview({ boards: [...past, todayBoard], days, today, people, lang: L }) as WeekReview;
-  return <FamilyWeekReview lang={L} review={review} sprint={sprint} />;
+  return <FamilyWeekReview lang={L} review={review} sprint={sprint} ustav={ustav} />;
 }

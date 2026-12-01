@@ -11,12 +11,12 @@ const ids = (o) => osShellNav({ lang: "RU", ...o }).groups.map((g) => [g.id, g.i
 test("route mapping: the old addresses, the new names (RU and EN)", () => {
   const all = osShellNav({ lang: "RU", admin: true, os: true, editor: false, member: true }).groups.flatMap((g) => g.items);
   assert.deepEqual(all.map((i) => [i.href, i.label]), [
-    ["/ru/family/os", "Сегодня"], ["/ru/family/os/board", "Задачи"], ["/ru/family/os/calendar", "Календарь"], ["/ru/family/os/council", "Решения"], ["/ru/family/os/review", "Обзор недели"],
+    ["/ru/family/os", "Сегодня"], ["/ru/family/os/board", "Задачи"], ["/ru/family/os/calendar", "Календарь"], ["/ru/family/os/council", "Решения"], ["/ru/family/os/ustav", "Устав дня"], ["/ru/family/os/review", "Обзор недели"],
     ["/ru/family/os/people", "Люди"], ["/ru/family/os/kodeks", "Документы и правила"], ["/ru/family", "Наследие"],
     ["/ru/family/os/companies", "Компании и проекты"], ["/ru/registry", "Реестр и KARTEL Core"], ["/ru/family/os/access", "Доступ и безопасность"], ["/ru/family/admin", "Редактор наследия"],
   ]);
   const en = osShellNav({ lang: "EN", admin: true, os: true, member: true }).groups.flatMap((g) => g.items);
-  assert.deepEqual(en.map((i) => i.label), ["Today", "Tasks", "Calendar", "Decisions", "Weekly review", "People", "Documents and rules", "Heritage", "Companies and projects", "Registry and KARTEL Core", "Access and security", "Heritage editor"]);
+  assert.deepEqual(en.map((i) => i.label), ["Today", "Tasks", "Calendar", "Decisions", "Daily charter", "Weekly review", "People", "Documents and rules", "Heritage", "Companies and projects", "Registry and KARTEL Core", "Access and security", "Heritage editor"]);
   // bus 176 P1: the registry item is the one address outside /family (KARTEL Core and the registry moved behind sign-in)
   assert.ok(en.every((i) => i.href.startsWith("/en/family") || (i.id === "registry" && i.href === "/en/registry")));
 });
@@ -31,7 +31,7 @@ test("no technical labels on screen: no Kodeks, Council, Board, Week, Access, re
 });
 
 test("groups (bus 182 G1): Сегодня · Задачи · Календарь · Решения on view, the rest under «Ещё»; the phone tab bar is the main four", () => {
-  assert.deepEqual(ids({ admin: true, os: true, member: true }), [["main", ["today", "board", "calendar", "council"]], ["more", ["review", "people", "kodeks", "heritage", "companies", "registry", "access", "admin"]]]);
+  assert.deepEqual(ids({ admin: true, os: true, member: true }), [["main", ["today", "board", "calendar", "council"]], ["more", ["ustav", "review", "people", "kodeks", "heritage", "companies", "registry", "access", "admin"]]]);
   const n = osShellNav({ lang: "RU", admin: false, os: true, member: true });
   assert.deepEqual(n.tabs.map((t) => t.id), ["today", "board", "calendar", "council"]);
   assert.deepEqual(n.groups.map((g) => g.label), [null, "Ещё"]);
@@ -52,7 +52,7 @@ test("«Ещё» (bus 182 G1): a <details> open when the current page lives in i
 
 test("hidden, never dead: a section shows only when its page exists for this viewer", () => {
   // a member: no «Доступ и безопасность», no editor
-  assert.deepEqual(ids({ admin: false, os: true, member: true }).flatMap(([, x]) => x), ["today", "board", "calendar", "council", "review", "people", "kodeks", "heritage", "companies", "registry"]);
+  assert.deepEqual(ids({ admin: false, os: true, member: true }).flatMap(([, x]) => x), ["today", "board", "calendar", "council", "ustav", "review", "people", "kodeks", "heritage", "companies", "registry"]);
   // the owner who is not a member: those pages answer 404 (QA-156 L7), Кодекс and «Обзор недели» too; the registry's
   // companies need no Family OS data, so the owner keeps them (bus 172 P6)
   assert.deepEqual(ids({ admin: true, os: true, member: false }).flatMap(([, x]) => x), ["today", "people", "heritage", "companies", "registry", "access", "admin"]);
@@ -75,7 +75,7 @@ test("hidden, never dead: a section shows only when its page exists for this vie
 test("current section: /os/week belongs to Календарь, a person's page to Люди", () => {
   const cases = { "/ru/family/os": "today", "/en/family/os/": "today", "/ru/family/os/board": "board", "/ru/family/os/calendar": "calendar", "/ru/family/os/week": "calendar",
     "/ru/family/os/council": "council", "/ru/family/os/people": "people", "/ru/family/os/people/0b6f7a4e-0000-4000-8000-000000000000": "people",
-    "/ru/family/os/kodeks": "kodeks", "/ru/family/os/access": "access", "/ru/family/os/review": "review", "/ru/family/os/companies": "companies", "/ru/family": "heritage", "/ru/family/admin": "admin", "/ru/family/os/nope": null,
+    "/ru/family/os/kodeks": "kodeks", "/ru/family/os/access": "access", "/ru/family/os/review": "review", "/ru/family/os/ustav": "ustav", "/ru/family/os/companies": "companies", "/ru/family": "heritage", "/ru/family/admin": "admin", "/ru/family/os/nope": null,
     // bus 181 F2: Core and the registry render in the shell too, under «Реестр и KARTEL Core»
     "/ru/registry": "registry", "/en/registry/layers": "registry", "/ru/core": "registry", "/ru/registryx": null, "/ru/corex": null };
   for (const [p, want] of Object.entries(cases)) assert.equal(activeOsSection(p), want, p);

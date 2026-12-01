@@ -56,7 +56,7 @@ test("H1 wiring: edge gate, family-media, the editor API and every Family OS cal
 
 test("L7: the owner who is not a member: those sections answer 404; unknown family addresses too", () => {
   const proxy = src("proxy.ts");
-  assert.match(proxy, /const MEMBER_ONLY = \/\^\\\/\(en\|ru\)\\\/family\\\/os\\\/\(board\|council\|calendar\|kodeks\|week\|review\)/);
+  assert.match(proxy, /const MEMBER_ONLY = \/\^\\\/\(en\|ru\)\\\/family\\\/os\\\/\(board\|council\|calendar\|kodeks\|week\|review\|ustav\)/);
   assert.match(proxy, /if \(MEMBER_ONLY\.test\(pathname\) && owner && os\.state === "ok" && !os\.member\) return familyNotFound\(request, lang, pathname\);/);
   assert.match(proxy, /if \(!FAMILY_ROUTES\.test\(pathname\)\) return familyNotFound\(request, lang, pathname\);/);
   const re = new RegExp(proxy.match(/const FAMILY_ROUTES = \/(.+)\/;/)[1]);

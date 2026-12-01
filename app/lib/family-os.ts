@@ -287,3 +287,31 @@ export async function noteSignIn(email: string): Promise<void> {
   if (!osEnabled()) return;
   try { await osCall("POST", "/signins", osActor({ email, cpifSubjectId: email })); } catch { console.warn("[family-os] signin note failed"); }
 }
+
+// ---- bus 183 U2: «Устав дня» (service routes from U1) ------------------------------------------------
+export type OsPillar = "regime" | "knowledge" | "strength" | "virtue";
+export type OsUstavItem = { type: "schedule" | "task"; id: string; title: string; pillar: OsPillar | null; at_time: string | null; until_time: string | null; done: boolean; overdue: boolean; state?: OsTaskState };
+export type OsUstavPerson = {
+  id: string; name_ru: string; name_en: string; kind: "adult" | "child"; role: "father" | "mother" | "parent" | "adult" | "child";
+  items: OsUstavItem[]; progress: Record<OsPillar, { done: number; total: number }>; missed: number; health: { move: boolean; sleep: boolean };
+};
+/** approval.title: "father" | "mother" of the parent who approved («Мама утвердила»); null for «auto» or no title. */
+export type OsUstavStamp = { auto: boolean; by: string | null; title: "father" | "mother" | null; at: string | null };
+export type OsUstavDay = { date: string; today: string; now: string; parent: boolean; published: boolean; approval: OsUstavStamp | null; people: OsUstavPerson[] };
+export type OsScheduleItem = { id: string; title: string; pillar: OsPillar; rrule: string; mask: string | null; day_type: "weekday" | "weekend" | "all" | "mixed"; at_time: string | null; until_time: string | null; seed_default: "r0" | "example" | null };
+export type OsSchedule = { person_id: string; role: OsUstavPerson["role"]; can_manage: boolean; weekday: OsScheduleItem[]; weekend: OsScheduleItem[]; other: OsScheduleItem[] };
+export type OsUstavPlan = {
+  date: string; built: { at: string | null; by: string | null; created: number } | null; approval: OsUstavStamp | null; approve_by: string;
+  people: { id: string; name_ru: string; name_en: string; kind: "adult" | "child"; schedule: unknown[]; trainings: unknown[]; tasks: unknown[]; homework: unknown[] }[];
+};
+const DAY_Q = /^\d{4}-\d{2}-\d{2}$/;
+/** GET /ustav/day: a parent gets every member, anyone else their own day only (the service decides and logs). */
+export const getUstavDay = (session: S, date?: string, person?: string) => {
+  const q = new URLSearchParams();
+  if (date && DAY_Q.test(date)) q.set("date", date);
+  if (person && /^[0-9a-f-]{36}$/.test(person)) q.set("person", person);
+  return safe<OsUstavDay>(q.size ? `/ustav/day?${q}` : "/ustav/day", session);
+};
+export const getSchedule = (session: S, personId: string) => safe<OsSchedule>(`/people/${personId}/schedule`, session);
+/** GET /ustav/plan (parents): tomorrow's plan, its build and approval stamps. */
+export const getUstavPlan = (session: S) => safe<OsUstavPlan>("/ustav/plan", session);

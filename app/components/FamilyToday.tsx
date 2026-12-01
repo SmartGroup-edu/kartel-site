@@ -22,15 +22,19 @@ import { osSend, TodayBoard } from "./FamilyBoard";
 import { TodayPrinciple, TodayRecognition } from "./FamilyKodeks";
 import type { OsMyBoard, OsBoard, OsPerson, OsPrinciple, OsRecognition, OsKodeksPrinciple, OsReminder } from "../lib/family-os";
 import { ruPlural } from "../lib/family-routines.mjs";
+import { PILLAR_NAMES } from "../lib/family-ustav.mjs";
+import { PillarLine, PillarTiles } from "./FamilyUstav";
 
 type Lang = "EN" | "RU";
-type Item = { key: string; type: "task" | "routine"; id: string; title: string; state?: string; kind?: string; done: boolean; checkable: boolean; nudge: boolean; time: string | null; slot: string | null; inProgress: boolean; overdue?: boolean };
+type Item = { key: string; type: "task" | "routine"; id: string; title: string; state?: string; kind?: string; done: boolean; checkable: boolean; nudge: boolean; time: string | null; slot: string | null; inProgress: boolean; overdue?: boolean; pillar?: string | null; until?: string | null; now?: boolean };
 type Sched = { key: string; kind: "council" | "event" | "birthday"; time: string | null; title: string; age: number | null };
 type Decision = { key: string; type: "task" | "plan"; title: string | null; who: string; why: "declined" | "not_accepted" | "plan"; date?: string; count?: number };
 type FamilyRow = { id: string; name: string; open: number; done: number; total: number; current: string | null; routines: { done: number; total: number } | null; me: boolean };
 export type TodayModel = {
   child: boolean; adult: boolean; owner: boolean; today: string; greeting: string; name?: string | null;
   items: Item[]; newTasks: number; paused: boolean; summary: { decisions: number | null }; canAdd: boolean;
+  /** bus 183 U2: the day carries the «Устав» — the list is its timeline, with the progress per pillar. */
+  ustav?: boolean; progress?: Record<string, { done: number; total: number }> | null;
   schedule: Sched[] | null; decisions: Decision[] | null; family: FamilyRow[] | null;
 };
 
@@ -166,6 +170,9 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
   // A task has a deadline («до 18:00»); a routine has a time of day («07:30»).
   const when = (x: Item) => (x.time ? (x.type === "task" ? `${t.by} ${x.time}` : x.time) : x.slot ? t.slot[x.slot] ?? "" : "");
   const typeLabel = (x: Item) => (x.type === "task" ? t.task : x.kind === "rotation" ? t.rotation : x.kind === "chore" ? t.chore : t.routine);
+  // bus 183 U2: on the timeline the time is in its own column; the line under the title names the pillar (the colour is
+  // never the only carrier), the end time and, for a board task, that it is one.
+  const ustavSub = (x: Item) => [x.pillar ? PILLAR_NAMES[lang][x.pillar] : x.type === "task" ? "" : typeLabel(x), x.until ? `${t.by} ${x.until}` : "", x.type === "task" ? (x.time ? `${t.task} · ${t.by} ${x.time}` : t.task) : x.time ? "" : when(x)];
 
   // bus 182 G2: a parent adds a task for themselves to today's plan (the board's own route) and takes it at once; anyone
   // else adds a routine or chore on their own page.
@@ -243,10 +250,13 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
                   <Link prefetch={false} href={`${base}/board`} className={MORE}>{t.allTasks}<ArrowRight aria-hidden="true" className="h-3.5 w-3.5" /></Link>
                 </div>
                 {model.paused && <p className="mt-1 rounded-[10px] border border-dashed border-[var(--border)] px-3 py-2 text-fos-sm text-[var(--text-secondary)]">{t.paused}</p>}
+                {model.ustav && model.progress && <PillarTiles lang={lang} progress={model.progress} className="mb-1 mt-2" />}
                 {items.length > 0 && (
-                  <ul className="mt-1">
+                  <ul className="mt-1" {...(model.ustav ? { "data-timeline": "" } : {})}>
                     {items.map((x) => (
-                      <li key={x.key} data-item={x.type} data-done={x.done ? "1" : "0"} className={ROW}>
+                      <li key={x.key} data-item={x.type} data-done={x.done ? "1" : "0"} data-pillar={x.pillar ?? undefined} data-now={x.now ? "" : undefined}
+                        className={`${ROW} ${x.now ? "-mx-2 rounded-[10px] border-t-transparent bg-[var(--accent-soft)] px-2 [&+li]:border-t-transparent" : ""}`}>
+                        {model.ustav && <><span className="w-11 flex-none text-fos-sm font-medium tabular-nums text-[var(--foreground)]">{x.time ?? ""}</span><PillarLine pillar={x.pillar ?? null} className="my-0.5" /></>}
                         <button type="button" role="checkbox" aria-checked={x.done} aria-label={t.check(x.title)} disabled={!x.checkable || (x.type === "task" && x.done)} onClick={() => tick(x)}
                           className="-ml-3 grid h-11 w-11 flex-none place-items-center rounded-[10px] disabled:cursor-default">
                           <span aria-hidden="true" className={`grid h-5 w-5 place-items-center rounded-[6px] border-2 transition-colors ${x.done ? "border-[var(--ok)] bg-[var(--ok)] text-[var(--fos-on-ok)]" : "border-[var(--fos-control)]"}`}>
@@ -255,7 +265,7 @@ export default function FamilyToday({ lang, model, dateLine, myBoard, board, peo
                         </button>
                         <div className="-ml-1.5 min-w-0 flex-1">
                           <p className={`truncate font-medium ${x.done ? "font-normal text-[var(--muted)] line-through" : "text-[var(--foreground)]"}`}>{ty(x.title)}</p>
-                          <p className={SUB}>{[typeLabel(x), when(x)].filter(Boolean).join(" · ")}</p>
+                          <p className={SUB}>{(model.ustav ? ustavSub(x) : [typeLabel(x), when(x)]).filter(Boolean).join(" · ")}</p>
                           {x.nudge && (
                             <div data-nudge="" className="mt-1.5 flex flex-wrap items-center gap-2 text-fos-sm">
                               <span className="text-[var(--text-secondary)]">{t.stillDoing}</span>
@@ -390,14 +400,17 @@ function ChildDay({ t, lang, model, items, done, tick, answer, err, when, dateLi
               {items.length > 0 && (
                 <>
                   <p className="mb-2.5 mt-0.5 text-fos-cap text-[var(--text-secondary)]">{t.tapHint}</p>
-                  <ul className="grid gap-2">
+                  {model.ustav && model.progress && <PillarTiles lang={lang} progress={model.progress} className="mb-2.5" />}
+                  <ul className="grid gap-2" {...(model.ustav ? { "data-timeline": "" } : {})}>
                     {items.map((x) => (
-                      <li key={x.key} data-item={x.type} data-done={x.done ? "1" : "0"}>
+                      <li key={x.key} data-item={x.type} data-done={x.done ? "1" : "0"} data-pillar={x.pillar ?? undefined} data-now={x.now ? "" : undefined}>
                         <button type="button" role="checkbox" aria-checked={x.done} aria-label={t.check(x.title)} disabled={!x.checkable || (x.type === "task" && x.done)} onClick={() => tick(x)} data-kid-task=""
-                          className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left font-medium transition-colors disabled:cursor-default ${x.done ? "border-[var(--ok)] bg-[var(--ok-soft)] text-[var(--muted)] line-through" : "border-[var(--border)] bg-[var(--fos-panel)] text-[var(--foreground)] enabled:hover:border-[var(--fos-blue)]"}`}>
+                          className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left font-medium transition-colors disabled:cursor-default ${x.done ? "border-[var(--ok)] bg-[var(--ok-soft)] text-[var(--muted)] line-through" : `${x.now ? "border-[var(--fos-gold-line)] bg-[var(--accent-soft)]" : "border-[var(--border)] bg-[var(--fos-panel)]"} text-[var(--foreground)] enabled:hover:border-[var(--fos-blue)]`}`}>
+                          {/* bus 183 U2 (mockup «Мой день»): the time, the pillar's colour line, then the thing to do */}
+                          {model.ustav && <><span className="w-11 flex-none text-fos-sm tabular-nums no-underline">{x.time ?? ""}</span><PillarLine pillar={x.pillar ?? null} /></>}
                           <span className="min-w-0 flex-1">
                             <span className="block">{ty(x.title)}</span>
-                            {(when(x) || x.state === "declined" || x.inProgress) && <span className="mt-0.5 block text-fos-cap font-normal text-[var(--text-secondary)] no-underline">{[when(x), x.state === "declined" ? t.waitParents : x.inProgress ? t.inProgress : ""].filter(Boolean).join(" · ")}</span>}
+                            {(model.ustav ? Boolean(x.pillar || x.until) || x.state === "declined" || x.inProgress : (when(x) || x.state === "declined" || x.inProgress)) && <span className="mt-0.5 block text-fos-cap font-normal text-[var(--text-secondary)] no-underline">{[model.ustav ? [x.pillar ? PILLAR_NAMES[lang][x.pillar] : "", x.until ? `${t.by} ${x.until}` : ""].filter(Boolean).join(" · ") : when(x), x.state === "declined" ? t.waitParents : x.inProgress ? t.inProgress : ""].filter(Boolean).join(" · ")}</span>}
                           </span>
                           <span aria-hidden="true" className={`grid h-8 w-8 flex-none place-items-center rounded-full border-2 ${x.done ? "border-[var(--ok)] bg-[var(--ok)] text-[var(--fos-on-ok)]" : "border-[var(--fos-control)]"}`}>
                             {x.done && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}

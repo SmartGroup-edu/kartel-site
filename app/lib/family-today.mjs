@@ -8,6 +8,7 @@
  * no decisions count. The page does not even fetch the family board for a child, and this model drops those blocks, so
  * the browser never receives them.
  */
+import { hasUstav, timeline, progressOf } from "./family-ustav.mjs";
 
 const DONE = new Set(["done", "reviewed"]);
 const CHECKABLE = new Set(["accepted", "in_progress"]);
@@ -53,7 +54,7 @@ export function myItems({ myBoard, routines }) {
     items.push({
       key: `t:${x.id}`, type: "task", id: x.id, title: x.title, state: x.state,
       done: DONE.has(x.state), checkable: CHECKABLE.has(x.state) && !x.nudge, nudge: Boolean(x.nudge),
-      time: x.due_time ?? null, slot: x.when_slot ?? null, inProgress: x.state === "in_progress",
+      time: x.due_time ?? null, slot: x.when_slot ?? null, inProgress: x.state === "in_progress", pillar: x.pillar ?? null, until: null,
     });
   }
   const paused = Boolean(routines?.paused_today);
@@ -62,6 +63,7 @@ export function myItems({ myBoard, routines }) {
     items.push({
       key: `r:${r.id}`, type: "routine", id: r.id, title: r.title, kind: r.kind,
       done: Boolean(r.done_today), checkable: Boolean(routines?.can?.check), nudge: false, time: r.at_time ?? null, slot: null, inProgress: false,
+      pillar: r.pillar ?? null, until: r.until_time ?? null,
     });
   }
   return items;
@@ -113,7 +115,11 @@ export function todayModel({ lang, me, admin, people, myBoard, routines, board, 
   const adult = Boolean(me) && !child;
   // bus 182 G4 (mockup «Мои дела»): an open task past its «до HH:MM» today is «просрочено». Decided here, on the
   // server's clock, so the page and the browser agree.
-  const items = myItems({ myBoard, routines }).map((x) => ({ ...x, overdue: Boolean(clock && x.type === "task" && !x.done && x.time && x.time < clock) }));
+  const own = myItems({ myBoard, routines }).map((x) => ({ ...x, overdue: Boolean(clock && x.type === "task" && !x.done && x.time && x.time < clock) }));
+  // bus 183 U2: once the day carries the «Устав» (a pillar on any item), «Мои дела» / a child's «Мой день» is the day's
+  // timeline — by time, the current item marked — with the progress per pillar. Without it, the list is as before.
+  const ustav = hasUstav(own);
+  const items = ustav ? timeline(own, clock) : own;
   const day = calendar?.today ?? myBoard?.today ?? routines?.today ?? today;
   const cal = calendar?.items ?? null;
   const schedule = cal ? cal.filter((i) => i.date === day).map((i) => ({
@@ -134,6 +140,7 @@ export function todayModel({ lang, me, admin, people, myBoard, routines, board, 
     child, adult, owner: Boolean(admin), today: day,
     greeting: greetingAt(lang, given, hour), name: given,
     items, newTasks: myBoard?.new?.length ?? 0, paused: Boolean(routines?.paused_today),
+    ustav, progress: ustav ? progressOf(items) : null,
     summary: { decisions: decisionsCount },
     // A parent adds a task to today's plan for themselves (POST plan/:date/tasks is parents-only in the service).
     canAdd: adult && Boolean(board?.can?.approve),
