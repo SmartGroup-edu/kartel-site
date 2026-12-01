@@ -21,8 +21,8 @@ test("«Задачи»: four tabs on one route, the tab in the URL; plan and tem
 
 test("«Задачи»: one primary («+ Задача», a parent's, through tomorrow's plan); the other actions are outline buttons", () => {
   const b = comp("FamilyBoard.tsx");
-  assert.match(b, /\{tabs\.includes\("plan"\) && <Link prefetch=\{false\} scroll=\{false\} href=\{href\("plan", true\)\} data-board-add="" className=\{primary\}>\{t\.newTask\}<\/Link>\}/);
-  assert.match(b, /onClick=\{\(\) => setOpen\(!open\)\} className=\{btn\}>\{open \? t\.inboxClose : t\.inboxGo\}/, "«Разобрать» is not a second primary");
+  assert.match(b, /\{tabs\.includes\("plan"\) && <Link prefetch=\{false\} scroll=\{false\} href=\{href\("plan", true\)\} data-board-add="" className=\{`\$\{primary\} \$\{HEAD_ACT\}`\}>\{t\.newTask\}<\/Link>\}/);
+  assert.match(b, /onClick=\{\(\) => setOpen\(!open\)\} className=\{`\$\{btn\} max-\[639px\]:ml-auto`\}>\{open \? t\.inboxClose : t\.inboxGo\}/, "«Разобрать» is not a second primary");
   assert.match(b, /<button type="button" className=\{btn\} onClick=\{approve\}>\{t\.approveN\(n\)\}<\/button>/);
   assert.match(b, /<button type="button" className=\{btn\} onClick=\{activate\}>\{t\.tplApprove\(drafts\.length\)\}<\/button>/);
   assert.match(b, /const d = addRef\.current\?\.querySelector\("details"\); if \(d\) d\.open = true;/, "?add=1 opens the add form and focuses it");

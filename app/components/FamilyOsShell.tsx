@@ -267,7 +267,7 @@ export default function FamilyOsShell({ lang, nav, badges, me, theme: serverThem
               </button>
             )}
           </header>
-          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] px-4 pb-28 pt-5 outline-none min-[640px]:px-5 min-[900px]:px-10 min-[900px]:pb-16 min-[900px]:pt-7 print:p-0">
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-5 outline-none min-[640px]:px-5 min-[900px]:px-10 min-[900px]:pb-16 min-[900px]:pt-7 print:p-0">
             {nav.guest && (
               <p role="note" data-guest-bar="" className="mb-4 flex items-center gap-2 rounded-[10px] bg-[var(--fos-blue-soft)] px-3.5 py-2 text-fos-sm font-medium text-[var(--fos-blue)]">
                 <Eye aria-hidden="true" className="h-4 w-4 flex-none" strokeWidth={2} />{guestBarText(nav.guest.until, lang)}

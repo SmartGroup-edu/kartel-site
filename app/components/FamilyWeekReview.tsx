@@ -74,12 +74,12 @@ export default function FamilyWeekReview({ lang, review, sprint }: { lang: Lang;
           <div className={`mt-5 grid grid-cols-1 gap-[11px] ${["", "", "min-[1100px]:grid-cols-2", "min-[1100px]:grid-cols-3"][1 + Number(review.done.length > 0) + Number(review.slipped.length + review.waiting.length > 0)]}`}>
             {review.done.length > 0 && <div data-review="done" className={CARD}>
               <h2 className={OS_H2}>{t.done}</h2>
-              <p className="mt-1 font-serif text-[34px] font-semibold leading-none text-[var(--ok)]">{review.done.length}</p>
+              <p className="mt-1 text-[34px] font-semibold leading-none text-[var(--ok)]">{review.done.length}</p>
               <Rows t={t} lang={lang} rows={review.done} showWhy={false} />
             </div>}
             {review.slipped.length + review.waiting.length > 0 && <div data-review="slipped" className={CARD}>
               <h2 className={OS_H2}>{t.slipWait}</h2>
-              <p className="mt-1 font-serif text-[34px] font-semibold leading-none text-[var(--fos-amber)]">{review.slipped.length + review.waiting.length}</p>
+              <p className="mt-1 text-[34px] font-semibold leading-none text-[var(--fos-amber)]">{review.slipped.length + review.waiting.length}</p>
               {(
                 <>
                   {review.waiting.length > 0 && <><h3 className="mt-4 text-[14px] font-semibold text-[var(--foreground)]">{t.waiting} · {review.waiting.length}</h3><Rows t={t} lang={lang} rows={review.waiting} /></>}

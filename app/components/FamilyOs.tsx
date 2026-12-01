@@ -8,7 +8,7 @@ import Link from "next/link";
 import { DOC_LABELS, fmtDocDate } from "../lib/family-docs.mjs";
 import { avatars as avatarsOf } from "../lib/family-avatars.mjs";
 import { H1, META } from "../lib/typeScale";
-import { OS_H2, RULE_PRIVATE } from "../lib/family-ui";
+import { HEAD, HEAD_ACT, HEAD_H1, HEAD_LINE, HEAD_TEXT, OS_H2, RULE_PRIVATE } from "../lib/family-ui";
 import type { OsState, OsPerson, OsReminder, OsScope } from "../lib/family-os";
 import { OsDownNotice } from "./FamilyOsDown";
 import { useState } from "react";
@@ -101,12 +101,12 @@ function People({ t, lang, cards, invite, people }: { t: Dict; lang: Lang; cards
           : t.adultHint;
   return (
     <section aria-labelledby="people-h">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 id="people-h" className={H1}>{t.people}</h1>
-          <p className="mt-1 text-[15px] text-[var(--muted)]">{t.sub}</p>
+      <div className={HEAD}>
+        <div className={HEAD_TEXT}>
+          <h1 id="people-h" className={`${H1} ${HEAD_H1}`}>{t.people}</h1>
+          <p className={`mt-1 text-[15px] text-[var(--muted)] ${HEAD_LINE}`}>{t.sub}</p>
         </div>
-        {invite && <InviteWizard lang={lang} people={people} onDone={setMsg} />}
+        {invite && <div className={HEAD_ACT}><InviteWizard lang={lang} people={people} onDone={setMsg} /></div>}
       </div>
       {invite && <p role="status" aria-live="polite" data-invite-msg="" className="mt-2 text-[14px] text-[var(--ok)]">{msg}</p>}
       {cards.length === 0 ? <p className={`${META} mt-6`}>{t.emptyPeople}</p> : (

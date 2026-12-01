@@ -5,7 +5,7 @@ import { familyEnv } from "@/app/lib/family-env";
 import { getOsState, getReminders, getMyRoutines, getMyBoard, getBoard, getPrinciple, getRecognitions, getKodeks, getCalendar } from "@/app/lib/family-os";
 import { canRegister } from "@/app/lib/family-passkey-rules.mjs";
 import FamilyOnboarding from "@/app/components/FamilyOnboarding";
-import { todayModel, familyHour } from "@/app/lib/family-today.mjs";
+import { todayModel, familyHour, familyClock } from "@/app/lib/family-today.mjs";
 import FamilyToday, { type TodayModel } from "@/app/components/FamilyToday";
 import FamilyOsDown from "@/app/components/FamilyOsDown";
 import { TodayDocs } from "@/app/components/FamilyOs";
@@ -82,7 +82,7 @@ export default async function FamilyOsTodayPage({ params }: { params: Promise<{ 
       </div>
     );
   }
-  const model = todayModel({ lang: L, me, admin: state.admin, people: state.people, myBoard, routines, board, calendar, hour, today: now.toISOString().slice(0, 10) }) as TodayModel;
+  const model = todayModel({ lang: L, me, admin: state.admin, people: state.people, myBoard, routines, board, calendar, hour, clock: familyClock(now), today: now.toISOString().slice(0, 10) }) as TodayModel;
   return (
     <>
     {onboarding && <FamilyOnboarding lang={L} me={{ id: me.id, name: L === "EN" ? me.name_en : me.name_ru, kind: me.kind }}

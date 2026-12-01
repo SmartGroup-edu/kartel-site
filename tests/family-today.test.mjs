@@ -94,7 +94,7 @@ test("quick add: a parent's task for today through the board's own route, then t
   const c = readFileSync("app/components/FamilyToday.tsx", "utf8");
   assert.match(c, /osSend\("POST", `plan\/\$\{model\.today\}\/tasks`, \{ title: [^}]*assignee_id: meId/);
   assert.match(c, /if \(made\?\.id && made\.state === "approved"\) await osSend\("POST", `tasks\/\$\{made\.id\}\/accept`\);/);
-  assert.equal((c.match(/className=\{`\$\{BTN_PRIMARY\} ml-auto`\}/g) ?? []).length, 2, "one primary «+ Добавить» at the top (button or link, never both)");
+  assert.equal((c.match(/className=\{`\$\{BTN_PRIMARY\} \$\{HEAD_ACT\}`\}/g) ?? []).length, 2, "one primary «+ Добавить» at the top (button or link, never both)");
   const api = readFileSync("app/api/family-os/[...op]/route.ts", "utf8");
   assert.match(api, /plan\/\\\\d\{4\}-\\\\d\{2\}-\\\\d\{2\}\/\(build\|tasks\)/, "the proxy already forwards it");
 });

@@ -76,7 +76,7 @@ export default function RegistryDashboard({ lang }: { lang: Lang }) {
                 <tbody>
                   {registry.canonicalLayers.map((l) => (
                     <tr key={l.key} className="border-b border-[var(--border)] last:border-0">
-                      <td className="px-4 py-3 font-serif text-[var(--foreground)]">{layerNameLabels[lang][l.key] ?? l.name}</td>
+                      <td className="px-4 py-3 font-medium text-[var(--foreground)]">{layerNameLabels[lang][l.key] ?? l.name}</td>
                       <td className="px-4 py-3 text-[var(--muted)]">{kindLabel(lang, l.kind)}</td>
                       <td className="px-4 py-3 text-[var(--text-body)]">{coreName(lang, l.owner)}</td>
                       <td className="px-4 py-3 text-[var(--text-body)]">{stewardLabels[lang][l.key] ?? coreName(lang, l.steward)}</td>
@@ -140,7 +140,7 @@ export default function RegistryDashboard({ lang }: { lang: Lang }) {
                 <li key={item.key} className="flex gap-3 rounded-lg border border-[var(--border)] p-4">
                   <span className="font-serif text-lg text-[var(--accent)]">{String(i + 1).padStart(2, "0")}</span>
                   <div>
-                    <p className="font-serif text-[18px] text-[var(--foreground)]">{gateNames[lang][item.key] ?? item.name}</p>
+                    <p className="text-[18px] font-medium text-[var(--foreground)]">{gateNames[lang][item.key] ?? item.name}</p>
                     <p className={`mt-1 ${META}`}>{noDashLineStart(gateDescriptions[lang][item.key] ?? item.description)}</p>
                   </div>
                 </li>

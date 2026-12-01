@@ -24,7 +24,7 @@ import { Check } from "./FamilyRoutines";
 import { ruPlural } from "../lib/family-routines.mjs";
 import { approvePlanBody } from "../lib/family-decisions.mjs";
 import { H1, META } from "../lib/typeScale";
-import { BTN_PRIMARY, BTN_SECONDARY, OS_H2, OS_H3, RULE_VALUES } from "../lib/family-ui";
+import { BTN_PRIMARY, BTN_SECONDARY, HEAD, HEAD_ACT, HEAD_H1, HEAD_LINE, HEAD_TEXT, OS_H2, OS_H3, RULE_VALUES } from "../lib/family-ui";
 import { tx, typograph } from "../lib/typograph.mjs";
 import type { OsCouncil, OsPerson, OsSprint } from "../lib/family-os";
 import { CouncilSprint } from "./FamilyBoard";
@@ -120,13 +120,13 @@ export default function FamilyCouncil({ lang, council, people, me, sprint = null
           {/* L6: the owner who is not a member still gets the page's H1 above the one line */}
           {!council ? <><h1 className={H1}>{t.title}</h1><p role="status" className="mt-6 max-w-[60ch] rounded-lg border border-[var(--border)] px-4 py-3 text-[16px]">{t.notMember}</p></> : (
             <>
-              <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <h1 className={H1}>{t.title}</h1>
-                  <p className="mt-1 text-[15px] text-[var(--muted)]">{t.sub}</p>
+              <div className={`mb-6 ${HEAD}`}>
+                <div className={HEAD_TEXT}>
+                  <h1 className={`${H1} ${HEAD_H1}`}>{t.title}</h1>
+                  <p className={`mt-1 text-[15px] text-[var(--muted)] ${HEAD_LINE}`}>{t.sub}</p>
                 </div>
                 {/* bus 172 P3 QA: the form sits in a closed fold-out — open it and put the cursor in «Что сделать» */}
-                {council.can.write && <a href="#add-decision" data-propose="" className={primary} onClick={(e) => {
+                {council.can.write && <a href="#add-decision" data-propose="" className={`${primary} ${HEAD_ACT}`} onClick={(e) => {
                   const box = document.getElementById("add-decision"), det = box?.querySelector("details");
                   if (!box || !det) return;
                   e.preventDefault(); det.open = true; box.scrollIntoView({ block: "start" });
