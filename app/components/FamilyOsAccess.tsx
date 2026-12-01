@@ -148,7 +148,7 @@ export default function FamilyOsAccess({ lang, people, grants, rules = null, ado
 }
 
 const CARD_H = "text-[15px] font-semibold text-[var(--foreground)]";
-const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] p-5 shadow-[var(--fos-shadow)]";
+const CARD = "rounded-[var(--fos-radius)] border border-[var(--border)] bg-[var(--fos-panel)] px-4 py-3.5 shadow-[var(--fos-shadow)]";
 const ROW = "flex items-center gap-3 border-t border-[var(--border)] px-1.5 py-2.5 first:border-t-0";
 
 /**

@@ -1,10 +1,10 @@
 /**
  * Family board avatars (bus 84 §10, bus 85 M2). Pure; tested in tests/family-avatars.test.mjs.
- * Colour: fixed per person id (a hash, so adding someone never recolours the rest) from 8 colours that all
- * keep white text ≥ 5.2:1. Letters: the first letter of the display name in the UI language; two letters
+ * Colour: fixed per person id (a hash, so adding someone never recolours the rest). bus 182 G1: five colours of the
+ * cabinet's family — gold, wine, olive, slate, plum — at matched lightness, all keeping white text ≥ 6:1. Letters: the first letter of the display name in the UI language; two letters
  * only when another member shares that first letter — then the first pair that is unique in the family.
  */
-export const AVATAR_COLOURS = ["#7b1e2d", "#8a4b2a", "#3b4a7a", "#5d4a7a", "#8a5a00", "#5a4636", "#6b3a5e", "#6b5530"];
+export const AVATAR_COLOURS = ["#7a5c28", "#9a3442", "#4f6233", "#3f5675", "#874268"];
 
 const hash = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const avatarColour = (id) => AVATAR_COLOURS[hash(id) % AVATAR_COLOURS.length];

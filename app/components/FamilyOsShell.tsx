@@ -9,11 +9,15 @@
  * server (osShellNav); this file only draws them. ⌘K is navigation and search over the sections, plus the theme
  * commands «Тема: светлая / тёмная / как в системе» (bus 176 P2). `theme` is the cookie the server read: the shell
  * carries it as data-theme, so the first HTML is already in the chosen theme (app/globals.css).
+ *
+ * bus 182 G1 (cabinet readability, mockups 2026-12-01-cabinet-*-APPROVED): a 232 px sidebar in its own tone, four
+ * sections on view and the rest under a collapsible «Ещё»; the phone tab bar ends with «Ещё», which opens the menu.
+ * Sizes and weights are the compact scale (nav 13.5 px, 400; the current item 500).
  */
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookMarked, Briefcase, CalendarDays, Check, ClipboardCheck, Eye, FileText, Landmark, Lock, LogOut, Menu, Monitor, Moon, PenLine, Scale, Search, SquareCheckBig, Sun, Users, type LucideIcon } from "lucide-react";
+import { BookMarked, Briefcase, CalendarDays, Check, ChevronDown, ClipboardCheck, Ellipsis, Eye, FileText, Landmark, Lock, LogOut, Menu, Monitor, Moon, PenLine, Scale, Search, SquareCheckBig, Sun, Users, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import ThemeToggle from "./ThemeToggle";
 import { useTheme, type Theme } from "./useTheme";
@@ -44,7 +48,7 @@ const T = {
     paletteTitle: "Перейти к разделу", paletteHint: "Начни вводить раздел или команду", noMatch: "Такого раздела или команды нет.",
     commands: "Команды", current: "выбрана",
     theme: { light: "Тема: светлая", dark: "Тема: тёмная", system: "Тема: как в системе" },
-    close: "Закрыть", signOut: "Выйти", lang: "EN — переключить язык на английский", langShort: "EN",
+    close: "Закрыть", signOut: "Выйти", lang: "EN — переключить язык на английский", langShort: "EN", more: "Ещё — остальные разделы и настройки", moreShort: "Ещё",
     role: ROLE_NAMES.RU, badge: (n: number) => `открытых задач: ${n}`,
     myPage: (n: string) => `${n} — моя страница`,
   },
@@ -53,47 +57,63 @@ const T = {
     paletteTitle: "Go to a section", paletteHint: "Start typing a section or a command", noMatch: "No such section or command.",
     commands: "Commands", current: "current",
     theme: { light: "Theme: light", dark: "Theme: dark", system: "Theme: match system" },
-    close: "Close", signOut: "Sign out", lang: "RU — switch language to Russian", langShort: "RU",
+    close: "Close", signOut: "Sign out", lang: "RU — switch language to Russian", langShort: "RU", more: "More — other sections and settings", moreShort: "More",
     role: ROLE_NAMES.EN, badge: (n: number) => `open tasks: ${n}`,
     myPage: (n: string) => `${n} — my page`,
   },
 } as const;
 
 function Logo() {
-  return <span aria-hidden="true" className="grid h-8 w-8 flex-none place-items-center rounded-[9px] bg-[#1a1a1a] font-serif text-[17px] font-bold text-[#b08d57] ring-1 ring-[#b08d57]/40">K</span>;
+  return <span aria-hidden="true" className="grid h-8 w-8 flex-none place-items-center rounded-[9px] bg-[#1a1a1a] font-serif text-fos-h2 font-semibold text-[#b08d57] ring-1 ring-[#b08d57]/40">K</span>;
 }
 
 function Badge({ n, lang }: { n: number; lang: Lang }) {
   return (
-    <span data-badge="" className="ml-auto inline-grid min-w-6 place-items-center rounded-full bg-[var(--fos-accent-2)] px-[7px] text-[12px] font-semibold leading-5 text-[var(--fos-on-accent-2)]">
+    <span data-badge="" className="ml-auto inline-grid min-w-[22px] place-items-center rounded-full bg-[var(--fos-accent-2)] px-[7px] text-fos-cap font-semibold leading-5 text-[var(--fos-on-accent-2)]">
       <span className="sr-only">{tx(T, lang).badge(n)}</span><span aria-hidden="true">{n}</span>
     </span>
   );
 }
 
+function NavLinks({ items, active, lang, onPick }: { items: Item[]; active: SectionId | null; lang: Lang; onPick?: () => void }) {
+  return (
+    <ul className="grid gap-px">
+      {items.map((x) => {
+        const Icon = ICON[x.id], on = x.id === active;
+        return (
+          <li key={x.id}>
+            <Link prefetch={false} href={x.href} onClick={onPick} aria-current={on ? "page" : undefined} data-nav-item={x.id}
+              className={`flex min-h-9 w-full items-center gap-2.5 rounded-[8px] px-2.5 py-[7px] text-fos-nav transition-colors ${on ? "bg-[var(--fos-panel)] font-medium text-[var(--accent)] shadow-[inset_3px_0_0_var(--fos-gold-line),var(--fos-shadow)]" : "text-[var(--text-body)] hover:bg-[var(--fos-side-hover)]"}`}>
+              <Icon aria-hidden="true" className={`h-[17px] w-[17px] flex-none ${on ? "" : "text-[var(--text-secondary)]"}`} strokeWidth={1.8} />
+              <span className="min-w-0 truncate">{x.label}</span>
+              {x.badge ? <Badge n={x.badge} lang={lang} /> : null}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** «main» on view; «more» as a collapsible «Ещё», open when the current page is one of its sections (bus 182 G1).
+ *  The key remounts it when the current page moves in or out of it, so a click inside never leaves it closed. */
 function NavList({ groups, active, lang, onPick }: { groups: { id: string; label: string | null; items: Item[] }[]; active: SectionId | null; lang: Lang; onPick?: () => void }) {
   return (
     <>
-      {groups.map((g) => (
-        <div key={g.id} data-nav-group={g.id}>
-          {g.label && <p className="px-3 pb-1.5 pt-3.5 text-[12px] font-medium uppercase tracking-[0.09em] text-[var(--muted)]">{g.label}</p>}
-          <ul className="grid gap-0.5">
-            {g.items.map((x) => {
-              const Icon = ICON[x.id], on = x.id === active;
-              return (
-                <li key={x.id}>
-                  <Link prefetch={false} href={x.href} onClick={onPick} aria-current={on ? "page" : undefined} data-nav-item={x.id}
-                    className={`flex min-h-10 w-full items-center gap-[11px] rounded-[9px] px-3 py-2 text-[14px] transition-colors ${on ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent)] shadow-[inset_3px_0_0_var(--fos-accent-2)]" : "text-[var(--text-secondary)] hover:bg-[var(--fos-panel-2)]"}`}>
-                    <Icon aria-hidden="true" className="h-[17px] w-[17px] flex-none" strokeWidth={1.8} />
-                    <span className="min-w-0 truncate">{x.label}</span>
-                    {x.badge ? <Badge n={x.badge} lang={lang} /> : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+      {groups.map((g) => {
+        if (!g.label) return <div key={g.id} data-nav-group={g.id}><NavLinks items={g.items} active={active} lang={lang} onPick={onPick} /></div>;
+        const inside = g.items.some((x) => x.id === active);
+        return (
+          <details key={`${g.id}-${inside}`} data-nav-group={g.id} open={inside} className="group mt-1.5">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2.5 rounded-[8px] px-2.5 py-[7px] text-fos-nav text-[var(--text-secondary)] hover:bg-[var(--fos-side-hover)] [&::-webkit-details-marker]:hidden">
+              <Ellipsis aria-hidden="true" className="h-[17px] w-[17px] flex-none" strokeWidth={1.8} />
+              {g.label}
+              <ChevronDown aria-hidden="true" className="ml-auto h-3.5 w-3.5 flex-none transition-transform group-open:rotate-180" strokeWidth={2} />
+            </summary>
+            <div className="pt-px"><NavLinks items={g.items} active={active} lang={lang} onPick={onPick} /></div>
+          </details>
+        );
+      })}
     </>
   );
 }
@@ -105,16 +125,16 @@ function MeBlock({ me, lang, theme }: { me: OsShellMe; lang: Lang; theme: Theme 
     // The name and role keep at least 140 px: when the controls do not fit beside them (the 248 px sidebar), the
     // controls wrap to a row of their own, right-aligned. `relative`: the theme menu opens above the whole block.
     <div data-me="" className="relative flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--border)] pt-3">
-      <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-[var(--fos-accent-2)] text-[12px] font-semibold text-[var(--fos-on-accent-2)]">{initial}</span>
+      <span aria-hidden="true" className="grid h-7 w-7 flex-none place-items-center rounded-full bg-[var(--fos-accent-2)] text-fos-cap font-semibold text-[var(--fos-on-accent-2)]">{initial}</span>
       <div className="min-w-0 flex-1 basis-[140px]">
         {me.name && (me.id
-          ? <Link prefetch={false} href={`/${lang === "EN" ? "en" : "ru"}/family/os/people/${me.id}`} data-me-link="" aria-label={t.myPage(me.name)} className="block min-h-6 truncate rounded-sm text-[13px] leading-6 font-semibold text-[var(--foreground)] underline decoration-transparent underline-offset-4 hover:decoration-[var(--accent)]">{me.name}</Link>
-          : <p className="truncate text-[13px] font-semibold text-[var(--foreground)]">{me.name}</p>)}
-        <p className="truncate text-[12px] text-[var(--muted)]">{t.role[me.role]}</p>
+          ? <Link prefetch={false} href={`/${lang === "EN" ? "en" : "ru"}/family/os/people/${me.id}`} data-me-link="" aria-label={t.myPage(me.name)} className="block min-h-6 truncate rounded-sm text-fos-sm leading-6 font-medium text-[var(--foreground)] underline decoration-transparent underline-offset-4 hover:decoration-[var(--accent)]">{me.name}</Link>
+          : <p className="truncate text-fos-sm font-medium text-[var(--foreground)]">{me.name}</p>)}
+        <p className="truncate text-fos-cap text-[var(--muted)]">{t.role[me.role]}</p>
       </div>
       <div className="ml-auto flex items-center gap-2">
         <ThemeToggle placement="up" initial={theme} />
-        <button type="button" onClick={toggleLang} aria-label={t.lang} className="inline-flex h-11 w-9 items-center justify-center rounded-md text-[13px] font-semibold text-[var(--accent)] hover:opacity-80">{t.langShort}</button>
+        <button type="button" onClick={toggleLang} aria-label={t.lang} className="inline-flex h-11 w-9 items-center justify-center rounded-md text-fos-sm font-medium text-[var(--accent)] hover:opacity-80">{t.langShort}</button>
         <form method="post" action="/api/family-auth/logout" className="contents">
           {/* bus 181 F2 (audit 180 L11): the language travels with the form, not in the Referer (which privacy settings drop). */}
           <input type="hidden" name="lang" value={lang === "EN" ? "en" : "ru"} />
@@ -149,7 +169,7 @@ function Palette({ open, setOpen, items, lang, theme, setTheme, onCloseAutoFocus
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setQ(""); setI(0); } }}>
       <DialogContent closeLabel={t.close} onCloseAutoFocus={onCloseAutoFocus} className="top-[18%] max-w-md translate-y-0 gap-3 rounded-[var(--fos-radius)] border-[var(--border)] bg-[var(--fos-panel)] p-4 shadow-[var(--fos-shadow-lg)]">
-        <DialogTitle className="text-[17px] font-semibold">{t.paletteTitle}</DialogTitle>
+        <DialogTitle className="text-fos-h2 font-semibold">{t.paletteTitle}</DialogTitle>
         <DialogDescription className="sr-only">{t.paletteHint}</DialogDescription>
         <input autoFocus role="combobox" aria-expanded="true" aria-controls="fos-palette-list" aria-autocomplete="list"
           aria-activedescendant={found[i] ? `fos-pal-${found[i].id}` : undefined} aria-label={t.paletteHint} placeholder={t.paletteHint}
@@ -159,15 +179,15 @@ function Palette({ open, setOpen, items, lang, theme, setTheme, onCloseAutoFocus
             else if (e.key === "ArrowUp") { e.preventDefault(); setI((n) => Math.max(n - 1, 0)); }
             else if (e.key === "Enter") { e.preventDefault(); go(found[i]); }
           }}
-          className="min-h-11 w-full rounded-[10px] border border-[var(--fos-control)] bg-[var(--fos-panel-2)] px-3 text-[15px] text-[var(--foreground)] placeholder:text-[var(--muted)]" />
+          className="min-h-11 w-full rounded-[10px] border border-[var(--fos-control)] bg-[var(--fos-panel-2)] px-3 text-fos-body text-[var(--foreground)] placeholder:text-[var(--muted)]" />
         <ul id="fos-palette-list" role="listbox" aria-label={t.paletteTitle} className="-mx-1 grid max-h-[min(28rem,calc(78dvh-7rem))] gap-0.5 overflow-y-auto overscroll-contain px-1">
-          {found.length === 0 && <li role="presentation" className="px-3 py-3 text-[14px] text-[var(--muted)]">{t.noMatch}</li>}
+          {found.length === 0 && <li role="presentation" className="px-3 py-3 text-fos-sm text-[var(--muted)]">{t.noMatch}</li>}
           {found.map((x, n) => {
             const cmd = "theme" in x, Icon = cmd ? CMD_ICON[x.theme] : ICON[x.id], on = cmd && x.theme === theme;
             const first = cmd && (n === 0 || !("theme" in found[n - 1]));
             return (
               <li key={x.id} id={`fos-pal-${x.id}`} role="option" aria-selected={n === i} onMouseEnter={() => setI(n)} onClick={() => go(x)} data-cmd={cmd ? x.id : undefined}
-                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[9px] px-3 text-[15px] ${first && n > 0 ? "mt-1.5 border-t border-[var(--border)]" : ""} ${n === i ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--foreground)]"}`}>
+                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[9px] px-3 text-fos-body ${first && n > 0 ? "mt-1.5 border-t border-[var(--border)]" : ""} ${n === i ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--foreground)]"}`}>
                 <Icon aria-hidden="true" className="h-[17px] w-[17px] flex-none" strokeWidth={1.8} />{x.label}
                 {on && <><span className="sr-only">, {t.current}</span><Check aria-hidden="true" className="ml-auto h-4 w-4 flex-none text-[var(--fos-gold-line)]" strokeWidth={2.4} /></>}
               </li>
@@ -194,6 +214,7 @@ export default function FamilyOsShell({ lang, nav, badges, me, theme: serverThem
   const remember = () => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; };
   const giveBack = (e: Event) => { const el = opener.current; if (el?.isConnected && el !== document.body) { e.preventDefault(); el.focus(); } };
   const home = nav.guest ? guestHome(lang, nav.guest.sections) : `/${lang === "EN" ? "en" : "ru"}/family/os`;
+  const tabBar = tabs.length > 1;
 
   // Dialogs render in a portal under <body>: the Family OS tokens must reach them too, so <body> carries the scope
   // while a Family OS page is open.
@@ -210,20 +231,20 @@ export default function FamilyOsShell({ lang, nav, badges, me, theme: serverThem
 
   const searchBtn = (
     <button type="button" onClick={() => { remember(); setPalette(true); }} aria-keyshortcuts="Meta+K Control+K" data-cmdk=""
-      className="mx-1 mb-2.5 flex min-h-10 items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--fos-panel-2)] px-2.5 text-[13px] text-[var(--muted)] hover:border-[var(--fos-control)]">
+      className="mx-0.5 mb-2.5 flex min-h-9 items-center gap-2 rounded-[9px] border border-[var(--fos-line-2)] bg-[var(--fos-panel)] px-2.5 text-fos-sm text-[var(--muted)] hover:border-[var(--fos-control)]">
       <Search aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />{t.search}
-      <kbd className="ml-auto rounded-[5px] border border-[var(--border)] bg-[var(--fos-panel)] px-1.5 font-sans text-[11px]">⌘K</kbd>
+      <kbd className="ml-auto rounded-[5px] border border-[var(--fos-line-2)] px-1.5 font-sans text-fos-cap">⌘K</kbd>
     </button>
   );
 
   return (
     <div data-fos="" data-theme={theme} className="min-h-dvh bg-[var(--fos-bg)] text-[var(--foreground)]">
       <SkipToContent lang={lang} />
-      <div className="min-[900px]:grid min-[900px]:grid-cols-[248px_minmax(0,1fr)]">
-        <div className="hidden border-r border-[var(--border)] bg-[var(--fos-panel)] min-[900px]:block print:hidden">
-        <div data-fos-sidebar="" className="sticky top-0 flex h-dvh flex-col gap-0.5 overflow-y-auto px-3 py-[18px]">
-          <Link prefetch={false} href={home} className="mb-2 flex items-center gap-2.5 rounded-[10px] px-2.5 pb-3 pt-1">
-            <Logo /><span><b className="block text-[13px] tracking-[0.14em] text-[var(--foreground)]">KARTEL</b><small className="block text-[12px] text-[var(--muted)]">{t.brand}</small></span>
+      <div className="min-[900px]:grid min-[900px]:grid-cols-[232px_minmax(0,1fr)]">
+        <div className="hidden border-r border-[var(--border)] bg-[var(--fos-side)] min-[900px]:block print:hidden">
+        <div data-fos-sidebar="" className="sticky top-0 flex h-dvh flex-col gap-0.5 overflow-y-auto px-3 py-4">
+          <Link prefetch={false} href={home} className="mb-1 flex items-center gap-2.5 rounded-[10px] px-2 pb-3 pt-0.5">
+            <Logo /><span><b className="block text-fos-sm font-semibold tracking-[0.14em] text-[var(--foreground)]">KARTEL</b><small className="block text-fos-cap text-[var(--muted)]">{t.brand}</small></span>
           </Link>
           {searchBtn}
           <nav aria-label={label} className="grid gap-0.5"><NavList groups={groups} active={active} lang={lang} /></nav>
@@ -233,17 +254,20 @@ export default function FamilyOsShell({ lang, nav, badges, me, theme: serverThem
 
         <div className="min-w-0">
           <header data-fos-topbar="" className="sticky top-0 z-20 flex items-center gap-2 border-b border-[var(--border)] bg-[var(--fos-panel)] px-4 py-2 min-[900px]:hidden print:hidden">
-            <Link prefetch={false} href={home} className="flex min-h-11 items-center gap-2 rounded-[10px]"><Logo /><b className="text-[13px] tracking-[0.14em]">KARTEL</b></Link>
+            <Link prefetch={false} href={home} className="flex min-h-11 items-center gap-2 rounded-[10px]"><Logo /><b className="text-fos-sm font-semibold tracking-[0.14em]">KARTEL</b></Link>
             <button type="button" onClick={() => { remember(); setPalette(true); }} aria-label={t.searchShort} className="ml-auto grid h-11 w-11 place-items-center rounded-[10px] border border-[var(--border)] bg-[var(--fos-panel)] text-[var(--text-secondary)]">
               <Search aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.8} />
             </button>
-            <button type="button" onClick={() => { remember(); setMenu(true); }} aria-label={t.menu} aria-haspopup="dialog" className="grid h-11 w-11 place-items-center rounded-[10px] border border-[var(--border)] bg-[var(--fos-panel)] text-[var(--text-secondary)]">
-              <Menu aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.8} />
-            </button>
+            {/* With the tab bar, its «Ещё» opens the menu; without one, this button does. */}
+            {!tabBar && (
+              <button type="button" onClick={() => { remember(); setMenu(true); }} aria-label={t.menu} aria-haspopup="dialog" className="grid h-11 w-11 place-items-center rounded-[10px] border border-[var(--border)] bg-[var(--fos-panel)] text-[var(--text-secondary)]">
+                <Menu aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.8} />
+              </button>
+            )}
           </header>
           <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1280px] px-4 pb-28 pt-5 outline-none min-[640px]:px-5 min-[900px]:px-10 min-[900px]:pb-16 min-[900px]:pt-7 print:p-0">
             {nav.guest && (
-              <p role="note" data-guest-bar="" className="mb-5 flex items-center gap-2 rounded-[10px] bg-[var(--fos-blue-soft)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--fos-blue)]">
+              <p role="note" data-guest-bar="" className="mb-4 flex items-center gap-2 rounded-[10px] bg-[var(--fos-blue-soft)] px-3.5 py-2 text-fos-sm font-medium text-[var(--fos-blue)]">
                 <Eye aria-hidden="true" className="h-4 w-4 flex-none" strokeWidth={2} />{guestBarText(nav.guest.until, lang)}
               </p>
             )}
@@ -252,7 +276,7 @@ export default function FamilyOsShell({ lang, nav, badges, me, theme: serverThem
         </div>
       </div>
 
-      {tabs.length > 1 && (
+      {tabBar && (
         <nav aria-label={tabsLabel} data-fos-tabbar="" className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--border)] bg-[var(--fos-panel)] pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 min-[900px]:hidden print:hidden">
           <ul className="flex justify-around">
             {tabs.map((x: Item) => {
@@ -260,21 +284,28 @@ export default function FamilyOsShell({ lang, nav, badges, me, theme: serverThem
               return (
                 <li key={x.id}>
                   <Link prefetch={false} href={x.href} aria-current={on ? "page" : undefined} data-tab={x.id}
-                    className={`relative flex min-h-12 min-w-16 flex-col items-center justify-center gap-[3px] rounded-[10px] px-2 text-[12px] ${on ? "font-semibold text-[var(--accent)] shadow-[inset_0_3px_0_var(--fos-accent-2)]" : "text-[var(--muted)]"}`}>
+                    className={`relative flex min-h-12 min-w-14 flex-col items-center justify-center gap-[3px] rounded-[10px] px-1.5 text-fos-cap ${on ? "font-medium text-[var(--accent)] shadow-[inset_0_3px_0_var(--fos-gold-line)]" : "text-[var(--text-secondary)]"}`}>
                     <Icon aria-hidden="true" className="h-[22px] w-[22px]" strokeWidth={1.8} />
                     {x.label}
-                    {x.badge ? <span className="absolute right-2 top-0.5 inline-grid min-w-5 place-items-center rounded-full bg-[var(--fos-accent-2)] px-1 text-[11px] font-semibold leading-[18px] text-[var(--fos-on-accent-2)]"><span className="sr-only">{t.badge(x.badge)}</span><span aria-hidden="true">{x.badge}</span></span> : null}
+                    {x.badge ? <span className="absolute right-1 top-0.5 inline-grid min-w-5 place-items-center rounded-full bg-[var(--fos-accent-2)] px-1 text-fos-cap font-semibold leading-[18px] text-[var(--fos-on-accent-2)]"><span className="sr-only">{t.badge(x.badge)}</span><span aria-hidden="true">{x.badge}</span></span> : null}
                   </Link>
                 </li>
               );
             })}
+            <li>
+              <button type="button" onClick={() => { remember(); setMenu(true); }} aria-label={t.more} aria-haspopup="dialog" data-tab="more"
+                className="flex min-h-12 min-w-14 flex-col items-center justify-center gap-[3px] rounded-[10px] px-1.5 text-fos-cap text-[var(--text-secondary)]">
+                <Ellipsis aria-hidden="true" className="h-[22px] w-[22px]" strokeWidth={1.8} />
+                {t.moreShort}
+              </button>
+            </li>
           </ul>
         </nav>
       )}
 
       <Dialog open={menu} onOpenChange={setMenu}>
-        <DialogContent closeLabel={t.close} onCloseAutoFocus={giveBack} className="left-auto right-0 top-0 h-dvh max-w-[320px] translate-x-0 translate-y-0 content-start gap-1 overflow-y-auto rounded-none border-0 border-l border-[var(--border)] bg-[var(--fos-panel)] px-3 py-5">
-          <DialogTitle className="px-2.5 pb-2 text-[17px] font-semibold">{label}</DialogTitle>
+        <DialogContent closeLabel={t.close} onCloseAutoFocus={giveBack} className="left-auto right-0 top-0 h-dvh max-w-[320px] translate-x-0 translate-y-0 content-start gap-1 overflow-y-auto rounded-none border-0 border-l border-[var(--border)] bg-[var(--fos-side)] px-3 py-5">
+          <DialogTitle className="px-2.5 pb-2 text-fos-h2 font-semibold">{label}</DialogTitle>
           <DialogDescription className="sr-only">{t.brand}</DialogDescription>
           <nav aria-label={label} className="grid gap-0.5"><NavList groups={groups} active={active} lang={lang} onPick={() => setMenu(false)} /></nav>
           <div className="mt-4"><MeBlock me={me} lang={lang} theme={theme} /></div>
