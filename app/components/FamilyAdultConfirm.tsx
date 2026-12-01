@@ -11,8 +11,8 @@ import { META } from "../lib/typeScale";
 import { tx } from "../lib/typograph.mjs";
 
 const T = {
-  RU: { label: "Взрослый, 18 лет или старше", hint: "Даты рождения нет. Пока это не отмечено, раздел «Вес и питание» у этого человека закрыт. Можно вместо этого указать дату рождения.", fail: "Не сохранилось. Попробуй ещё раз." },
-  EN: { label: "An adult, 18 or older", hint: "There is no birth date. Until this is ticked, «Weight and food» stays closed for this person. You can add the birth date instead.", fail: "Not saved. Please try again." },
+  RU: { label: "Взрослый, 18 лет или старше", hint: "Даты рождения нет, поэтому «Вес и питание» закрыт. Отметь это или укажи дату рождения.", fail: "Не сохранилось. Попробуй ещё раз." },
+  EN: { label: "An adult, 18 or older", hint: "No birth date, so «Weight and food» is closed. Tick this or add the birth date.", fail: "Not saved. Please try again." },
 };
 
 export default function FamilyAdultConfirm({ lang, personId, confirmed }: { lang: "EN" | "RU"; personId: string; confirmed: boolean }) {

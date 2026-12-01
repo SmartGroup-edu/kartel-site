@@ -26,6 +26,8 @@ import type { OsBoard, OsBoardMember, OsBoardTask, OsPlan, OsTemplate, OsSprint,
 
 type Lang = "EN" | "RU";
 type KCol = (typeof KANBAN_COLS)[number];
+/** bus 182 G3: «Задачи» in four tabs on one route; the tab lives in the URL (`?tab=`). */
+export type Tab = "board" | "plan" | "sprint" | "templates";
 type Person = { id: string; name_en: string; name_ru: string; kind: "adult" | "child" };
 const T = {
   RU: {
@@ -49,13 +51,13 @@ const T = {
     summary: (n: number, w: number, d: number | null) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "задача" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "задачи" : "задач"} · ${w} ждут принятия${d === null ? "" : ` · ${d} ждёт решения`}`,
     decision: "Нужно решение", lateWhy: "Не принято к 12:00", reassign: "Передать", toTomorrow: "На завтра", cancelTask: "Снять", reason: "Причина",
     carry: "Перенести на завтра?", carryHint: "Незакрытые дела сегодня. Детям ничего не подсвечивается.", carryAll: "Перенести все",
-    plan: "План на завтра", planHint: "Собрано из шаблонов, очереди дел, спринта и перенесённого. Утверди до 21:00 — утром каждый увидит свои задачи.",
+    plan: "План на завтра", planHint: "Утверди до 21:00 — утром каждый увидит свои задачи.",
     planBuild: "Собрать план", planEmpty: "Пока нечего утверждать.", approveN: (n: number) => `Утвердить ${n} ${n % 10 === 1 && n % 100 !== 11 ? "задачу" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "задачи" : "задач"}`,
     edit: "Изменить", editDone: "Готово", remove: "Убрать", editNote: "Изменения записываются; узнают только те, кого они касаются.",
     addTask: "+ Добавить задачу", what: "Что сделать", whoDoes: "Кто", together: "Вместе с", nobody: "— никто —", time: "Время", when: "Когда", anyTime: "без времени", estimate: "Оценка, мин", add: "Добавить", include: "Включить в план",
-    planNote: "Распорядок (зубы, портфель, чтение) не требует утверждения — он идёт каждый день сам.", carried: "перенесено",
+    planNote: "Распорядок идёт каждый день сам, без утверждения.", carried: "перенесено",
     sprint: "Спринт недели", sprintHint: "подводим итоги на совете в воскресенье в 19:00", sprintNone: "Целей спринта на эту неделю пока нет.", sprintNote: "Прогресс — только по семье. Без рейтингов и без сравнения детей.", toCouncil: "Открыть совет",
-    templates: "Шаблоны плана", tplHint: "Из них в 20:30 собирается план на завтра. Черновики не попадают в план, пока родитель не нажмёт «Утвердить шаблоны».",
+    templates: "Шаблоны плана", tplHint: "Из них в 20:30 собирается план на завтра; черновик попадает в план после «Утвердить шаблоны».",
     tplDraft: "черновик", tplActive: "в плане", tplApprove: (n: number) => `Утвердить шаблоны (${n})`, tplAdd: "Добавить шаблон", days: "Дни", rotation: "По очереди (2+ человека)", review: "С проверкой родителя",
     dayNames: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"], everyDay: "каждый день", saved: "Сохранено.",
     notMember: "Доску видят члены семьи.", lanesAria: "Задачи по людям", stateSr: { approved: "ждёт принятия", declined: "не может — решают родители", accepted: "принято", in_progress: "в работе", done: "готово", reviewed: "проверено" } as Record<string, string>,
@@ -64,9 +66,10 @@ const T = {
     step: { proposed: "Предложено", approved: "Утверждено", accepted: "Принято", started: "Начато", paused: "Пауза", continued: "Продолжено", done: "Готово", reviewed: "Проверено", declined: "Не может", edited: "Изменено", carried_over: "Перенесено на завтра", cancelled: "Снято" } as Record<string, string>,
     origin: { template: "из шаблона", rotation: "по очереди", sprint: "из спринта", carry: "перенесено", adhoc: "добавлено" } as Record<string, string>,
     actor: { auto: "автоматически", system: "система", admin: "администратор" } as Record<string, string>, todayW: "сегодня", yesterday: "вчера",
-    sub: "Семейные задачи на день: перетащи карточку в другую колонку или открой «Переместить в…».", subChild: "Твои задачи на день.",
+    sub: "Перетащи карточку в другую колонку или открой «Переместить в…».", subChild: "Твои задачи на день.",
     kcol: { todo: "Нужно сделать", doing: "В работе", wait: "Ждёт решения", done: "Готово" } as Record<KCol, string>, kanbanAria: "Задачи по колонкам",
-    moveTo: "Переместить в…", moveMenu: (x: string) => `Переместить «${x}»`, emptyCol: "Пусто", everyone: "Все",
+    moveTo: "Переместить в…", moveMenu: (x: string) => `Переместить в… «${x}»`, emptyCol: "—", everyone: "Все",
+    tabs: { board: "Доска", plan: "План на завтра", sprint: "Спринт недели", templates: "Шаблоны" } as Record<Tab, string>, tabsAria: "Разделы задач", newTask: "+ Задача",
     cantMove: "Сюда эту задачу перенести нельзя — открой её, там все доступные шаги.", moved: (x: string, col: string) => `«${x}» — ${col.toLowerCase()}.`,
     notYours: "Этот шаг делает другой человек.", oneInProgress: (x: string) => `Сейчас в работе «${x}». Открой задачу, чтобы поставить её на паузу.`,
   },
@@ -91,13 +94,13 @@ const T = {
     summary: (n: number, w: number, d: number | null) => `${n} task${n === 1 ? "" : "s"} · ${w} waiting to accept${d === null ? "" : ` · ${d} to decide`}`,
     decision: "Needs a decision", lateWhy: "Not accepted by 12:00", reassign: "Hand over", toTomorrow: "Tomorrow", cancelTask: "Remove", reason: "Reason",
     carry: "Move to tomorrow?", carryHint: "Tasks still open today. Nothing turns red for children.", carryAll: "Move all",
-    plan: "Plan for tomorrow", planHint: "Built from templates, the rota, the sprint and carried-over tasks. Approve by 21:00 — in the morning everyone sees their tasks.",
+    plan: "Plan for tomorrow", planHint: "Approve by 21:00 — in the morning everyone sees their tasks.",
     planBuild: "Build the plan", planEmpty: "Nothing to approve yet.", approveN: (n: number) => `Approve ${n} task${n === 1 ? "" : "s"}`,
     edit: "Change", editDone: "Done", remove: "Remove", editNote: "Changes are logged; only the people they affect are told.",
     addTask: "+ Add a task", what: "What to do", whoDoes: "Who", together: "Together with", nobody: "— nobody —", time: "Time", when: "When", anyTime: "any time", estimate: "Estimate, min", add: "Add", include: "Include in the plan",
-    planNote: "Routines (teeth, school bag, reading) need no approval — they run every day by themselves.", carried: "carried over",
+    planNote: "Routines run every day by themselves, with no approval.", carried: "carried over",
     sprint: "Sprint of the week", sprintHint: "reviewed at the council on Sunday at 19:00", sprintNone: "No sprint goals for this week yet.", sprintNote: "Progress is for the family only. No rankings, no comparing children.", toCouncil: "Open the council",
-    templates: "Plan templates", tplHint: "Tomorrow's plan is built from these at 20:30. Drafts stay out of the plan until a parent presses “Approve templates”.",
+    templates: "Plan templates", tplHint: "Tomorrow's plan is built from these at 20:30; a draft joins it after “Approve templates”.",
     tplDraft: "draft", tplActive: "in the plan", tplApprove: (n: number) => `Approve templates (${n})`, tplAdd: "Add a template", days: "Days", rotation: "Take turns (2+ people)", review: "A parent checks it",
     dayNames: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"], everyDay: "every day", saved: "Saved.",
     notMember: "The board is for family members.", lanesAria: "Tasks by person", stateSr: { approved: "waiting to accept", declined: "can't — parents decide", accepted: "accepted", in_progress: "in progress", done: "done", reviewed: "checked" } as Record<string, string>,
@@ -106,16 +109,15 @@ const T = {
     step: { proposed: "Proposed", approved: "Approved", accepted: "Accepted", started: "Started", paused: "Paused", continued: "Still going", done: "Done", reviewed: "Checked", declined: "Can't", edited: "Changed", carried_over: "Moved to tomorrow", cancelled: "Removed" } as Record<string, string>,
     origin: { template: "from a template", rotation: "from the rota", sprint: "from the sprint", carry: "carried over", adhoc: "added" } as Record<string, string>,
     actor: { auto: "automatically", system: "system", admin: "admin" } as Record<string, string>, todayW: "today", yesterday: "yesterday",
-    sub: "The family's tasks for the day: drag a card to another column or use “Move to…”.", subChild: "Your tasks for the day.",
+    sub: "Drag a card to another column, or use “Move to…”.", subChild: "Your tasks for the day.",
     kcol: { todo: "To do", doing: "In progress", wait: "Waiting for a decision", done: "Done" } as Record<KCol, string>, kanbanAria: "Tasks by column",
-    moveTo: "Move to…", moveMenu: (x: string) => `Move “${x}”`, emptyCol: "Empty", everyone: "Everyone",
+    moveTo: "Move to…", moveMenu: (x: string) => `Move to… “${x}”`, emptyCol: "—", everyone: "Everyone",
+    tabs: { board: "Board", plan: "Plan for tomorrow", sprint: "Sprint of the week", templates: "Templates" } as Record<Tab, string>, tabsAria: "Task views", newTask: "+ Task",
     cantMove: "This task cannot go there — open it to see every step you can take.", moved: (x: string, col: string) => `“${x}” — ${col.toLowerCase()}.`,
     notYours: "Someone else takes this step.", oneInProgress: (x: string) => `“${x}” is in progress now. Open that task to pause it.`,
   },
 };
 type Dict = (typeof T)["RU"];
-/** The progress bar's segments (family totals from the service). */
-type Col = "waiting" | "accepted" | "in_progress" | "done";
 /** Column dot colours, as in the mockup: grey · slate · amber · olive (bus 174). */
 const KDOT: Record<KCol, string> = { todo: "var(--muted)", doing: "var(--fos-blue)", wait: "var(--fos-amber)", done: "var(--ok)" };
 const parts = (t: OsBoardTask) => [t.assignee_id, ...(t.co_ids ?? [])];
@@ -127,6 +129,7 @@ const primary = BTN_PRIMARY;
 const panel = "rounded-lg border border-[var(--border)] bg-[var(--background)] px-5 py-4";
 /** Task titles are family-typed text: typographed for display in RU only (spaces → no-break spaces, nothing else). */
 const ty = (s: string, lang: Lang) => (lang === "RU" ? typograph(s) : s);
+const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 /** A person filter chip (mockup .fchip): the chosen one is filled with ink. */
 const chip = (on: boolean) => `inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-[14px] font-medium ${on ? "border-[var(--foreground)] bg-[var(--foreground)] text-[var(--background)]" : "border-[var(--border)] bg-[var(--fos-panel)] text-[var(--foreground)] hover:border-[var(--accent)]"}`;
 
@@ -159,7 +162,7 @@ function Tag({ task, t }: { task: { kind: string; origin?: string }; t: Dict }) 
 type Ctx = { t: Dict; lang: Lang; me: { id: string; kind: string } | null; people: Person[]; av: Avatars; parent: boolean; onChange: () => void; open: (id: string, decline?: boolean) => void };
 const withText = (task: OsBoardTask, lane: string | null, c: Ctx) => { const others = parts(task).filter((x) => x !== lane); return others.length ? `${c.t.with} ${others.map((x) => nameOfM(c.people.find((p) => p.id === x), c.lang)).join(", ")}` : ""; };
 
-export default function FamilyBoard({ lang, initial, plan, templates, me, later = [] }: { lang: Lang; initial: OsBoard | null; plan: OsPlan | null; templates: OsTemplate[] | null; me: { id: string; kind: string } | null; later?: OsBoardTask[] }) {
+export default function FamilyBoard({ lang, initial, plan, templates, me, later = [], tab: asked = "board", add = false }: { lang: Lang; initial: OsBoard | null; plan: OsPlan | null; templates: OsTemplate[] | null; me: { id: string; kind: string } | null; later?: OsBoardTask[]; tab?: string; add?: boolean }) {
   const t = tx(T, lang);
   const [board, setBoard] = useState(initial);
   // A server refresh (router.refresh after a write) brings a new `initial`: take it over.
@@ -186,35 +189,58 @@ export default function FamilyBoard({ lang, initial, plan, templates, me, later 
   const child = me?.kind === "child";
   const shown = (m: OsBoardMember) => !who || m.id === who;
   const tasks = board ? tasksOf(board.tasks, who) as OsBoardTask[] : [];
+  // bus 182 G3: the tabs this person has — the plan and the templates are a parent's (the service sends them to parents only).
+  const tabs: Tab[] = ["board", ...(parent && board?.plan ? ["plan" as const] : []), "sprint", ...(parent && templates ? ["templates" as const] : [])];
+  const tab: Tab = (tabs as string[]).includes(asked) ? (asked as Tab) : "board";
+  const href = (k: Tab, adding = false) => {
+    const q = new URLSearchParams();
+    if (board && board.date !== board.today) q.set("date", board.date);
+    if (k !== "board") q.set("tab", k);
+    if (adding) q.set("add", "1");
+    const s = q.toString();
+    return `/${lang === "EN" ? "en" : "ru"}/family/os/board${s ? `?${s}` : ""}`;
+  };
 
   return (
     <>
       <div data-fos-page="">
         {/* L6: the owner who is not a member still gets the page's H1 above the one line */}
         {!board ? <div className="max-w-4xl"><h1 className={H1}>{t.title}</h1><p role="status" className="mt-6 max-w-[60ch] rounded-lg border border-[var(--border)] px-4 py-3 text-[16px]">{t.notMember}</p></div> : (
-          <div className="pb-8" data-board="">
-            <div className="flex flex-wrap items-end justify-between gap-6">
-              <div>
+          <div className="pb-8" data-board="" data-tab={tab}>
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+              <div className="min-w-0">
                 <h1 className={H1}>{t.title}</h1>
-                <p className="mt-1 text-[15px] text-[var(--muted)]">{child ? t.subChild : t.sub}</p>
-                <p data-stamp="" className={`${META} mt-2 text-[16px]`} suppressHydrationWarning>
+                <p data-stamp="" className="mt-1 text-fos-sm text-[var(--text-secondary)]" suppressHydrationWarning>
                   {longDate(board.date, lang)}{board.approval ? ` · ${stampText(board.approval, c)}` : ""}{at ? ` · ${t.updated} ${at}` : ""}
                 </p>
+                {board.progress.total > 0 && <p data-progress="" data-bar-text="" className="mt-0.5 text-fos-sm text-[var(--text-secondary)]">{t.barText(board.progress)}</p>}
               </div>
-              <Progress t={t} p={board.progress} />
+              {/* the one primary on the screen: a task goes in through tomorrow's plan, a parent's */}
+              {tabs.includes("plan") && <Link prefetch={false} scroll={false} href={href("plan", true)} data-board-add="" className={primary}>{t.newTask}</Link>}
             </div>
-            {parent && <Inbox c={c} board={board} />}
-            {/* A child's board holds only their own tasks (server-side, family-kanban.mjs childBoardView): no person chips. */}
-            {!child && <PersonChips c={c} who={who} setWho={setWho} members={board.members} />}
-            <Kanban c={c} tasks={tasks} decisionIds={new Set((board.needs_decision ?? []).map((x) => x.id))} />
-            {board.date === board.today && later.length > 0 && <Later c={c} tasks={later} />}
-            <Strip c={c} members={board.members.filter((m) => !m.peer && shown(m))} />
-            {board.carry_offer && board.carry_offer.length > 0 && <CarryOffer c={c} tasks={board.carry_offer} />}
-            <div className={`mt-8 grid gap-5 ${parent && board.plan ? "lg:grid-cols-[1.35fr_1fr]" : ""}`}>
-              {parent && board.plan && <PlanPanel key={`${board.plan.date}:${board.plan.approved}:${plan?.tasks.length ?? 0}:${plan?.approval?.at ?? ""}`} c={c} summary={board.plan} plan={plan} />}
-              <SprintPanel t={t} lang={lang} weekStart={board.sprint.week_start} goals={board.sprint.goals} />
-            </div>
-            {parent && templates && <Templates c={c} templates={templates} />}
+            {tabs.length > 1 && (
+              <nav aria-label={t.tabsAria} data-board-tabs="" className="mt-4 flex gap-1 overflow-x-auto border-b border-[var(--border)]">
+                {tabs.map((k) => (
+                  <Link key={k} prefetch={false} scroll={false} href={href(k)} aria-current={k === tab ? "page" : undefined}
+                    className={`-mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3.5 text-fos-sm font-medium ${k === tab ? "border-[var(--fos-gold-line)] text-[var(--foreground)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--foreground)]"}`}>{t.tabs[k]}</Link>
+                ))}
+              </nav>
+            )}
+            {tab === "board" && (
+              <>
+                {parent && <Inbox c={c} board={board} planHref={tabs.includes("plan") ? href("plan") : null} />}
+                <p className="mt-3 text-fos-sm text-[var(--text-secondary)]">{child ? t.subChild : t.sub}</p>
+                {/* A child's board holds only their own tasks (server-side, family-kanban.mjs childBoardView): no person chips. */}
+                {!child && <PersonChips c={c} who={who} setWho={setWho} members={board.members} />}
+                <Strip c={c} members={board.members.filter((m) => !m.peer && shown(m))} />
+                <Kanban c={c} tasks={tasks} decisionIds={new Set((board.needs_decision ?? []).map((x) => x.id))} />
+                {board.date === board.today && later.length > 0 && <Later c={c} tasks={later} />}
+                {board.carry_offer && board.carry_offer.length > 0 && <CarryOffer c={c} tasks={board.carry_offer} />}
+              </>
+            )}
+            {tab === "plan" && board.plan && <div className="mt-5"><PlanPanel key={`${board.plan.date}:${board.plan.approved}:${plan?.tasks.length ?? 0}:${plan?.approval?.at ?? ""}`} c={c} summary={board.plan} plan={plan} add={add} /></div>}
+            {tab === "sprint" && <div className="mt-5"><SprintPanel t={t} lang={lang} weekStart={board.sprint.week_start} goals={board.sprint.goals} /></div>}
+            {tab === "templates" && templates && <Templates c={c} templates={templates} />}
           </div>
         )}
         {drawer && board && <Drawer key={drawer.id} c={c} id={drawer.id} decline={drawer.decline} onClose={() => setDrawer(null)} />}
@@ -251,45 +277,25 @@ function stampText(a: OsApprovalStamp, c: Ctx) {
   return c.t.stamp(by, a.at ?? "");
 }
 
-function Progress({ t, p }: { t: Dict; p: OsBoard["progress"] }) {
-  if (!p.total) return <p data-progress="" className={`${META} text-[16px]`}>{t.noneToday}</p>;
-  const pc = (n: number) => `${(n / p.total) * 100}%`;
-  // «Принято» neutral taupe, «Ждёт» a dashed outline (bus 85 M5) — blue stays for «Спринт» only.
-  const segs: [Col, string, number][] = [["done", "var(--ok)", p.done], ["in_progress", "var(--accent)", p.in_progress], ["accepted", "var(--wait-border)", p.accepted], ["waiting", "transparent", p.waiting]];
-  const dashed = (k: Col) => (k === "waiting" ? { border: "1.5px dashed var(--wait-border)", boxSizing: "border-box" as const } : {});
-  return (
-    <div data-progress="" className="w-full max-w-sm">
-      <p className="flex items-baseline justify-between text-[14px] text-[var(--muted)]"><span>{t.today}</span><span><b className="font-serif text-[22px] font-normal text-[var(--foreground)]">{p.done}</b> {t.of} {p.total} {t.ready}</span></p>
-      <div aria-hidden="true" className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-[var(--surface)]">{segs.map(([k, col, n]) => <i key={k} data-seg={k} className="block h-full rounded-[2px]" style={{ width: pc(n), background: col, ...(n ? dashed(k) : {}) }} />)}</div>
-      {/* the text equivalent of the bar — state is never colour-only */}
-      <p data-bar-text="" className="mt-2 text-[14px] text-[var(--text-secondary)]">{t.barText(p)}</p>
-    </div>
-  );
-}
-
-/** Parents: «Нужно твоё решение: N» with one-line items, or a calm line when there is nothing to decide. */
-function Inbox({ c, board, startOpen = false }: { c: Ctx; board: OsBoard; startOpen?: boolean }) {
+/** Parents: «Нужно твоё решение: N» with one-line items. Nothing to decide → nothing shown (bus 182: no empty blocks). */
+function Inbox({ c, board, planHref, startOpen = false }: { c: Ctx; board: OsBoard; planHref: string | null; startOpen?: boolean }) {
   const { t } = c;
   const [open, setOpen] = useState(startOpen);
   const items: string[] = (board.needs_decision ?? []).map((x) => { const w = nameOfM(c.people.find((p) => p.id === x.assignee_id), c.lang); return x.why === "not_accepted" ? t.inboxLate(w, x.title) : t.inboxCant(w, x.title); });
   const planDue = board.plan && board.plan.ready && !board.plan.approved && board.plan.proposed > 0;
   if (planDue) items.push(t.inboxPlan);
-  if (!items.length) return (
-    <p data-inbox="calm" className="mt-6 flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--ok-soft)] px-4 py-3 text-[15px] text-[var(--ok)]">
-      <span aria-hidden="true" className="font-bold">✓</span>{t.calm}{board.progress.waiting === 0 && board.progress.total > 0 ? ` ${t.calmAll}` : ""}
-    </p>
-  );
+  if (!items.length) return null;
   // «Разобрать» opens the decisions right here, full width (bus 85 L7 — no second «Нужно решение» block below).
   const decisions = board.needs_decision ?? [];
   return (
-    <section data-inbox="open" aria-labelledby="inbox-h" className="mt-6 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-soft)] px-4 py-3">
+    <section data-inbox="open" aria-labelledby="inbox-h" className="mt-4 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-soft)] px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {/* a status banner, not a section: its label is a line, so every H2 on the page keeps one style (D2) */}
         <p id="inbox-h" className="text-[15px] font-semibold text-[var(--foreground)]">{t.inbox(items.length)}</p>
         <ul className="flex flex-1 flex-wrap gap-x-4 gap-y-1 text-[15px] text-[var(--text-secondary)]">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
         {decisions.length > 0
-          ? <button type="button" aria-expanded={open} aria-controls="decide-list" onClick={() => setOpen(!open)} className={primary}>{open ? t.inboxClose : t.inboxGo}</button>
-          : <a href="#plan-h" className={primary}>{t.inboxGo}</a>}
+          ? <button type="button" aria-expanded={open} aria-controls="decide-list" onClick={() => setOpen(!open)} className={btn}>{open ? t.inboxClose : t.inboxGo}</button>
+          : planHref && <Link prefetch={false} scroll={false} href={planHref} className={btn}>{t.inboxGo}</Link>}
       </div>
       {open && decisions.length > 0 && (
         <ul id="decide-list" data-decisions="" aria-label={t.decision} className="mt-3 grid gap-3 md:grid-cols-2">{decisions.map((x) => <DecisionRow key={x.id} c={c} task={x} />)}</ul>
@@ -302,7 +308,7 @@ function Inbox({ c, board, startOpen = false }: { c: Ctx; board: OsBoard; startO
 function PersonChips({ c, who, setWho, members }: { c: Ctx; who: string | null; setWho: (v: string | null) => void; members: OsBoardMember[] }) {
   const { t, lang } = c;
   return (
-    <div role="group" aria-label={t.filter} data-person-chips="" className="mt-6 flex flex-wrap gap-2">
+    <div role="group" aria-label={t.filter} data-person-chips="" className="mt-3 flex flex-wrap gap-2">
       <button type="button" aria-pressed={!who} onClick={() => setWho(null)} className={chip(!who)}>{t.everyone}</button>
       {members.map((m) => (
         <button key={m.id} type="button" aria-pressed={who === m.id} onClick={() => setWho(who === m.id ? null : m.id)} className={`${chip(who === m.id)} pl-1.5`}>
@@ -314,34 +320,25 @@ function PersonChips({ c, who, setWho, members }: { c: Ctx; who: string | null; 
 }
 
 /**
- * «Кто чем занят» — one summary card per person: what they are doing now, what waits, their routine count. The tasks
- * themselves are in the columns above at every width (bus 172 P2), so a card no longer expands into a second list.
+ * «Кто чем занят» — one compact line under the person filter (bus 182 G3; it was a card per person): who is doing what
+ * now, what waits, the routine count. People with nothing today are left out — no empty entries. The tasks themselves
+ * are in the columns below (bus 172 P2), so this is a summary, never a second task list.
  */
 function Strip({ c, members }: { c: Ctx; members: OsBoardMember[] }) {
   const { t, lang } = c;
-  if (!members.length) return null;
+  const busy = members.filter((m) => m.current || m.waiting || m.total || m.routines?.total);
+  if (!busy.length) return null;
   return (
-    <section aria-labelledby="strip-h" className="mt-10">
-      <h2 id="strip-h" className={OS_H2}>{t.strip}</h2>
-      <ul data-strip="" className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-        {members.map((m) => (
-          <li key={m.id} data-who={m.current ? "busy" : m.waiting ? "waiting" : "free"} data-self={m.id === c.me?.id ? "" : undefined}
-            className={`rounded-[var(--fos-radius)] border bg-[var(--fos-panel)] px-3 py-3 shadow-[var(--fos-shadow)] ${m.current ? "border-[var(--accent)] shadow-[inset_3px_0_0_var(--accent)]" : "border-[var(--border)]"}`}>
-            <div className="flex items-center gap-2"><Avatar id={m.id} av={c.av} /><h3 className={`${OS_H3} min-w-0 flex-1`}>{nameOfM(m, lang)}</h3>{m.id === c.me?.id ? <span data-you="" className="rounded-md border border-[var(--border)] px-2 py-0.5 text-[14px] font-medium text-[var(--text-secondary)]">{lang === "EN" ? "You" : "Ты"}</span> : null}</div>
-            <div aria-live="polite">
-              {m.current ? (
-                <>
-                  <p className="mt-2 text-[15px] font-semibold leading-snug text-[var(--accent)]"><span aria-hidden="true" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[var(--accent)] align-[1px] motion-safe:animate-pulse" />{m.current.title}</p>
-                  <p className="mt-1 text-[14px] text-[var(--muted)]" suppressHydrationWarning>{[m.current.started_at ? `${t.since} ${hhmm(m.current.started_at)}` : "", m.current.co_ids.length ? `${t.with} ${m.current.co_ids.map((x) => nameOfM(c.people.find((p) => p.id === x), lang)).join(", ")}` : "", m.current.kind === "sprint" ? t.tag.sprint.toLowerCase() : ""].filter(Boolean).join(" · ")}</p>
-                </>
-              ) : (
-                <>
-                  <p className="mt-2 text-[15px] text-[var(--text-secondary)]">{m.waiting ? t.waitingN(m.waiting) : m.total ? t.nothing : nextText(m, c)}</p>
-                  {m.waiting > 0 && m.kind === "child" ? <p className="mt-1 text-[14px] text-[var(--muted)]">{t.acceptBy}</p> : m.total > 0 ? <p className="mt-1 text-[14px] text-[var(--muted)]">{t.doneOf(m.done, m.total)}</p> : null}
-                </>
-              )}
-            </div>
-            {m.routines && <RoutineLine t={t} r={m.routines} />}
+    <section aria-label={t.strip} data-strip-line="" className="mt-3 text-fos-sm">
+      <ul data-strip="" aria-live="polite" className="flex flex-wrap gap-x-4 gap-y-1 text-[var(--text-secondary)]">
+        <li aria-hidden="true" className="font-medium text-[var(--foreground)]">{t.strip}:</li>
+        {busy.map((m) => (
+          <li key={m.id} data-who={m.current ? "busy" : m.waiting ? "waiting" : "free"} data-self={m.id === c.me?.id ? "" : undefined} className="inline-flex items-center gap-1.5" suppressHydrationWarning>
+            <span className="font-medium text-[var(--foreground)]">{nameOfM(m, lang).split(" ")[0]}</span>
+            <span>— {lc([
+              m.current ? `«${m.current.title}»${m.current.started_at ? ` ${t.since} ${hhmm(m.current.started_at)}` : ""}` : m.waiting ? t.waitingN(m.waiting) : m.total ? t.doneOf(m.done, m.total) : "",
+              m.routines?.total ? t.routineLine(m.routines.done, m.routines.total).toLowerCase() : "",
+            ].filter(Boolean).join(", "))}{m.routines?.total ? <span className="sr-only"> ({t.routineNote})</span> : null}</span>
           </li>
         ))}
       </ul>
@@ -392,7 +389,7 @@ function Kanban({ c, tasks, decisionIds }: { c: Ctx; tasks: OsBoardTask[]; decis
   const allowed = (k: KCol) => Boolean(drag) && moveAction(drag!, k, decisionIds) !== null;
 
   return (
-    <section aria-label={t.kanbanAria} className="mt-6">
+    <section aria-label={t.kanbanAria} className="mt-4">
       <div data-kanban="" className="grid grid-cols-1 gap-3.5 min-[900px]:grid-cols-2 xl:grid-cols-4">
         {KANBAN_COLS.map((k) => {
           const list = cols[k], ok = allowed(k);
@@ -401,7 +398,7 @@ function Kanban({ c, tasks, decisionIds }: { c: Ctx; tasks: OsBoardTask[]; decis
               onDragOver={(e) => { if (ok) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (target !== k) setTarget(k); } }}
               onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTarget(null); }}
               onDrop={(e) => { e.preventDefault(); const x = drag; setTarget(null); setDrag(null); if (x) move(x, k); }}
-              className={`min-h-[120px] rounded-[var(--fos-radius)] border bg-[var(--fos-panel-2)] p-3 transition-colors min-[900px]:min-h-[200px] ${target === k && ok ? "border-[var(--accent)] bg-[var(--accent-soft)]" : ok ? "border-dashed border-[var(--accent)]" : "border-[var(--border)]"}`}>
+              className={`min-h-[120px] rounded-[var(--fos-radius)] border bg-[var(--fos-panel-2)] p-3 transition-colors min-[900px]:min-h-[140px] ${target === k && ok ? "border-[var(--accent)] bg-[var(--accent-soft)]" : ok ? "border-dashed border-[var(--accent)]" : "border-[var(--border)]"}`}>
               <p id={`kcol-${k}`} className="mx-1.5 mb-3 mt-1 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.07em] text-[var(--muted)]">
                 <i aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: KDOT[k] }} />{t.kcol[k]}
                 <span className="ml-auto rounded-full border border-[var(--border)] bg-[var(--fos-panel)] px-2 text-[12px] font-medium normal-case tracking-normal text-[var(--text-secondary)]">{list.length}</span>
@@ -411,7 +408,7 @@ function Kanban({ c, tasks, decisionIds }: { c: Ctx; tasks: OsBoardTask[]; decis
                   {list.map((x) => <KCard key={x.id} c={c} task={x} col={k} busy={pending(x.id)} onMove={move} decisionIds={decisionIds}
                     onDragStart={() => setDrag(x)} onDragEnd={() => { setDrag(null); setTarget(null); }} />)}
                 </ul>
-              ) : <p className="px-1.5 py-5 text-center text-[14px] text-[var(--muted)]">{t.emptyCol}</p>}
+              ) : <p data-kcol-empty="" className="px-1.5 py-5 text-center text-fos-cap text-[var(--text-secondary)]"><span aria-hidden="true">{t.emptyCol}</span><span className="sr-only">0</span></p>}
             </section>
           );
         })}
@@ -536,19 +533,6 @@ function Review({ c, task }: { c: Ctx; task: OsBoardTask }) {
     </div>
   );
 }
-
-/** A child's routines as one count — only ever present for the child and their routines guardians.
- *  A <div>, not a <p>: the global unlayered `p { text-wrap: pretty }` beats Tailwind's layered `whitespace-nowrap`. */
-function RoutineLine({ t, r }: { t: Dict; r: { done: number; total: number } }) {
-  if (!r.total) return null; // nothing scheduled today: no empty line (bus 84)
-  return (
-    <div data-routine-line="" className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap text-[14px] text-[var(--muted)]">
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v7h-9z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
-      {t.routineLine(r.done, r.total)}<span className="sr-only"> ({t.routineNote})</span>
-    </div>
-  );
-}
-const nextText = (m: OsBoardMember, c: Ctx) => (m.next ? `${c.t.noTasks} · ${c.t.nearest}: ${m.next.title}, ${shortDate(m.next.date, c.lang)}${whenText(m.next, c.t) ? ` ${whenText(m.next, c.t)}` : ""}` : c.t.noTasks);
 
 /** The task drawer: facts, actions, history. Side panel on wide screens, a full sheet on a phone. */
 function Drawer({ c, id, decline = false, onClose }: { c: Ctx; id: string; decline?: boolean; onClose: () => void }) {
@@ -760,9 +744,16 @@ function WhenInputs({ c, prefix = "" }: { c: Ctx; prefix?: string }) {
 const whenBody = (f: FormData) => ({ due_time: f.get("due_time") || null, when_slot: f.get("due_time") ? null : f.get("when_slot") || null, estimate_min: f.get("estimate_min") ? Number(f.get("estimate_min")) : null });
 
 type Row = { id: string; include: boolean; assignee_id: string; due_time: string };
-function PlanPanel({ c, summary, plan }: { c: Ctx; summary: NonNullable<OsBoard["plan"]>; plan: OsPlan | null }) {
+function PlanPanel({ c, summary, plan, add = false }: { c: Ctx; summary: NonNullable<OsBoard["plan"]>; plan: OsPlan | null; add?: boolean }) {
   const { t, lang } = c;
   const router = useRouter();
+  // «+ Задача» (bus 182 G3) lands here with ?add=1: the add form opens and takes the focus.
+  const addRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!add) return;
+    const d = addRef.current?.querySelector("details"); if (d) d.open = true;
+    addRef.current?.querySelector<HTMLInputElement>("input[name=title]")?.focus();
+  }, [add]);
   const tasks = plan?.tasks ?? [];
   const approved = Boolean(plan?.approval ?? summary.approved);
   const [rows, setRows] = useState<Row[]>(tasks.map((x) => ({ id: x.id, include: true, assignee_id: x.assignee_id, due_time: x.due_time ?? "" })));
@@ -777,7 +768,7 @@ function PlanPanel({ c, summary, plan }: { c: Ctx; summary: NonNullable<OsBoard[
   };
   const edit = async (id: string, body: unknown) => { const r = await osSend("PATCH", `plan/${summary.date}/tasks/${id}`, body); setMsg(r?.ok ? t.saved : t.error); if (r?.ok) router.refresh(); };
   const build = async () => { const r = await osSend("POST", `plan/${summary.date}/build`); setMsg(r?.ok ? "" : t.error); if (r?.ok) router.refresh(); };
-  const add = async (e: React.FormEvent<HTMLFormElement>) => {
+  const addTask = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault(); const form = e.currentTarget, f = new FormData(form);
     const co = String(f.get("co_id") ?? "");
     const r = await osSend("POST", `plan/${summary.date}/tasks`, { title: String(f.get("title") ?? "").trim(), assignee_id: f.get("assignee_id"), co_ids: co && co !== f.get("assignee_id") ? [co] : [], ...whenBody(f) });
@@ -826,13 +817,13 @@ function PlanPanel({ c, summary, plan }: { c: Ctx; summary: NonNullable<OsBoard[
             </ul>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            {tasks.length > 0 && <button type="button" className={primary} onClick={approve}>{t.approveN(n)}</button>}
+            {tasks.length > 0 && <button type="button" className={btn} onClick={approve}>{t.approveN(n)}</button>}
             <span role="status" aria-live="polite" className="text-[14px] text-[var(--muted)]">{msg}</span>
           </div>
         </>
       )}
-      <Disclosure summary={t.addTask} className="mt-4">
-        <form onSubmit={add} className="mt-3 grid gap-3 sm:grid-cols-3">
+      <div ref={addRef} data-plan-add=""><Disclosure summary={t.addTask} className="mt-4">
+        <form onSubmit={addTask} className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className={`${label} sm:col-span-3`}>{t.what}<input name="title" required maxLength={160} className={field} /></label>
           <label className={label}>{t.whoDoes}<select name="assignee_id" className={field}>{c.people.map((m) => <option key={m.id} value={m.id}>{nameOfM(m, lang)}</option>)}</select></label>
           <label className={label}>{t.together}<select name="co_id" defaultValue="" className={field}><option value="">{t.nobody}</option>{c.people.map((m) => <option key={m.id} value={m.id}>{nameOfM(m, lang)}</option>)}</select></label>
@@ -840,7 +831,7 @@ function PlanPanel({ c, summary, plan }: { c: Ctx; summary: NonNullable<OsBoard[
           <WhenInputs c={c} />
           <div className="sm:col-span-3"><button type="submit" className={primary}>{t.add}</button></div>
         </form>
-      </Disclosure>
+      </Disclosure></div>
       <p className={`${META} mt-3`}>{t.planNote}</p>
     </section>
   );
@@ -886,7 +877,7 @@ function Templates({ c, templates }: { c: Ctx; templates: OsTemplate[] }) {
     setMsg(r?.ok ? t.saved : t.error); if (r?.ok) { form.reset(); setRot(false); router.refresh(); }
   };
   return (
-    <section aria-labelledby="tpl-h" data-templates="" className="mt-10">
+    <section aria-labelledby="tpl-h" data-templates="" className="mt-5">
       <h2 id="tpl-h" className={OS_H2}>{t.templates}</h2>
       <p className={`${META} mt-2 max-w-[68ch]`}>{t.tplHint}</p>
       {templates.length > 0 && (
@@ -900,7 +891,7 @@ function Templates({ c, templates }: { c: Ctx; templates: OsTemplate[] }) {
         </ul>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        {drafts.length > 0 && <button type="button" className={primary} onClick={activate}>{t.tplApprove(drafts.length)}</button>}
+        {drafts.length > 0 && <button type="button" className={btn} onClick={activate}>{t.tplApprove(drafts.length)}</button>}
         <span role="status" aria-live="polite" className="text-[14px] text-[var(--muted)]">{msg}</span>
       </div>
       <Disclosure summary={t.tplAdd} className="mt-4">
@@ -938,7 +929,7 @@ export function TodayBoard({ lang, data, board, me, only, people: known }: { lan
   const answer = async (id: string, action: "done" | "continue") => { const r = await osSend("POST", `tasks/${id}/${action}`); if (r?.ok) router.refresh(); else setErr(true); };
   return (
     <div data-today-board="">
-      {c.parent && board && !only && <Inbox c={c} board={board} />}
+      {c.parent && board && !only && <Inbox c={c} board={board} planHref={board.plan ? `/${lang === "EN" ? "en" : "ru"}/family/os/board?tab=plan` : null} />}
       {data.new.length > 0 && (
         <section aria-labelledby="new-h" data-new-tasks="" className="mt-8">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3"><h2 id="new-h" className={OS_H2}>{L.newH}</h2><span className="text-[14px] text-[var(--muted)]">{L.wait(data.new.length)}</span></div>
@@ -1004,17 +995,19 @@ export function CouncilSprint({ lang, sprint }: { lang: Lang; sprint: OsSprint }
     setMsg(r?.ok ? t.saved : r?.status === 409 ? L.max : t.error); if (r?.ok) { form.reset(); router.refresh(); }
   };
   const patch = async (id: string, body: unknown) => { const r = await osSend("PATCH", `sprint/goals/${id}`, body); setMsg(r?.ok ? t.saved : t.error); if (r?.ok) router.refresh(); };
+  // bus 182 G3: no goals and nothing to write → no block; no goals but a writer → the add form only, no «пока нет» line
+  if (!sprint.goals.length && !sprint.can.write) return null;
   return (
-    <section aria-labelledby="sprint-goals-h" data-council-sprint="" className="mt-10">
+    <section aria-labelledby="sprint-goals-h" data-council-sprint="" className="mt-8">
       <h2 id="sprint-goals-h" className={OS_H2}>{L.head}</h2>
-      {sprint.goals.length === 0 ? <p className={`${META} mt-2`}>{t.sprintNone}</p> : (
+      {sprint.goals.length > 0 && (
         <ul data-goals-rule="" className={`mt-3 divide-y divide-[var(--border)] ${RULE_GOALS}`}>
           {sprint.goals.map((g) => (
             <li key={g.id} data-goal="" className="py-3">
               {sprint.can.write ? (
                 <form onSubmit={(e) => { e.preventDefault(); patch(g.id, { title: String(new FormData(e.currentTarget).get("title") ?? "").trim() }); }} className="grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
                   <label className={label}>{L.goal}<input name="title" defaultValue={g.title} required maxLength={160} className={field} /></label>
-                  <button type="submit" className={primary}>{L.save}</button>
+                  <button type="submit" className={btn}>{L.save}</button>
                   <button type="button" className={btn} onClick={() => patch(g.id, { archived: true })}>{L.archive}</button>
                 </form>
               ) : <p className="text-[16px] font-semibold text-[var(--foreground)]">{g.title}</p>}
@@ -1026,7 +1019,7 @@ export function CouncilSprint({ lang, sprint }: { lang: Lang; sprint: OsSprint }
       {sprint.can.write && sprint.goals.length < 3 && (
         <form onSubmit={add} className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
           <label className={label}>{L.add}<input name="title" required maxLength={160} className={field} /></label>
-          <button type="submit" className={primary}>{L.add}</button>
+          <button type="submit" className={btn}>{L.add}</button>
         </form>
       )}
       <span role="status" aria-live="polite" className="mt-1 block text-[14px] text-[var(--muted)]">{msg}</span>
@@ -1036,7 +1029,7 @@ export function CouncilSprint({ lang, sprint }: { lang: Lang; sprint: OsSprint }
           <p className="mt-1 text-[16px] text-[var(--foreground)]">{L.reviewLine(totals.d, totals.n)}</p>
           <p className={`${META} mt-1`}>{t.sprintNote}</p>
         </div>
-      ) : <p data-sprint-review="empty" className={`${META} mt-4`}>{t.sprintNote}</p>}
+      ) : null}
     </section>
   );
 }

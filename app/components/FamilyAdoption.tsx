@@ -18,7 +18,7 @@ const T = {
     last: "Last sign-in", first: "first", never: "Has not signed in yet", letter: (t: string) => `Morning letter at ${t}`, letterOff: "Letters off",
     pk: { on: "Passkey: yes", off: "Passkey: no" }, resend: "Send the link again", queued: "Goes out within 5 minutes", queuedQuiet: "Goes out after 07:00 (quiet hours)", sentToday: (t: string) => `Invitation sent today at ${t}`, sent: (d: string) => `Invitation sent ${d}`, cancelled: "Invitation cancelled",
     already: "Already sent today.", error: "Could not send — please try again.", child: "child", adult: "adult",
-    endAll: "End all sessions", endAllLead: "If a phone or laptop is lost: everyone, you included, signs in again with an email link before opening documents, adding a key or changing access.",
+    endAll: "End all sessions", endAllLead: "Lost a phone or laptop? For documents, keys and access, everyone, you included, signs in again with an email link.",
     endAllConfirm: "End every open session in the family?", endAllYes: "End all sessions", endAllNo: "Cancel", endAllDone: "Done. Documents, keys and access now need a fresh sign-in.", endAllErr: "Could not do that — please try again.",
   },
   RU: {
@@ -27,7 +27,7 @@ const T = {
     last: "Последний вход", first: "впервые", never: "Входа ещё не было", letter: (t: string) => `Утреннее письмо в ${t}`, letterOff: "Письма выключены",
     pk: { on: "Ключ доступа: есть", off: "Ключ доступа: нет" }, resend: "Отправить ссылку ещё раз", queued: "Уйдёт в ближайшие 5 минут", queuedQuiet: "Уйдёт утром после 07:00 (тихие часы)", sentToday: (t: string) => `Приглашение отправлено сегодня в ${t}`, sent: (d: string) => `Приглашение отправлено ${d}`, cancelled: "Приглашение отменено",
     already: "Сегодня уже отправляли.", error: "Не удалось отправить — попробуй ещё раз.", child: "ребёнок", adult: "взрослый",
-    endAll: "Завершить все сеансы", endAllLead: "Если потерян телефон или ноутбук: все, включая тебя, войдут заново по ссылке из письма, прежде чем открыть документы, добавить ключ или изменить доступы.",
+    endAll: "Завершить все сеансы", endAllLead: "Потерян телефон или ноутбук? Для документов, ключей и доступов все, включая тебя, войдут заново по ссылке из письма.",
     endAllConfirm: "Завершить все открытые сеансы в семье?", endAllYes: "Завершить все сеансы", endAllNo: "Отмена", endAllDone: "Готово. Для документов, ключей и доступов теперь нужен новый вход.", endAllErr: "Не получилось — попробуй ещё раз.",
   },
 } as const;

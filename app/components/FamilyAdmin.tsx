@@ -40,7 +40,7 @@ const EMPTY: Content = { persons: {}, events: {} };
 const T = {
   EN: {
     title: sectionName("EN", "admin"),
-    intro: "Add portraits and chronicle details. Every change is saved as a draft straight away; it appears in Heritage only after you publish.",
+    intro: "Portraits and the chronicle. A change is saved as a draft and appears in Heritage once you publish.",
     off: "The photo and story service is not connected yet, so nothing can be saved.",
     people: "People", entries: "Chronicle", nav: "Sections",
     publish: "Publish", undo: "Undo last change", undoShort: "Undo", publishedAt: "Last published", never: "never", more: "More",
@@ -60,7 +60,7 @@ const T = {
     storyEN: "Short story (EN)", storyRU: "Short story (RU)", storyHint: "Plain text. A blank line starts a new paragraph.",
     photos: "Photos", addPhoto: "Add photo", captionEN: "Caption (EN)", captionRU: "Caption (RU)",
     uploading: "Uploading…", error: "Could not save", loadError: "Could not load the draft",
-    introEditor: "Add portraits and chronicle details. Each change goes to the head of the family for approval and appears in Heritage only once it is approved.",
+    introEditor: "Portraits and the chronicle. A change appears in Heritage once the head of the family approves it.",
     proposalNote: "Changes go for approval", myPending: (n: number) => `Waiting for approval: ${n}`,
     review: "Waiting for approval", reviewBadge: (n: number) => `Waiting for approval (${n})`, approve: "Approve", reject: "Reject", approveAll: "Approve all", rejectComment: "Comment for the editor (optional)", sendReject: "Reject with this comment",
     by: (n: string) => `from ${n}`, anEditor: "an editor", stale: "The draft changed after this was proposed — approving replaces it.", wasEmpty: "was empty", nowEmpty: "removed",
@@ -72,7 +72,7 @@ const T = {
   },
   RU: {
     title: sectionName("RU", "admin"),
-    intro: "Добавляй портреты и подробности хроники. Каждое изменение сразу сохраняется как черновик и появляется в «Наследии» только после публикации.",
+    intro: "Портреты и хроника. Изменение сохраняется черновиком и появляется в «Наследии» после публикации.",
     off: "Сервис фото и историй ещё не подключён, сохранить пока ничего нельзя.",
     people: "Люди", entries: "Хроника", nav: "Разделы",
     publish: "Опубликовать", undo: "Отменить последнее изменение", undoShort: "Отменить", publishedAt: "Последняя публикация", never: "ещё не было", more: "Ещё",
@@ -92,7 +92,7 @@ const T = {
     storyEN: "Короткая история (EN)", storyRU: "Короткая история (RU)", storyHint: "Обычный текст. Пустая строка начинает новый абзац.",
     photos: "Фотографии", addPhoto: "Добавить фото", captionEN: "Подпись (EN)", captionRU: "Подпись (RU)",
     uploading: "Загрузка…", error: "Не удалось сохранить", loadError: "Не удалось загрузить черновик",
-    introEditor: "Добавляй портреты и подробности хроники. Каждое изменение уходит на утверждение и появляется в «Наследии» только после него.",
+    introEditor: "Портреты и хроника. Изменение появляется в «Наследии» после утверждения главой семьи.",
     proposalNote: "Изменения уходят на утверждение", myPending: (n: number) => `На утверждении: ${n}`,
     review: "На утверждении", reviewBadge: (n: number) => `На утверждении (${n})`, approve: "Утвердить", reject: "Отклонить", approveAll: "Утвердить все", rejectComment: "Комментарий для редактора (необязательно)", sendReject: "Отклонить с комментарием",
     by: (n: string) => `от ${n}`, anEditor: "редактора", stale: "Черновик изменился после этого предложения — утверждение заменит его.", wasEmpty: "было пусто", nowEmpty: "убрано",
@@ -226,7 +226,7 @@ export default function FamilyAdmin({ lang, role = "owner", enabled, people, ent
       {/* bus 181 F2 (audit 180 H2): the cabinet shell around this page carries the menu, the language and «Выйти». */}
       <div className="max-w-4xl pb-8">
         <h1 className={H1}>{t.title}</h1>
-        <p className="mt-4 max-w-[68ch] text-[17px] leading-[1.6] text-[var(--text-body)]">{editor ? t.introEditor : t.intro}</p>
+        <p className="mt-1 max-w-[68ch] text-fos-body text-[var(--text-secondary)]">{editor ? t.introEditor : t.intro}</p>
 
         {!enabled ? (
           <p role="status" className="mt-8 rounded-lg border border-[var(--border)] px-4 py-3 text-[15px]">{t.off}</p>
@@ -677,10 +677,11 @@ function ReviewItem({ t, lang, r, nameOf, thumb, busy, onApprove, onReject }: {
 /** Editor (bus 87): her changes and what happened to them; a pending one can be withdrawn. */
 function MyChanges({ t, lang, revs, nameOf, busy, onWithdraw }: { t: Dict; lang: Lang; revs: Revision[]; nameOf: (k: string) => string; busy: boolean; onWithdraw: (id: string) => void }) {
   const tone: Record<Revision["state"], string> = { pending: "border-[var(--accent)] text-[var(--accent)]", approved: "border-[var(--border)] text-[var(--text-secondary)]", rejected: "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)]", withdrawn: "border-dashed border-[var(--border)] text-[var(--muted)]" };
+  if (!revs.length) return null; // bus 182 G3: no changes yet → no block
   return (
     <section id="mine" aria-labelledby="mine-h" data-mine="" className="mt-10 scroll-mt-40">
       <h2 id="mine-h" className="font-serif text-[24px] text-[var(--accent)]">{t.mine}</h2>
-      {revs.length === 0 ? <p className={`${META} mt-2`}>{t.mineEmpty}</p> : (
+      {(
         <ul className="mt-3 divide-y divide-[var(--border)] border-y border-[var(--border)]">
           {revs.map((r) => (
             <li key={r.id} data-my-change={r.state} className="flex flex-wrap items-start justify-between gap-3 py-3">

@@ -25,7 +25,7 @@ const T = {
     checked: "На этой неделе отмечено", done: "Достигнуто", markDone: "Цель достигнута", reopen: "Вернуть в работу", archive: "Убрать", last: "Последние недели",
     notes: "Здоровье и учёба", noNotes: "Записей пока нет.", addNote: "Добавить запись", kind: "Раздел", kinds: { health: "Здоровье", education: "Учёба" } as Record<string, string>, title: "Заголовок", body: "Текст",
     notesHint: "Записи зашифрованы, каждое чтение записывается в журнал.",
-    phone: "Календарь в телефоне", phoneHint: "Ссылка для календаря телефона: твой распорядок, совет, события семьи и дни рождения. Кто знает ссылку — видит этот календарь, поэтому не пересылай её.",
+    phone: "Календарь в телефоне", phoneHint: "Распорядок, совет, события и дни рождения — в календаре телефона. Ссылку не пересылай: по ней календарь видит любой.",
     make: "Создать ссылку", remake: "Сменить ссылку", off: "Отключить", active: "Ссылка действует с", none: "Ссылки нет.", once: "Скопируй сейчас — второй раз ссылку не покажем:", copy: "Копировать", copied: "Скопировано.",
     saved: "Сохранено.", error: "Не удалось сохранить — попробуй ещё раз.",
     woop: "План WOOP (необязательно)", woopHint: "Видишь только ты.", woopKeys: { wish: "Мечта", outcome: "Лучший результат", obstacle: "Главное препятствие", plan: "План «если — то»" } as Record<string, string>,
@@ -39,7 +39,7 @@ const T = {
     checked: "Checked in this week", done: "Reached", markDone: "Goal reached", reopen: "Back to in progress", archive: "Remove", last: "Recent weeks",
     notes: "Health and school", noNotes: "No notes yet.", addNote: "Add a note", kind: "Section", kinds: { health: "Health", education: "School" } as Record<string, string>, title: "Title", body: "Text",
     notesHint: "Notes are encrypted; every read is logged.",
-    phone: "Calendar on your phone", phoneHint: "A link for your phone's calendar: your routines, the council, family events and birthdays. Anyone with the link sees this calendar, so do not forward it.",
+    phone: "Calendar on your phone", phoneHint: "Routines, the council, events and birthdays in your phone's calendar. Do not forward the link: anyone with it sees the calendar.",
     make: "Create a link", remake: "Change the link", off: "Switch off", active: "Link active since", none: "No link.", once: "Copy it now — it will not be shown again:", copy: "Copy", copied: "Copied.",
     saved: "Saved.", error: "Could not save — please try again.",
     woop: "WOOP plan (optional)", woopHint: "Only you can see it.", woopKeys: { wish: "Wish", outcome: "Best outcome", obstacle: "Main obstacle", plan: "If–then plan" } as Record<string, string>,
@@ -71,7 +71,7 @@ export function FamilyGoals({ lang, personId, data }: { lang: Lang; personId: st
   return (
     <section id="goals" aria-labelledby="goals-h" data-goals="" className="mt-12 scroll-mt-24">
       <h2 id="goals-h" className={OS_H2}>{t.goals}</h2>
-      {data.goals.length === 0 ? <p className="mt-3 text-[14px] text-[var(--muted)]">{t.noGoals}</p> : (
+      {data.goals.length > 0 && (
         <ul className="mt-4 divide-y divide-[var(--border)] border-y border-[var(--border)]">
           {data.goals.map((g) => <GoalRow key={g.id} t={t} lang={lang} g={g} write={write} visibilities={data.can.visibilities} />)}
         </ul>
@@ -200,7 +200,7 @@ export function FamilyNotes({ lang, personId, data }: { lang: Lang; personId: st
     <section id="notes" aria-labelledby="notes-h" data-notes="" className="mt-12 scroll-mt-24">
       <h2 id="notes-h" className={OS_H2}>{t.notes}</h2>
       <p className="mt-2 text-[14px] text-[var(--muted)]">{t.notesHint}</p>
-      {data.notes.length === 0 ? <p className="mt-3 text-[14px] text-[var(--muted)]">{t.noNotes}</p> : (
+      {data.notes.length > 0 && (
         <ul className="mt-3 divide-y divide-[var(--border)] border-y border-[var(--border)]">
           {data.notes.map((n) => (
             <li key={n.id} data-note={n.kind} className="py-3">
@@ -239,7 +239,7 @@ export function FamilyIcs({ lang, personId, data }: { lang: Lang; personId: stri
     <section id="phone-calendar" aria-labelledby="ics-h" data-ics="" className="mt-12 scroll-mt-24">
       <h2 id="ics-h" className={OS_H2}>{t.phone}</h2>
       <p className="mt-2 max-w-[60ch] text-[15px] text-[var(--text-secondary)]">{t.phoneHint}</p>
-      <p className="mt-2 text-[14px] text-[var(--muted)]" suppressHydrationWarning>{data.active && data.created_at ? `${t.active} ${fmtFamilyDate(String(data.created_at).slice(0, 10), lang)}` : t.none}</p>
+      {data.active && data.created_at ? <p className="mt-2 text-[14px] text-[var(--muted)]" suppressHydrationWarning>{t.active} {fmtFamilyDate(String(data.created_at).slice(0, 10), lang)}</p> : null}
       {url && (
         <div data-ics-url="" className="mt-3 rounded-md border border-[var(--accent)] p-3">
           <p className="text-[15px] text-[var(--foreground)]">{t.once}</p>

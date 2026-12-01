@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   return { title: sectionTitle(lang === "ru" ? "RU" : "EN", "board"), robots: { index: false, follow: false } };
 }
 
-export default async function FamilyBoardPage({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<{ date?: string }> }) {
+export default async function FamilyBoardPage({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Promise<{ date?: string; tab?: string; add?: string }> }) {
   const { lang } = await params;
   if (lang !== "en" && lang !== "ru") notFound();
   if (!familyEnv.gateOn()) notFound();
@@ -32,12 +32,13 @@ export default async function FamilyBoardPage({ params, searchParams }: { params
   if (state.status !== "ok") return <FamilyOsDown lang={L} status={state.status} title={OS_DOWN_TITLE.board[L]} />;
   if (!state.me && !state.admin) notFound();
   childHome(lang, state.me);
-  const read = await getBoard(session, (await searchParams).date);
+  const sp = await searchParams;
+  const read = await getBoard(session, sp.date);
   // the P2 cut stays as a second wall (the proxy keeps it too)
   const board = state.me?.kind === "child" && read ? childBoardView(read, state.me.id) : read;
   const parent = Boolean(board?.can.approve);
   const [plan, templates] = parent ? await Promise.all([getPlan(session, board!.plan?.date), getTemplates(session)]) : [null, null];
   // bus 181 F3 (audit 180 M12): the open council decisions the «Задачи» badge counts (the shell's /my-tasks read, cached).
   const later = state.me ? laterOpenTasks(await getMyBoard(session)) : [];
-  return <FamilyBoard lang={lang === "ru" ? "RU" : "EN"} initial={board} plan={plan} templates={templates} me={state.me} later={later} />;
+  return <FamilyBoard lang={lang === "ru" ? "RU" : "EN"} initial={board} plan={plan} templates={templates} me={state.me} later={later} tab={sp.tab} add={sp.add === "1"} />;
 }

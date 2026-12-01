@@ -18,9 +18,9 @@ type Key = { id: string; label: string; kind: string; synced: boolean; created_o
 type Data = { keys: Key[]; can: { add: boolean; revoke: boolean; rename: boolean; clear: boolean } };
 const T = {
   RU: {
-    head: "Вход", lead: "Ключ доступа — вход по Face ID, Touch ID, отпечатку или ключу безопасности, без письма. Ссылка из письма продолжает работать всегда.",
-    leadOther: "Ключи доступа этого человека. Отзыв сразу закрывает вход с этим ключом; уже открытые сеансы закончатся сами в течение 8 часов.",
-    leadOwner: "Ключи доступа этого человека. Отзыв сразу закрывает вход с этим ключом. Открытые сеансы можно завершить кнопкой ниже.",
+    head: "Вход", lead: "Вход по Face ID, Touch ID, отпечатку или ключу безопасности, без письма. Ссылка из письма работает всегда.",
+    leadOther: "Отзыв сразу закрывает вход этим ключом; открытые сеансы закончатся сами за 8 часов.",
+    leadOwner: "Отзыв сразу закрывает вход этим ключом. Открытые сеансы завершает кнопка ниже.",
     none: "Ключей пока нет.", add: "Добавить ключ на этом устройстве", adding: "Подтверди на устройстве…", added: "Ключ добавлен. На почту ушло письмо об этом.",
     reauth: "Чтобы добавить ключ, войди заново по ссылке из письма — так чужое устройство не сможет добавить свой ключ.", reauthLink: "Войти по ссылке",
     unsupported: "Этот браузер не умеет ключи доступа. Вход по ссылке из письма работает как прежде.",
@@ -34,9 +34,9 @@ const T = {
     kind: { iphone: "iPhone", ipad: "iPad", mac: "Mac", android: "Android", windows: "Windows", linux: "Linux", key: "Ключ безопасности", other: "Устройство" } as Record<string, string>,
   },
   EN: {
-    head: "Sign-in", lead: "A passkey signs you in with Face ID, Touch ID, a fingerprint or a security key, without an email. The email link always keeps working.",
-    leadOther: "This person's passkeys. Revoking closes sign-in with that key at once; sessions already open end by themselves within 8 hours.",
-    leadOwner: "This person's passkeys. Revoking closes sign-in with that key at once. Open sessions can be ended with the button below.",
+    head: "Sign-in", lead: "Sign in with Face ID, Touch ID, a fingerprint or a security key, without an email. The email link always works.",
+    leadOther: "Revoking closes sign-in with that key at once; open sessions end by themselves within 8 hours.",
+    leadOwner: "Revoking closes sign-in with that key at once. The button below ends open sessions.",
     none: "No passkeys yet.", add: "Add a passkey on this device", adding: "Confirm on your device…", added: "Passkey added. An email about it is on its way.",
     reauth: "To add a passkey, sign in again with an email link — so a stranger's device cannot add its own key.", reauthLink: "Sign in with a link",
     unsupported: "This browser does not support passkeys. The email link works as before.",
@@ -94,7 +94,7 @@ export default function FamilyPasskeys({ lang, personId, self, canAdd, signinHre
         <ul className="mt-4 divide-y divide-[var(--border)] border-y border-[var(--border)]">
           {data.keys.map((k) => <Row key={k.id} lang={lang} k={k} can={data.can} onChange={load} />)}
         </ul>
-      ) : <p className="mt-4 text-[16px] text-[var(--text-secondary)]">{t.none}</p>)}
+      ) : null)}
       {self && (!supported ? <p className="mt-4 text-[15px] text-[var(--text-secondary)]">{t.unsupported}</p>
         : canAdd ? <p className="mt-4"><button type="button" data-passkey-add="" onClick={add} disabled={busy} className={btn}>{t.add}</button></p>
         : <p data-passkey-reauth="" className="mt-4 max-w-[60ch] text-[15px] text-[var(--text-secondary)]">{t.reauth} <a href={signinHref} className="inline-flex min-h-11 items-center underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--accent)]">{t.reauthLink}</a></p>)}

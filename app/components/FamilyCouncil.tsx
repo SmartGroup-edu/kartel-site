@@ -101,7 +101,8 @@ const ROW = "flex items-center gap-3 border-t border-[var(--border)] px-1.5 py-2
 const EMPTY = "px-1.5 py-5 text-center text-[14px] text-[var(--muted)]";
 const PILL = { g: "bg-[var(--ok-soft)] text-[var(--ok)]", a: "bg-[var(--warn-soft)] text-[var(--fos-amber)]", b: "bg-[var(--fos-blue-soft)] text-[var(--fos-blue)]" };
 const pill = (tone: keyof typeof PILL) => `whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${PILL[tone]}`;
-const SMALL_PRIMARY = "inline-flex min-h-11 flex-none items-center rounded-[10px] bg-[var(--fos-primary)] px-3.5 text-[14px] font-semibold text-[var(--fos-on-primary)] hover:bg-[var(--fos-primary-hover)]";
+// bus 182 G3: one primary per screen («+ Предложить решение»), so a row's «Решить» is an outline button.
+const SMALL_BTN = "inline-flex min-h-11 flex-none items-center rounded-[10px] border border-[var(--border)] bg-[var(--fos-panel)] px-3.5 text-[14px] font-medium text-[var(--foreground)] hover:border-[var(--accent)]";
 
 export default function FamilyCouncil({ lang, council, people, me, sprint = null, recognitions = null, principles = null, pending = null, accepted = [], parent = false }: { lang: Lang; council: OsCouncil | null; people: OsPerson[]; me: { id: string; kind: string } | null; sprint?: OsSprint | null;
   recognitions?: OsRecognition[] | null; principles?: OsKodeksPrinciple[] | null; editor?: boolean;
@@ -110,6 +111,8 @@ export default function FamilyCouncil({ lang, council, people, me, sprint = null
   const t = tx(T, lang);
   const base = `/${lang === "EN" ? "en" : "ru"}/family/os/council`;
   const shift = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+  // the queue shows when the board did not answer (said honestly) or when something waits for a parent
+  const showPending = pending === null || (parent && pending.length > 0);
   return (
     <>
       <div data-fos-page="">
@@ -131,12 +134,15 @@ export default function FamilyCouncil({ lang, council, people, me, sprint = null
                 }}>+ {t.propose}</a>}
               </div>
 
-              <div className="grid items-start gap-[18px] min-[900px]:grid-cols-[1.7fr_1fr]">
-                <Pending t={t} lang={lang} items={pending} parent={parent} people={people} />
-                <Accepted t={t} lang={lang} items={accepted} me={me} people={people} />
-              </div>
+              {/* bus 182 G3: an empty queue or an empty «Принято» is not shown at all */}
+              {(showPending || accepted.length > 0) && (
+                <div className={`grid items-start gap-[18px] ${showPending && accepted.length > 0 ? "min-[900px]:grid-cols-[1.7fr_1fr]" : ""}`}>
+                  {showPending && <Pending t={t} lang={lang} items={pending} parent={parent} people={people} />}
+                  {accepted.length > 0 && <Accepted t={t} lang={lang} items={accepted} me={me} people={people} />}
+                </div>
+              )}
 
-              <section aria-labelledby="council-h" data-council="" className="mt-12 max-w-4xl">
+              <section aria-labelledby="council-h" data-council="" className="mt-8 max-w-4xl">
                 <h2 id="council-h" className={OS_H2}>{t.council}</h2>
                 <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[16px] text-[var(--text-secondary)]" suppressHydrationWarning>
                   {longDate(council.date, lang)} {t.at}
@@ -156,11 +162,11 @@ export default function FamilyCouncil({ lang, council, people, me, sprint = null
                 {recognitions && <section aria-labelledby="council-rec-h" data-council-recognitions="" className={`mt-10 ${RULE_VALUES}`}>
                   <RecognitionList lang={lang} items={recognitions} headingId="council-rec-h" heading={tx(KODEKS_T, lang).recCouncil} level={3} />
                 </section>}
-                <section aria-labelledby="agenda-h" data-agenda-week="" className="mt-10">
+                {(council.agenda.items.scheduled > 0 || Boolean(council.previous?.tasks.length)) && <section aria-labelledby="agenda-h" data-agenda-week="" className="mt-8">
                   <h3 id="agenda-h" className={OS_H3} suppressHydrationWarning>{t.week} {fmtWeekRange(council.agenda.from, council.agenda.to, lang)}</h3>
-                  <p className="mt-2 text-[16px] text-[var(--foreground)]">{council.agenda.items.scheduled ? t.items(council.agenda.items.done, council.agenda.items.scheduled) : t.noItems}</p>
+                  {council.agenda.items.scheduled > 0 && <p className="mt-2 text-[16px] text-[var(--foreground)]">{t.items(council.agenda.items.done, council.agenda.items.scheduled)}</p>}
                   {council.previous?.tasks.length ? <p className={`${META} mt-1`}>{t.prevSummary(council.agenda.tasks.done, council.agenda.tasks.open)}</p> : null}
-                </section>
+                </section>}
 
                 {/* keyed by date: moving to another council must not carry this meeting's unsaved text into it */}
                 <Notes key={council.date} t={t} date={council.date} notes={council.notes} held={council.held} canWrite={council.can.write} canMarkHeld={council.can.mark_held} />
@@ -189,7 +195,7 @@ function Pending({ t, lang, items, parent, people }: { t: Dict; lang: Lang; item
       <h2 id="pending-h" ref={head} tabIndex={-1} className={CARD_H}>{t.pending}</h2>
       {parent && <p className="mt-0.5 text-[13px] text-[var(--muted)]">{t.pendingHint}</p>}
       <div className="mt-2">
-        {items === null ? <p className={EMPTY}>{t.noBoard}</p> : !parent ? <p className={EMPTY}>{t.parentsOnly}</p> : items.length === 0 ? <p data-pending-calm="" className={EMPTY}>{t.calm}</p> : (
+        {items === null || !items.length ? <p className={EMPTY}>{t.noBoard}</p> : (
           <ul>
             {items.map((x) => (
               <li key={x.key} data-pending-item={x.type === "plan" ? "plan" : x.why} className={ROW}>
@@ -200,7 +206,7 @@ function Pending({ t, lang, items, parent, people }: { t: Dict; lang: Lang; item
                   </p>
                 </div>
                 <button type="button" data-decide={x.key} aria-haspopup="dialog" aria-label={`${x.type === "plan" ? t.approve : t.decide}: ${x.type === "plan" ? t.plan : x.title}`}
-                  onClick={(e) => { opener.current = e.currentTarget; setMsg(""); setOpen(x.key); }} className={SMALL_PRIMARY}>
+                  onClick={(e) => { opener.current = e.currentTarget; setMsg(""); setOpen(x.key); }} className={SMALL_BTN}>
                   {x.type === "plan" ? t.approve : t.decide}
                 </button>
               </li>
@@ -255,7 +261,7 @@ function Panel({ t, lang, item, people, onDone }: { t: Dict; lang: Lang; item: P
         ) : <p className="text-[14px] text-[var(--text-secondary)]">{t.planNoRows}</p>}
         <div className="mt-2 grid gap-2">
           {item.tasks && n > 0 && <button type="button" data-plan-approve="" disabled={busy} className={primary} onClick={() => run(send("PUT", `plan/${item.date}`, approvePlanBody(item.tasks)), t.doneMsg.plan)}>{t.approveN(n)}</button>}
-          <Link prefetch={false} href={`${board}#plan-h`} className={btn}>{t.editOnBoard}</Link>
+          <Link prefetch={false} href={`${board}?tab=plan`} className={btn}>{t.editOnBoard}</Link>
         </div>
         <p role="status" aria-live="polite" className="text-[14px] text-[var(--destructive)]">{err}</p>
       </>
@@ -297,7 +303,7 @@ function Accepted({ t, lang, items, me, people }: { t: Dict; lang: Lang; items: 
     <section aria-labelledby="accepted-h" data-accepted="" className={CARD}>
       <h2 id="accepted-h" className={CARD_H}>{t.accepted}</h2>
       <div className="mt-2">
-        {items.length === 0 ? <p className={EMPTY}>{t.none}</p> : (
+        {(
           <ul>
             {items.map((x) => x.type === "plan" ? (
               <li key={x.key} data-accepted-item="plan" className={ROW}>
@@ -397,7 +403,7 @@ function Notes({ t, date, notes, held, canWrite, canMarkHeld }: { t: Dict; date:
             <label className={label}>{t.notesHint}
               <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={8000} rows={6} className={`${field} min-h-32`} />
             </label>
-            <div className="flex items-center gap-3"><button type="submit" className={primary}>{t.saveNotes}</button><span role="status" aria-live="polite" className="text-[14px] text-[var(--muted)]">{msg}</span></div>
+            <div className="flex items-center gap-3"><button type="submit" className={btn}>{t.saveNotes}</button><span role="status" aria-live="polite" className="text-[14px] text-[var(--muted)]">{msg}</span></div>
           </form>
           <div data-held-row="" className="mt-5 border-t border-[var(--border)] pt-4">
             <label className={`flex min-h-11 items-center gap-3 text-[16px] ${canMarkHeld ? "cursor-pointer text-[var(--foreground)]" : "text-[var(--muted)]"}`}><input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={isHeld} disabled={!canMarkHeld} onChange={(e) => toggleHeld(e.target.checked)} />{t.held}</label>
