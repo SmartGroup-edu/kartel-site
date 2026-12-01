@@ -1,4 +1,4 @@
-// Stage 3e-1 «Здоровье-лайт» — movement/sleep ticks (family total only) and the evening question (author only).
+// Stage 3e-1 «Здоровье-лайт» — movement/sleep ticks (open to the family since bus 183 U1, R0 decision 2) and the evening question (author only).
 // Synthetic people only.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -34,50 +34,55 @@ before(async () => {
 });
 after(() => server.close());
 
-test("pure: defaults, the three-person floor, tick dates, one-line answers", () => {
-  assert.deepEqual(healthPrefFor({ kind: "child" }, null), { ticks_on: true, evening_q_on: false }, "a child may tick (and may switch it off)");
-  assert.deepEqual(healthPrefFor({ kind: "adult" }, null), { ticks_on: false, evening_q_on: false }, "an adult chooses to");
+test("pure: everyone ticks by default (bus 183 U1); the total needs one person now; tick dates; one-line answers", () => {
+  assert.deepEqual(healthPrefFor({ kind: "child" }, null), { ticks_on: true, evening_q_on: false }, "a child ticks (and may switch it off)");
+  assert.deepEqual(healthPrefFor({ kind: "adult" }, null), { ticks_on: true, evening_q_on: false }, "R0 decision 1: everyone is included — an adult too");
+  assert.deepEqual(healthPrefFor({ kind: "adult" }, { ticks_on: false, evening_q_on: false }), { ticks_on: false, evening_q_on: false }, "their own choice still stands");
   const people = [{ id: "a", kind: "child" }, { id: "b", kind: "child" }, { id: "c", kind: "adult" }];
   const t = (id, d, kind, done = true) => ({ person_id: id, on_date: d, kind, done });
-  assert.deepEqual(familyTotals(people, [], [t("a", "2026-11-17", "move")], "2026-11-16", "2026-11-22"), { ready: false, of: 2 }, "two people → no total");
-  assert.equal(MIN_FOR_TOTAL, 3);
-  const prefs = [{ person_id: "c", ticks_on: true, evening_q_on: false }];
-  assert.deepEqual(familyTotals(people, prefs, [t("a", "2026-11-17", "move"), t("b", "2026-11-17", "move", false), t("c", "2026-11-18", "sleep"), t("c", "2026-11-09", "move")], "2026-11-16", "2026-11-22"),
-    { ready: true, of: 3, move: 1, sleep: 1 }, "done ticks this week only; ONE number per kind, nothing per person or per day");
+  assert.equal(MIN_FOR_TOTAL, 1, "per-person ticks are open, so the three-person floor protects nothing");
+  const off = (ids) => ids.map((id) => ({ person_id: id, ticks_on: false, evening_q_on: false }));
+  assert.deepEqual(familyTotals(people, off(["a", "b", "c"]), [], "2026-11-16", "2026-11-22"), { ready: false, of: 0 }, "nobody ticks → no total");
+  assert.deepEqual(familyTotals(people, off(["b"]), [t("a", "2026-11-17", "move"), t("b", "2026-11-17", "move"), t("c", "2026-11-18", "sleep"), t("c", "2026-11-09", "move")], "2026-11-16", "2026-11-22"),
+    { ready: true, of: 2, move: 1, sleep: 1 }, "done ticks this week, of the people who tick");
   assert.equal(tickDateOk("2026-11-19", TODAY), true); assert.equal(tickDateOk("2026-11-13", TODAY), true);
   assert.equal(tickDateOk("2026-11-12", TODAY), false); assert.equal(tickDateOk("2026-11-20", TODAY), false, "never the future");
   assert.equal(cleanEvening("  Помог\nбрату  "), "Помог брату"); assert.equal(cleanEvening("   "), null); assert.equal(cleanEvening("x".repeat(201)), undefined); assert.equal(cleanEvening(5), undefined);
 });
 
-test("ticks: a child ticks by default; an adult first chooses to; only the viewer's own, only recent days", async () => {
+test("ticks: everyone ticks by default and may switch their own off; only the viewer's own, only recent days", async () => {
   assert.equal((await call("POST", "/health/tick", { actor: as("c"), body: { date: TODAY, kind: "move", done: true } })).status, 200);
+  assert.equal((await call("PUT", "/health/prefs", { actor: as("e"), body: { ticks_on: false } })).json.ticks_on, false, "an adult may switch it off");
   const off = await call("POST", "/health/tick", { actor: as("e"), body: { date: TODAY, kind: "move", done: true } });
   assert.equal(off.status, 409); assert.equal(off.json.error, "ticks_off");
   assert.equal((await call("PUT", "/health/prefs", { actor: as("e"), body: { ticks_on: true } })).json.ticks_on, true);
   assert.equal((await call("POST", "/health/tick", { actor: as("e"), body: { date: TODAY, kind: "sleep", done: true } })).status, 200);
   for (const b of [{ date: "2026-11-20", kind: "move", done: true }, { date: "2026-11-12", kind: "move", done: true }, { date: TODAY, kind: "steps", done: true },
     { date: TODAY, kind: "move", done: "yes" }, { date: TODAY, kind: "move", done: true, person_id: P.c }, { date: TODAY, kind: "move", done: true, weight: 70 }])
-    assert.equal((await call("POST", "/health/tick", { actor: as("e"), body: b })).status, 400, JSON.stringify(b));
+    assert.equal((await call("POST", "/health/tick", { actor: as("e"), body: b })).status, 400, `${JSON.stringify(b)} — nobody ticks for someone else`);
   assert.equal((await call("PUT", "/health/prefs", { actor: as("c"), body: { ticks_on: false } })).json.ticks_on, false, "a child may switch ticking off");
   assert.equal((await call("PUT", "/health/prefs", { actor: as("c"), body: { ticks_on: true } })).status, 200);
   assert.equal((await call("PUT", "/health/prefs", { actor: as("c"), body: { ticks_on: true, calories_on: true } })).status, 400, "no other settings exist");
   assert.equal((await call("GET", "/health")).status, 403, "the owner without a person row has nothing to see");
 });
 
-test("the family total: hidden until three people tick; then one number per kind — nobody sees anyone else's ticks", async () => {
-  // c2 switches ticking off: c (child, default on) + e (opted in) = 2 → no total.
-  await call("PUT", "/health/prefs", { actor: as("c2"), body: { ticks_on: false } });
-  let h = (await call("GET", "/health", { actor: as("p1") })).json;
-  assert.deepEqual(h.family, { ready: false, of: 2 }, "two people: the total would point at someone");
-  await call("PUT", "/health/prefs", { actor: as("c2"), body: { ticks_on: true } });
+test("R0 decision 2 (2026-12-01): health is open to the whole family — every member, a child too, sees everyone's ticks; the read is logged", async () => {
   await call("POST", "/health/tick", { actor: as("c2"), body: { date: "2026-11-18", kind: "move", done: true } });
-  h = (await call("GET", "/health", { actor: as("p1") })).json;
-  assert.deepEqual(h.family, { ready: true, of: 3, move: 2, sleep: 1 });
-  assert.deepEqual(h.mine, { ticks_on: false, evening_q_on: false, kind: "adult", ticks: [] }, "the parent sees the total and their own ticks — never the child's");
-  const raw = (await call("GET", "/health", { actor: as("p1") })).txt;
-  for (const id of [P.c, P.c2, P.e]) assert.ok(!raw.includes(id), "no other person's id in the answer");
-  const mine = (await call("GET", "/health", { actor: as("c") })).json.mine;
-  assert.deepEqual(mine.ticks, [{ date: TODAY, kind: "move" }]);
+  for (const k of ["p1", "c", "c2", "e", "f"]) {
+    const h = (await call("GET", "/health", { actor: as(k) })).json;
+    assert.equal(h.people.length, 5, `${k} sees every member`);
+    const by = Object.fromEntries(h.people.map((x) => [x.id, x]));
+    assert.deepEqual(by[P.c].ticks, [{ date: TODAY, kind: "move" }], `${k} sees the child's tick`);
+    assert.deepEqual(by[P.c2].ticks, [{ date: "2026-11-18", kind: "move" }]);
+    assert.deepEqual(by[P.e].ticks, [{ date: TODAY, kind: "sleep" }], `${k} sees the adult's tick`);
+    assert.deepEqual(by[P.c].strength, { done: 0, total: 0 }, "no «Сила» schedule yet");
+    for (const x of h.people) assert.deepEqual(Object.keys(x).sort(), ["id", "kind", "name_en", "name_ru", "strength", "ticks", "ticks_on"], "names, ticks and «Сила» counts — nothing else");
+  }
+  assert.deepEqual((await call("GET", "/health", { actor: as("p1") })).json.family, { ready: true, of: 5, move: 2, sleep: 1 });
+  const logged = (await store.accessLog()).filter((r) => r.entity === "health:family");
+  assert.ok(logged.length >= 6, "every read of the family's health is logged");
+  store.failLog = true;
+  try { assert.equal((await call("GET", "/health", { actor: as("c") })).status, 503, "no log row → no data (fail-closed)"); } finally { store.failLog = false; }
   // An un-tick is a tick with done:false — it stops counting.
   await call("POST", "/health/tick", { actor: as("c"), body: { date: TODAY, kind: "move", done: false } });
   assert.equal((await call("GET", "/health", { actor: as("e") })).json.family.move, 1);

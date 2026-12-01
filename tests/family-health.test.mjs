@@ -14,8 +14,10 @@ test("copy: no scores, no judgement, no medical advice, no weight or calories, n
   assert.doesNotMatch(copy, /\d+\s*(час|ч\b|hours?)\s*сна|\d+\s*hours? of sleep|сон\s*[—-]\s*\d/i, "no sleep hours (NHS figures not yet checked)");
   assert.doesNotMatch(copy, /\bВы\b|\bВаш/, "«ты» in Family OS");
   assert.doesNotMatch(c, /--destructive|text-red|text-green|bg-red|bg-green|#[0-9a-f]{6}/i, "no judgement colours; tokens only");
-  assert.match(copy, /Общий итог появится, когда отмечать будут хотя бы трое/);
-  assert.match(copy, /Видишь только ты/);
+  // bus 183 U1, R0 decision 2 (2026-12-01): movement/sleep ticks are open to the family — the copy must not say otherwise.
+  assert.match(copy, /Отметки видны всей семье/);
+  assert.doesNotMatch(copy, /хотя бы трое|итог за неделю\.|Видишь только ты; в общий итог|Only you see it; the family total/, "no leftover of the private-ticks model");
+  assert.match(copy, /Видишь только ты/, "the evening answer stays the author's");
   assert.match(c, /<p data-evening-only="" className="-mt-1 text-\[14px\] text-\[var\(--text-secondary\)\]">\{t\.only\}<\/p>/, "«Видишь только ты.» is its own muted line, no leading dot (bus 113 L1, 117)");
   assert.doesNotMatch(c, /· \{t\.only\}/);
   assert.match(c, /\{h\.family\.ready \? t\.total\(h\.family\.move, h\.family\.sleep, h\.family\.of\) : t\.notYet\}/, "under the floor the line explains, it never disappears (bus 113 L2)");

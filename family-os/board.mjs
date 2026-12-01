@@ -115,10 +115,10 @@ export function buildPlan(date, { templates, carried = [] }) {
     const assignee = t.members?.length >= 2 ? rotationAssignee({ rrule: maskRule(t.mask), dtstart: t.dtstart, members: t.members }, date) : t.assignee_id;
     if (!assignee) continue;
     out.push({ origin: t.members?.length >= 2 ? "rotation" : "template", template_id: t.id, title: t.title, kind: t.members?.length >= 2 ? "rotation" : "chore", assignee_id: assignee, due_time: t.due_time ?? null,
-      when_slot: t.when_slot ?? null, estimate_min: t.estimate_min ?? null, needs_review: Boolean(t.needs_review) });
+      when_slot: t.when_slot ?? null, estimate_min: t.estimate_min ?? null, needs_review: Boolean(t.needs_review), pillar: t.pillar ?? null });
   }
   for (const c of carried) out.push({ origin: "carry", title: c.title, kind: c.kind, assignee_id: c.assignee_id, co_ids: c.co_ids ?? [], due_time: c.due_time ?? null, when_slot: c.when_slot ?? null, estimate_min: c.estimate_min ?? null,
-    needs_review: Boolean(c.needs_review), sprint_goal_id: c.sprint_goal_id ?? null, carried_from: c.id });
+    needs_review: Boolean(c.needs_review), sprint_goal_id: c.sprint_goal_id ?? null, carried_from: c.id, pillar: c.pillar ?? null });
   return out;
 }
 

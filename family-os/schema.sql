@@ -706,3 +706,35 @@ CREATE OR REPLACE FUNCTION guest_access_log_no_update() RETURNS trigger LANGUAGE
 BEGIN RAISE EXCEPTION 'guest_access_log is append-only'; END $$;
 DROP TRIGGER IF EXISTS guest_access_log_no_update ON guest_access_log;
 CREATE TRIGGER guest_access_log_no_update BEFORE UPDATE ON guest_access_log FOR EACH ROW EXECUTE FUNCTION guest_access_log_no_update();
+
+-- ---- bus 183 U1 «Устав дня» (R0 2026-12-01) — additive only ------------------------------------------------------
+-- The four crest pillars on routines, templates and tasks. NULL = no pillar (everything that existed before).
+ALTER TABLE routine ADD COLUMN IF NOT EXISTS pillar text CHECK (pillar IS NULL OR pillar IN ('regime', 'knowledge', 'strength', 'virtue'));
+ALTER TABLE task_template ADD COLUMN IF NOT EXISTS pillar text CHECK (pillar IS NULL OR pillar IN ('regime', 'knowledge', 'strength', 'virtue'));
+ALTER TABLE task ADD COLUMN IF NOT EXISTS pillar text CHECK (pillar IS NULL OR pillar IN ('regime', 'knowledge', 'strength', 'virtue'));
+-- A schedule item may have an end («Школа 08:30–15:00»).
+ALTER TABLE routine ADD COLUMN IF NOT EXISTS until_time text CHECK (until_time IS NULL OR until_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$');
+-- Seeded defaults: one row per (person, seed_key), ever — archiving a default does not bring it back. seed_default says
+-- where the time came from ('r0' = R0's own words, 'example' = a default to correct); any edit clears it (NULL).
+ALTER TABLE routine ADD COLUMN IF NOT EXISTS seed_key text CHECK (seed_key IS NULL OR seed_key ~ '^[a-z_]{1,40}$');
+ALTER TABLE routine ADD COLUMN IF NOT EXISTS seed_default text CHECK (seed_default IS NULL OR seed_default IN ('r0', 'example'));
+CREATE UNIQUE INDEX IF NOT EXISTS routine_seed_once ON routine (person_id, seed_key) WHERE seed_key IS NOT NULL;
+-- Which parent («мама» / «папа»): set by the owner; used for the default wake time and the approval stamp. Never a name.
+ALTER TABLE person ADD COLUMN IF NOT EXISTS parent_title text CHECK (parent_title IS NULL OR parent_title IN ('father', 'mother'));
+-- The plan for tomorrow was built (20:30 runner or a parent's «Собрать план»): the latest build per day.
+CREATE TABLE IF NOT EXISTS ustav_plan (
+  plan_date  date PRIMARY KEY,
+  built_at   timestamptz NOT NULL DEFAULT now(),
+  built_by   text NOT NULL,
+  created    integer NOT NULL CHECK (created >= 0)
+);
+-- Approval publishes the day's plan to each member: one row per (day, person). notified_at is set by U3 (screen
+-- notification); the row itself is what «План на завтра утверждён» reads. Never deleted by the app.
+CREATE TABLE IF NOT EXISTS plan_publication (
+  plan_date    date NOT NULL,
+  person_id    uuid NOT NULL REFERENCES person(id),
+  approved_by  text NOT NULL,
+  at           timestamptz NOT NULL DEFAULT now(),
+  notified_at  timestamptz,
+  PRIMARY KEY (plan_date, person_id)
+);
