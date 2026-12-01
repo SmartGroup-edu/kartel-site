@@ -129,14 +129,37 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
     .map((p) => { const b = String(p.birth_date instanceof Date ? p.birth_date.toISOString().slice(0, 10) : p.birth_date);
       return { id: p.id, name_ru: p.name_ru, name_en: p.name_en, md: b.slice(5), year: canSeeBirthday(viewer, p, grants) ? Number(b.slice(0, 4)) : null }; });
 
-  /** The person's own feed: their routines and turns, the council, family events, birthdays they may see. */
+  // bus 183 U4: what the feed calls things («Устав дня» pillars, the approved plan, «после школы»). Russian, as the rest
+  // of the feed; titles are the family's own.
+  const ICS_LABELS = { council: "Семейный совет", birthday: "День рождения", ustav: "Устав дня", plan: "План дня утверждён", training: "тренировка", done: "сделано",
+    pillars: Object.fromEntries(Object.entries(PILLAR_META).map(([k, v]) => [k, v.ru])), slots: { morning: "утром", after_school: "после школы", after_dinner: "после ужина", evening: "вечером" } };
+  const ICS_PLAN_STATES = ["approved", "accepted", "in_progress", "done", "reviewed"];
+  const ICS_PAST = 7, ICS_AHEAD = 7, ICS_PAUSE_DAYS = 92;
+  /** A task title, opened for the feed; an unreadable row is left out rather than failing the whole feed. */
+  const icsTitle = (t) => { try { const k = unwrapDataKey(kek, t.wrapped_key, "task", t.id); try { return open(k, t.title_ct, `task:${t.id}`).toString("utf8"); } finally { k.fill(0); } } catch { return null; } };
+
+  /**
+   * The person's own feed: their routines and turns, the council, family events, birthdays they may see — and (bus 183
+   * U4) their «Устав дня» schedule with end times, pillars and paused days, plus their own tasks of approved plans from a
+   * week back to a week ahead. A day after today counts only once its plan is approved (as «Мой день» shows it).
+   * Never another member's tasks; a joint task appears with its title only, no names.
+   */
   async function serveIcs(res, person) {
     const today = localDate(clock());
-    const [routines, rotations, events, people, grants] = await Promise.all([store.listRoutines(person.id), store.listRotations(), store.listEvents(today, addDays(today, 365)), store.listPeople(), store.listGrants()]);
+    const [routines, rotations, events, people, grants, rows, pauses] = await Promise.all([store.listRoutines(person.id), store.listRotations(), store.listEvents(today, addDays(today, 365)), store.listPeople(), store.listGrants(),
+      store.boardTasks(addDays(today, -ICS_PAST), addDays(today, ICS_AHEAD)), store.allPauses()]);
     const full = await Promise.all(people.map((p) => store.getPerson(p.id)));
     const birthdayPeople = birthdayRows(person, full, grants).map((b) => ({ ...b, year: null })); // the feed never carries a year
+    const mine = rows.filter((t) => ICS_PLAN_STATES.includes(t.state) && participants(t).includes(person.id));
+    const ahead = [...new Set(mine.map((t) => t.plan_date).filter((d) => d > today))];
+    const approved = new Set((await Promise.all(ahead.map(async (d) => ((await store.planApproval(d)) ? d : null)))).filter(Boolean));
+    const tasks = mine.filter((t) => t.plan_date <= today || approved.has(t.plan_date))
+      .map((t) => ({ id: t.id, plan_date: t.plan_date, title: icsTitle(t), due_time: t.due_time ?? null, when_slot: t.when_slot ?? null, estimate_min: t.estimate_min ?? null, pillar: t.pillar ?? null, done: t.state === "done" || t.state === "reviewed" }))
+      .filter((t) => t.title);
+    const pausedDates = [];
+    for (let i = 0; i <= ICS_PAUSE_DAYS; i++) { const d = addDays(today, i); if (pausedOn(pauses, person.id, d)) pausedDates.push(d); }
     const stamp = new Date(clock()).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-    const ics = buildIcs({ today, stamp, calName: "KARTEL · Семья", routines, rotations: rotations.filter((x) => x.members.includes(person.id)), personId: person.id, events, birthdayPeople, nameOf: (p) => p.name_ru, labels: { council: "Семейный совет", birthday: "День рождения" } });
+    const ics = buildIcs({ today, stamp, calName: "KARTEL · Семья", routines, rotations: rotations.filter((x) => x.members.includes(person.id)), personId: person.id, events, birthdayPeople, nameOf: (p) => p.name_ru, labels: ICS_LABELS, tasks, pausedDates });
     res.writeHead(200, { "content-type": "text/calendar; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
     return res.end(ics);
   }

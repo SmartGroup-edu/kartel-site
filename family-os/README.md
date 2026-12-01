@@ -229,6 +229,34 @@ only).
     Mac; service: restore the code tar, `docker tag kartel-family-os-os:pre-184 kartel-family-os-os:latest`,
     `compose up -d --no-build os` (the old code ignores the new tables); `secrets/relay.key` may stay.
 
+## Calendar feed — «Подключить Google Календарь» (bus 183 U4)
+- **What:** the person's own ICS feed (`GET /ics/:token`, Stage 3b; the token is the credential, only its SHA-256 kept)
+  now also carries «Устав дня» (`council.mjs` `buildIcs`, `server.mjs` `serveIcs`):
+  - **the weekly schedule** — every routine as a recurring event (`RRULE`, Europe/London wall time). A schedule item
+    (a routine with a pillar) has its end time as `DTEND` («Школа 08:30–15:00»), its pillar as `CATEGORIES`
+    («Режим» / «Знание» / «Сила» / «Добродетель») and a short `DESCRIPTION` («Устав дня · Сила · тренировка»);
+  - **the trainings** — the «Сила» items with an end time (David Lloyd), as in the plan's `trainings`;
+  - **the approved plan** — the person's OWN tasks (assignee or together) in an approved state, from 7 days back to
+    7 days ahead; a day after today only once its plan is approved (as «Мой день» shows it). A timed task has its
+    estimate as the length (30 min default); a task without a time is a whole-day item with its slot («после школы»);
+    a done task says «сделано». A row whose title cannot be opened is left out (the feed still serves);
+  - **paused days** («День без ритма», next 92 days) as `EXDATE`s on the recurring items.
+- `DTSTART` of a recurring item is its **first occurrence** (RFC 5545): a Mon/Wed/Fri training seeded on a Tuesday no
+  longer shows on that Tuesday.
+- **Never in the feed:** health ticks, notes, documents, goals, other members' tasks, birth years. A joint task carries its
+  title only, no names.
+- **Refresh:** the feed asks for an hourly refresh (`REFRESH-INTERVAL` / `X-PUBLISHED-TTL` PT1H; Apple and Outlook honour
+  it). **Google Calendar refreshes subscribed feeds on its own schedule — every few hours, sometimes longer — and ignores
+  the hint.** A change made now (an approved plan, an edited time) reaches Google later; the **instant** reminders are the
+  screen notifications (U3). No `VALARM` in the feed, so a phone with both does not ring twice.
+- **The site** («Моя страница» → «Google Календарь», own page only): «Подключить Google Календарь» makes the link and shows
+  it once, with «Открыть в Google Календаре» (`calendar.google.com/calendar/render?cid=webcal://…`, the web «Add calendar»
+  dialog), «Добавить в Календарь Apple» (`webcal://…`) and «Копировать ссылку», plus the steps: Google on a computer
+  («Добавить по URL»), Google on a phone (the app cannot add by URL: once on a computer with the same account; Android
+  «Синхронизация» on), Apple (iPhone settings, Mac «Новая подписка на календарь»). «Новая ссылка» replaces the link (the
+  old one stops), «Отключить» switches it off; ending sessions revokes it (QA-156 H1).
+- **Out of scope:** direct Google sync (OAuth, per-person consent) — a later step.
+
 ## Least-privilege DB role (Stage 2)
 - `schema.sql` runs on the **owner** connection. `roles.sql` then grants the request role `kfo_app`:
   - `access_log`, `audit` and `routine_check`: SELECT and INSERT only;

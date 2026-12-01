@@ -50,3 +50,17 @@
 | Escalation | One letter, once, to R0's address only, for an urgent Пульт message not opened within 2 h. Family messages are never escalated by letter. |
 | Retention | Delivery log 30 days; heartbeats 30 days; nonces 1 hour; step-up challenges until they expire; items and decisions are kept (the decision log). |
 | Open for R0 | (1) Retention of `r0_items` / `r0_decisions` (kept indefinitely now — they are the decision log). (2) Whether the info-only 07:40 letter should also exist for family members (only R0 topics use «info» today). |
+
+## 2026-12-01 — «Устав дня» in the personal calendar feed (bus 183 U4)
+
+| Item | Note |
+|---|---|
+| What | Each member may subscribe their OWN calendar (Google, Apple) to their personal feed link («Подключить Google Календарь» on «Моя страница»; R0-approved mockup, view «Уведомления и календарь», card 2; R0 decision 4: «у каждого свой Google-аккаунт»). Opt-in: nothing leaves until the person makes the link and adds it to their calendar. |
+| Data in the feed | The person's own weekly schedule (titles, times, pillar), their trainings, and their own tasks of approved plans (titles, date/time, pillar, done), a week back to a week ahead. Plus what was already there since Stage 3b: their routines and turns, the council, family events, family birthdays without a year. |
+| New compared with Stage 3b | **Task titles** — encrypted at rest in Family OS — are now sent in clear inside the feed to the calendar provider the person chose. Routine titles already were. |
+| NOT in the feed | Health ticks (open to the family since U1, but not sent outside), notes, documents, goals, «Вес и питание», the evening answer, other members' tasks, birth years. |
+| Processors / transfers | The calendar provider the person subscribes with: Google (fetches the feed from its servers and stores it in the person's Google account; possibly outside the UK) or Apple (iCloud, when the subscription syncs through iCloud). They hold the content, not just metadata — unlike Web Push (U3). This is the person's own choice per account. |
+| The link | A capability: whoever holds it reads that person's feed. 32 random bytes, only the SHA-256 stored; shown once; «Новая ссылка» revokes the old; «Отключить» switches it off; ending sessions revokes it. The site never caches or indexes the feed. Family-wide budget 600 served feeds/hour; unknown tokens have their own bucket. |
+| Children | R0 decisions 1 and 4: every child has their own phone and Google account; the child connects it in their own account. Their feed holds only their own items (no other child's tasks, no adult's). Google accounts for under-13s are supervised (Family Link) — the subscription then sits under that supervision. Recommend a parent helps the child connect it once and explains that the link must not be forwarded. |
+| Freshness | Google refreshes subscribed feeds every few hours; the calendar can lag the cabinet. The cabinet and the screen notifications are the source of truth for «what now». |
+| Open for R0 | (1) Whether task titles should go to Google at all, or the feed should carry the schedule only (titles of tasks can be more personal than routine titles). (2) Direct Google sync (OAuth) — a later step; it would add a per-person consent and a token store. |
