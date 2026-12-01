@@ -42,7 +42,9 @@ test("groups (bus 182 G1): Сегодня · Задачи · Календарь 
 
 test("«Ещё» (bus 182 G1): a <details> open when the current page lives in it; the tab bar ends with «Ещё», which opens the menu", () => {
   const s = readFileSync("app/components/FamilyOsShell.tsx", "utf8");
-  assert.match(s, /const inside = g\.items\.some\(\(x\) => x\.id === active\);/);
+  assert.match(s, /const inside = moreOpen \|\| g\.items\.some\(\(x\) => x\.id === active\);/);
+  // bus 182 G1 acceptor: the phone menu (the tab bar's «Ещё») opens with «Ещё» already open — one tap to the rest
+  assert.match(s, /<NavList groups=\{groups\} active=\{active\} lang=\{lang\} onPick=\{\(\) => setMenu\(false\)\} moreOpen \/>/);
   assert.match(s, /<details key=\{`\$\{g\.id\}-\$\{inside\}`\} data-nav-group=\{g\.id\} open=\{inside\}/);
   assert.match(s, /<button type="button" onClick=\{\(\) => \{ remember\(\); setMenu\(true\); \}\} aria-label=\{t\.more\} aria-haspopup="dialog" data-tab="more"/);
   assert.match(s, /\{!tabBar && \(\s*<button type="button" onClick=\{\(\) => \{ remember\(\); setMenu\(true\); \}\} aria-label=\{t\.menu\}/, "the top bar's menu only without the tab bar");

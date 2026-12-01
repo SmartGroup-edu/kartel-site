@@ -96,13 +96,15 @@ function NavLinks({ items, active, lang, onPick }: { items: Item[]; active: Sect
 }
 
 /** «main» on view; «more» as a collapsible «Ещё», open when the current page is one of its sections (bus 182 G1).
- *  The key remounts it when the current page moves in or out of it, so a click inside never leaves it closed. */
-function NavList({ groups, active, lang, onPick }: { groups: { id: string; label: string | null; items: Item[] }[]; active: SectionId | null; lang: Lang; onPick?: () => void }) {
+ *  The key remounts it when the current page moves in or out of it, so a click inside never leaves it closed.
+ *  `moreOpen`: the phone menu, opened by the tab bar's «Ещё» — the rest of the sections are what it was opened for, so
+ *  «Ещё» starts open there (bus 182 G1 acceptor: one tap, not two). */
+function NavList({ groups, active, lang, onPick, moreOpen = false }: { groups: { id: string; label: string | null; items: Item[] }[]; active: SectionId | null; lang: Lang; onPick?: () => void; moreOpen?: boolean }) {
   return (
     <>
       {groups.map((g) => {
         if (!g.label) return <div key={g.id} data-nav-group={g.id}><NavLinks items={g.items} active={active} lang={lang} onPick={onPick} /></div>;
-        const inside = g.items.some((x) => x.id === active);
+        const inside = moreOpen || g.items.some((x) => x.id === active);
         return (
           <details key={`${g.id}-${inside}`} data-nav-group={g.id} open={inside} className="group mt-1.5">
             <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2.5 rounded-[8px] px-2.5 py-[7px] text-fos-nav text-[var(--text-secondary)] hover:bg-[var(--fos-side-hover)] [&::-webkit-details-marker]:hidden">
@@ -307,7 +309,7 @@ export default function FamilyOsShell({ lang, nav, badges, me, theme: serverThem
         <DialogContent closeLabel={t.close} onCloseAutoFocus={giveBack} className="left-auto right-0 top-0 h-dvh max-w-[320px] translate-x-0 translate-y-0 content-start gap-1 overflow-y-auto rounded-none border-0 border-l border-[var(--border)] bg-[var(--fos-side)] px-3 py-5">
           <DialogTitle className="px-2.5 pb-2 text-fos-h2 font-semibold">{label}</DialogTitle>
           <DialogDescription className="sr-only">{t.brand}</DialogDescription>
-          <nav aria-label={label} className="grid gap-0.5"><NavList groups={groups} active={active} lang={lang} onPick={() => setMenu(false)} /></nav>
+          <nav aria-label={label} className="grid gap-0.5"><NavList groups={groups} active={active} lang={lang} onPick={() => setMenu(false)} moreOpen /></nav>
           <div className="mt-4"><MeBlock me={me} lang={lang} theme={theme} /></div>
         </DialogContent>
       </Dialog>
