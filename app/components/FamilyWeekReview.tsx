@@ -15,6 +15,7 @@ import { H1 } from "../lib/typeScale";
 import { BTN_PRIMARY, OS_H2 } from "../lib/family-ui";
 import type { OsSprint } from "../lib/family-os";
 import { osSend } from "./FamilyBoard";
+import { UstavWeek, type UstavWeekRow } from "./FamilyUstav";
 import { tx } from "../lib/typograph.mjs";
 import { dayText } from "../lib/date-text.mjs";
 import { ruPlural } from "../lib/family-routines.mjs";
@@ -60,7 +61,7 @@ const fmt = (d: string, lang: Lang, o: Intl.DateTimeFormatOptions) => dayText(d,
 const range = (a: string, b: string, lang: Lang) => `${fmt(a, lang, { day: "numeric", month: a.slice(5, 7) === b.slice(5, 7) ? undefined : "long" })} – ${fmt(b, lang, { day: "numeric", month: "long" })}`;
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 
-export default function FamilyWeekReview({ lang, review, sprint }: { lang: Lang; review: WeekReview | null; sprint: OsSprint | null }) {
+export default function FamilyWeekReview({ lang, review, sprint, ustav }: { lang: Lang; review: WeekReview | null; sprint: OsSprint | null; ustav?: { rows: UstavWeekRow[]; missing: number } }) {
   const t = tx(T, lang);
   return (
     <section aria-labelledby="review-h" className="pb-8">
@@ -89,6 +90,8 @@ export default function FamilyWeekReview({ lang, review, sprint }: { lang: Lang;
             </div>}
             <Focus t={t} lang={lang} sprint={sprint} nextFrom={addDays(review.from, 7)} />
           </div>
+          {/* bus 183 U2: totals per pillar per person and the streaks; hidden when nobody has a «Устав» this week */}
+          {ustav && <UstavWeek lang={lang} rows={ustav.rows} missing={ustav.rows.length ? ustav.missing : 0} />}
         </>
       )}
     </section>

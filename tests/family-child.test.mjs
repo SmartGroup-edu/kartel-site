@@ -16,8 +16,9 @@ test("menu: a child sees «Мой день» and «Календарь» only —
     assert.deepEqual(n.tabs.map((i) => i.href), [`/${lang.toLowerCase()}/family/os`, `/${lang.toLowerCase()}/family/os/calendar`]);
     assert.ok(n.tabs.every((i) => !i.badge));
   }
-  // an adult member keeps the full menu (bus 172 P6: + «Обзор недели» and «Компании и проекты»; bus 176: + «Реестр и KARTEL Core»)
-  assert.equal(osShellNav({ lang: "RU", admin: false, os: true, member: true, child: false }).groups.flatMap((g) => g.items).length, 10);
+  // an adult member keeps the full menu (bus 172 P6: + «Обзор недели» and «Компании и проекты»; bus 176: + «Реестр и KARTEL Core»;
+  // bus 183 U2: + «Устав дня»)
+  assert.equal(osShellNav({ lang: "RU", admin: false, os: true, member: true, child: false }).groups.flatMap((g) => g.items).length, 11);
   const lay = src("app/components/CabinetShell.tsx"); // bus 181 F2: the one cabinet shell decides for every cabinet page
   assert.match(lay, /child: state\.me\?\.kind === "child"/, "decided on the server, from Family OS");
 });
@@ -27,7 +28,7 @@ test("server: every other OS page sends a child to «Мой день» before it
   assert.match(h, /if \(me\?\.kind === "child" && !own\) redirect\(`\/\$\{lang === "en" \? "en" : "ru"\}\/family\/os`\);/);
   const before = { "board/page.tsx": "getBoard(session", "council/page.tsx": "getCouncil(session", "people/page.tsx": "getBoard(session", "kodeks/page.tsx": "getKodeks(session",
     "week/page.tsx": "getPrinciple(session", "access/page.tsx": "getRules(session", "people/[id]/page.tsx": "getPersonPage(session",
-    "review/page.tsx": "getBoard(session", "companies/page.tsx": "companyCards(registry" };
+    "review/page.tsx": "getBoard(session", "companies/page.tsx": "companyCards(registry", "ustav/page.tsx": "getUstavDay(session" };
   for (const [p, read] of Object.entries(before)) {
     const s = src(`app/[lang]/family/os/${p}`);
     const at = s.indexOf("childHome(lang, state.me");

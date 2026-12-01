@@ -24,7 +24,7 @@
  */
 const L = {
   RU: {
-    today: "Сегодня", myDay: "Мой день", board: "Задачи", calendar: "Календарь", council: "Решения", review: "Обзор недели",
+    today: "Сегодня", myDay: "Мой день", ustav: "Устав дня", board: "Задачи", calendar: "Календарь", council: "Решения", review: "Обзор недели",
     companies: "Компании и проекты", registry: "Реестр и KARTEL Core", business: "Бизнес",
     people: "Люди", kodeks: "Документы и правила", heritage: "Наследие",
     access: "Доступ и безопасность", admin: "Редактор наследия",
@@ -33,7 +33,7 @@ const L = {
     core: "Ядро KARTEL", overview: "Обзор", layers: "Слои", organisations: "Организации", campuses: "Кампусы", federation: "Карта федерации", projects: "Проекты",
   },
   EN: {
-    today: "Today", myDay: "My day", board: "Tasks", calendar: "Calendar", council: "Decisions", review: "Weekly review",
+    today: "Today", myDay: "My day", ustav: "Daily charter", board: "Tasks", calendar: "Calendar", council: "Decisions", review: "Weekly review",
     companies: "Companies and projects", registry: "Registry and KARTEL Core", business: "Business",
     people: "People", kodeks: "Documents and rules", heritage: "Heritage",
     access: "Access and security", admin: "Heritage editor",
@@ -93,7 +93,7 @@ export function registryTabs(lang) {
 
 /** Section id → address under /[lang]/family. `week` has no menu item of its own: it is reached from Календарь. */
 export const OS_PATHS = {
-  today: "/os", board: "/os/board", calendar: "/os/calendar", council: "/os/council", review: "/os/review", people: "/os/people",
+  today: "/os", ustav: "/os/ustav", board: "/os/board", calendar: "/os/calendar", council: "/os/council", review: "/os/review", people: "/os/people",
   companies: "/os/companies",
   kodeks: "/os/kodeks", access: "/os/access", heritage: "", admin: "/admin",
 };
@@ -139,7 +139,8 @@ export function osShellNav({ lang, admin, os, editor = false, member = true, chi
   const main = [], more = [];
   if (os) {
     main.push(item("today"));
-    if (member) { main.push(item("board"), item("calendar"), item("council")); more.push(item("review")); }
+    // bus 183 U2: «Устав дня» («Контроль дня» for the parents, «Распорядок недели» for every adult) heads «Ещё».
+    if (member) { main.push(item("board"), item("calendar"), item("council")); more.push(item("ustav"), item("review")); }
     more.push(item("people"));
     if (member) more.push(item("kodeks"));
   }

@@ -17,7 +17,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookMarked, Briefcase, CalendarDays, Check, ChevronDown, ClipboardCheck, Ellipsis, Eye, FileText, Landmark, Lock, LogOut, Menu, Monitor, Moon, PenLine, Scale, Search, SquareCheckBig, Sun, Users, type LucideIcon } from "lucide-react";
+import { BookMarked, Briefcase, CalendarDays, Check, ChevronDown, ClipboardCheck, Ellipsis, Eye, FileText, Landmark, Lock, LogOut, Menu, Monitor, Moon, PenLine, Scale, Search, Shield, SquareCheckBig, Sun, Users, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import ThemeToggle from "./ThemeToggle";
 import { useTheme, type Theme } from "./useTheme";
@@ -28,7 +28,7 @@ import { guestBarText, guestHome } from "../lib/family-guest.mjs";
 import { tx } from "../lib/typograph.mjs";
 
 type Lang = "EN" | "RU";
-type SectionId = "today" | "board" | "calendar" | "council" | "review" | "companies" | "registry" | "people" | "kodeks" | "heritage" | "access" | "admin";
+type SectionId = "today" | "ustav" | "board" | "calendar" | "council" | "review" | "companies" | "registry" | "people" | "kodeks" | "heritage" | "access" | "admin";
 type Item = { id: SectionId; href: string; label: string; badge?: number };
 /** A ⌘K command (not a section): sets the theme. */
 type Cmd = { id: `theme-${Theme}`; label: string; theme: Theme };
@@ -38,7 +38,7 @@ export type OsShellNav = { admin: boolean; editor: boolean; os: boolean; member:
 export type OsShellMe = { name: string | null; id?: string | null; role: "owner" | "editor" | "member" | "child" | "guest" };
 
 const ICON: Record<SectionId, LucideIcon> = {
-  today: Sun, board: SquareCheckBig, calendar: CalendarDays, council: Scale, review: ClipboardCheck, companies: Briefcase, registry: BookMarked, people: Users, kodeks: FileText,
+  today: Sun, ustav: Shield, board: SquareCheckBig, calendar: CalendarDays, council: Scale, review: ClipboardCheck, companies: Briefcase, registry: BookMarked, people: Users, kodeks: FileText,
   heritage: Landmark, access: Lock, admin: PenLine,
 };
 

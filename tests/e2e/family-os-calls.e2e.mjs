@@ -17,8 +17,9 @@ const B = process.env.E2E_BASE ?? "http://localhost:3999";
 const SESSION = familySessionCookie({ NODE_ENV: "production" });
 const OS_SECRET = process.env.FAMILY_OS_SECRET, KEY = new TextEncoder().encode(process.env.FAMILY_SESSION_SECRET);
 // The bound: the edge gate's /me + the page's /me, /people and its own data. The person page is the widest (8 reads);
-// the printable week sheet reads one board per day (7), so it has its own ceiling.
-const MAX_CALLS = 12, MAX_WEEK = 16, MAX_ME = 2;
+// the printable week sheet reads one board per day (7), so it has its own ceiling. bus 183 U2: «Обзор недели» adds one
+// GET /ustav/day per day of the week (≤ 7) for «Устав недели» on top of its boards — its own ceiling too (12 + 7).
+const MAX_CALLS = 12, MAX_WEEK = 16, MAX_REVIEW = 19, MAX_ME = 2;
 let pass = 0, fail = 0;
 const check = (name, ok, extra = "") => { if (ok) pass++; else fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`); };
 
@@ -48,7 +49,7 @@ async function page(who, tok, path, status = 200, location = null) {
   calls.length = 0;
   const r = await fetch(B + path, { redirect: "manual", headers: { cookie: `${SESSION}=${tok}` } });
   const html = await r.text();
-  const me = calls.filter((c) => c === "/me").length, max = path.endsWith("/week") ? MAX_WEEK : MAX_CALLS;
+  const me = calls.filter((c) => c === "/me").length, max = path.endsWith("/week") ? MAX_WEEK : path.endsWith("/review") ? MAX_REVIEW : MAX_CALLS;
   const loc = r.headers.get("location") ?? "";
   check(`${who} ${path}: ${status}${location ? ` → ${location}` : ""}, ≤ ${max} OS calls, ≤ ${MAX_ME} × /me`, r.status === status && (!location || new URL(loc, B).pathname === location) && calls.length <= max && me <= MAX_ME,
     `${r.status}${loc ? ` → ${loc}` : ""} · ${calls.length} calls · ${me} × /me`);
@@ -59,6 +60,18 @@ for (const p of ["/ru/family", "/ru/family/os", "/ru/family/os/board", "/ru/fami
   "/ru/family/os/council", "/ru/family/os/calendar", "/ru/family/os/kodeks", "/ru/family/os/week", "/en/family/os/board",
   "/ru/family/os/review", "/en/family/os/review", "/ru/family/os/companies"]) await page("member", member, p);
 for (const p of ["/ru/family/os", "/ru/family/os/access", "/ru/family/os/people", "/ru/family/admin", "/ru/family/os/companies"]) await page("owner", admin, p);
+// bus 183 U2: «Устав дня». A parent's «Контроль дня» reads the family's day and tomorrow's plan; the schedule tab one
+// /people/:id/schedule per member; the owner who is not a member gets the family 404; a child is sent home (below).
+{
+  const c = await page("member", member, "/ru/family/os/ustav");
+  check("183 U2 «Контроль дня»: a parent's default tab, reads /ustav/day + /ustav/plan and the shell's reads only", c.html.includes('data-ustav-tab="control"') && c.calls.includes("/ustav/day") && c.calls.includes("/ustav/plan")
+    && c.calls.every((x) => ["/me", "/people", "/my-tasks", "/ustav/day", "/ustav/plan"].includes(x)), c.calls.join(" "));
+  const s = await page("member", member, "/ru/family/os/ustav?tab=schedule");
+  const sch = s.calls.filter((x) => /^\/people\/[0-9a-f-]{36}\/schedule$/.test(x));
+  check("183 U2 «Распорядок недели»: one schedule read per member, nothing of «Контроль дня»", s.html.includes('data-ustav-tab="schedule"') && sch.length === 2 && !s.calls.includes("/ustav/day") && !s.calls.includes("/ustav/plan"), s.calls.join(" "));
+  await page("member", member, "/en/family/os/ustav?tab=schedule&part=weekend");
+  await page("owner", admin, "/ru/family/os/ustav", 404);
+}
 // bus 172 P3: a child's Family OS is «Мой день» + «Календарь» (and their own page). Every other section sends them home
 // on the server — before the page reads its data, so no /board, /council or /people/:id call is made for them.
 const kidDay = await page("child", child, "/ru/family/os");
@@ -67,7 +80,7 @@ check("P3 child: «Мой день» does not read the family board", !kidDay.ca
 await page("child", child, "/ru/family/os/calendar");
 await page("child", child, `/ru/family/os/people/${childId}`);
 for (const p of ["/ru/family/os/board", "/ru/family/os/council", "/ru/family/os/people", `/ru/family/os/people/${memberId}`, "/ru/family/os/kodeks", "/ru/family/os/week",
-  "/ru/family/os/review", "/ru/family/os/companies"]) {
+  "/ru/family/os/review", "/ru/family/os/companies", "/ru/family/os/ustav"]) {
   const r = await page("child", child, p, 307, "/ru/family/os");
   check(`P3 child ${p}: nothing read past /me, /people, /my-tasks`, r.calls.every((c) => ["/me", "/people", "/my-tasks"].includes(c)), r.calls.join(" "));
 }
@@ -94,7 +107,9 @@ for (const p of ["/ru/family/os/council", "/ru/family/os/board", "/ru/family/os/
 const rv = await page("member", member, "/ru/family/os/review");
 // bus 182 G3: an empty card is not shown — the focus block always is; done/slipped only with rows, else one calm line
 check("P6 review: the focus block renders; done/slipped show only with rows, else the calm line", rv.html.includes("data-review=\"focus\"") && (rv.html.includes("data-review=\"done\"") || rv.html.includes("data-review=\"slipped\"") || rv.html.includes("data-review-calm")));
-check("P6 review: reads only boards, /sprint and the shell's reads", rv.calls.every((c) => ["/me", "/people", "/my-tasks", "/board", "/sprint"].includes(c)) && rv.calls.filter((c) => c === "/sprint").length === 1, rv.calls.join(" "));
+check("P6 review: reads only boards, /sprint, the week's /ustav/day and the shell's reads", rv.calls.every((c) => ["/me", "/people", "/my-tasks", "/board", "/sprint", "/ustav/day"].includes(c)) && rv.calls.filter((c) => c === "/sprint").length === 1
+  && rv.calls.filter((c) => c === "/ustav/day").length === rv.calls.filter((c) => c === "/board").length && rv.calls.filter((c) => c === "/ustav/day").length <= 7, rv.calls.join(" "));
+check("183 U2 review: nothing is seeded here, so no empty «Устав недели» block (bus 182: hide empties)", !rv.html.includes("data-ustav-week"));
 const co = await page("member", member, "/ru/family/os/companies");
 check("P6 companies: one card per registry project, no Family OS data of its own", (co.html.match(/data-source="registry"/g) ?? []).length === JSON.parse(readFileSync("app/content/registry.public.json", "utf8")).projects.length && co.calls.every((c) => ["/me", "/people", "/my-tasks"].includes(c)), co.calls.join(" "));
 // bus 176 P3: Craft Resin, Eco Lock HD and KARTEL — three Vault cards, signed in only; signed out, the page is the gate's 307.

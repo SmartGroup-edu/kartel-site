@@ -265,6 +265,14 @@
   --fos-brief-text: #efe6d8;
   --fos-brief-ring: #d9b77a;
   --fos-primary-img: none;
+  /* bus 183 U2 «Устав дня»: the four pillars of the crest (bus 183, R0 01.12) — Режим, Знание, Сила, Добродетель — as
+     colour marks (a timeline's line, a progress bar, a schedule cell's edge). Never the only carrier: the pillar's
+     name is always written beside the mark. --ustav-none: an item without a pillar (decorative, like the mockup's school). */
+  --ustav-regime: #6b6359;
+  --ustav-knowledge: #3f5675;
+  --ustav-strength: #4f6233;
+  --ustav-virtue: #7b1e2d;
+  --ustav-none: #b9ad99;
 }
 
 :root.dark:not(.hc) [data-fos],
@@ -337,6 +345,12 @@
      runs close to the corners on short buttons, and every stop now meets 4.5:1 with it (QA 176 P2). */
   --fos-primary-img: linear-gradient(135deg, #9e7a3e 0%, #c9964e 22%, #f6dca0 42%, #e0b76e 55%, #b08048 75%, #a07a3c 100%);
   color-scheme: dark;
+  /* bus 183 U2: the pillar marks lightened for the dark panels (each ≥ 3:1 on #12100e). */
+  --ustav-regime: #b3aa9c;
+  --ustav-knowledge: #9fb3d1;
+  --ustav-strength: #a3b46b;
+  --ustav-virtue: #e0828f;
+  --ustav-none: #5c5348;
 }
 
 /* High contrast: the AAA tokens above stay; only the shell's own roles are mapped onto them. */
@@ -358,6 +372,12 @@
   --fos-blue: var(--foreground);
   --fos-blue-soft: var(--surface);
   --fos-plum: var(--foreground);
+  /* bus 183 U2: high contrast draws every pillar mark in the text colour (the name beside it tells them apart). */
+  --ustav-regime: var(--foreground);
+  --ustav-knowledge: var(--foreground);
+  --ustav-strength: var(--foreground);
+  --ustav-virtue: var(--foreground);
+  --ustav-none: var(--border);
   --fos-plum-soft: var(--surface);
   --fos-shadow: none;
   --fos-shadow-lg: none;
@@ -705,6 +725,10 @@ summary:focus-visible,
     --pillar-health: #000000;
     --pillar-growth: #000000;
     --pillar-kodeks: #000000;
+    --ustav-regime: #000000;
+    --ustav-knowledge: #000000;
+    --ustav-strength: #000000;
+    --ustav-virtue: #000000;
     --background: #ffffff;
     --surface: #ffffff;
     --header-bg: #ffffff;

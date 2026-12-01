@@ -22,6 +22,7 @@ export const OS_DOWN_TITLE = {
   kodeks: both("kodeks"),
   week: { EN: "Family week", RU: "Неделя семьи" },
   review: both("review"),
+  ustav: both("ustav"),
   companies: both("companies"),
   person: both("people"),
   access: both("access"),
