@@ -115,7 +115,7 @@ test("plan: parents only; edit-per-row approve; exclude → cancelled; ad-hoc af
   const draft = plan.tasks.find((t) => t.title === "Imported draft"), table = plan.tasks.find((t) => t.title === "Set the table"), clear = plan.tasks.find((t) => t.title === "Clear the table");
   assert.equal((await call("PUT", `/plan/${TOMORROW}`, { actor: as(E.c), body: { items: [] } })).status, 403, "a child cannot approve");
   const r = await call("PUT", `/plan/${TOMORROW}`, { actor: as(E.p2), body: { items: [{ id: table.id, include: true, due_time: "18:30" }, { id: clear.id, include: true, assignee_id: P.c2 }, { id: draft.id, include: false }] } });
-  assert.deepEqual(r.json, { approved: 2, skipped: 1 });
+  assert.deepEqual(r.json, { approved: 2, skipped: 1, published: (await store.listPeople()).length }, "bus 183 U1: approval publishes the day to every member");
   const add = await call("POST", `/plan/${TOMORROW}/tasks`, { actor: as(E.p1), body: { title: "Call grandma", assignee_id: P.c, due_time: "17:00" } });
   assert.equal(add.json.state, "approved", "the plan is approved → straight in");
   const day = [...store._raw.btasks.values()].filter((t) => t.plan_date === TOMORROW);

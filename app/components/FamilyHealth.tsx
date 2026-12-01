@@ -2,8 +2,9 @@
 
 // Stage 3e-1 «Здоровье-лайт» (plan §2.4 / §6.2; bus 86/109). bus 182 G2: on the person's own page («Моя страница»),
 // no longer on «Сегодня» — same features; the service answers /health and /evening for the caller only. Pillar: Здоровье = червлень (`--pillar-health`),
-// a thin rule only. Movement and sleep are ticked for oneself; the family sees ONE weekly number, and only once three
-// people tick. The evening question is opt-in and only its author reads it. No scores, no colours of judgement,
+// a thin rule only. Movement and sleep are ticked for oneself. bus 183 U1 (R0 decision 2, 2026-12-01): the ticks are open
+// to the whole family, so the copy says so (the per-person view comes in U2). The evening question is opt-in and only its
+// author reads it. No scores, no colours of judgement,
 // no medical advice, no sleep hours (still to be checked against NHS figures).
 import { useCallback, useEffect, useState } from "react";
 import { META } from "../lib/typeScale";
@@ -20,21 +21,21 @@ type Evening = { on: boolean; today: string; answers: { date: string; text: stri
 
 const T = {
   RU: {
-    head: "Здоровье", lead: "Движение и сон — для себя, без оценок. Семья видит только общий итог за неделю.",
+    head: "Здоровье", lead: "Движение и сон — без оценок. Отметки видны всей семье: так решила семья 1 декабря 2026 года.",
     total: (m: number, s: number, of: number) => `На этой неделе в семье отмечено: движение — ${m}, сон — ${s}. Отмечают ${of}.`,
-    notYet: "Общий итог появится, когда отмечать будут хотя бы трое — так он никого не выдаёт.",
+    notYet: "Общий итог появится, когда кто-нибудь начнёт отмечать.",
     move: "Движение сегодня", sleep: "Хороший сон этой ночью", guide: "Ориентир NHS для 5–18 лет: в среднем час движения в день.",
-    ticksOn: "Отмечать движение и сон", ticksOff: "Не отмечать", adultOffer: "Хочешь отмечать движение и сон для себя? Видишь только ты; в общий итог идёт одно число.",
+    ticksOn: "Отмечать движение и сон", ticksOff: "Не отмечать", adultOffer: "Хочешь отмечать движение и сон? Отметки видны всей семье.",
     turnOn: "Включить", evening: "Вечерний вопрос", eveningOffer: "Вечером один вопрос себе: «Что сегодня получилось?» Ответ видишь только ты.",
     q: "Что сегодня получилось?", save: "Сохранить", saved: "Сохранено. Видишь только ты.", cleared: "Ответ удалён.", only: "Видишь только ты.", off: "Выключить",
     error: "Не получилось — попробуй ещё раз.", on: "вкл.", offState: "выкл.",
   },
   EN: {
-    head: "Health", lead: "Movement and sleep — for yourself, no scores. The family sees only one total for the week.",
+    head: "Health", lead: "Movement and sleep — no scores. Ticks are visible to the whole family: the family decided so on 1 December 2026.",
     total: (m: number, s: number, of: number) => `This week the family ticked: movement — ${m}, sleep — ${s}. ${of} people tick.`,
-    notYet: "The family total appears once at least three people tick — so it points at nobody.",
+    notYet: "The family total appears once someone starts ticking.",
     move: "Moved today", sleep: "Slept well last night", guide: "NHS guide for ages 5–18: about an hour of movement a day on average.",
-    ticksOn: "Tick movement and sleep", ticksOff: "Don't tick", adultOffer: "Want to tick movement and sleep for yourself? Only you see it; the family total gets one number.",
+    ticksOn: "Tick movement and sleep", ticksOff: "Don't tick", adultOffer: "Want to tick movement and sleep? Ticks are visible to the whole family.",
     turnOn: "Turn on", evening: "Evening question", eveningOffer: "One question to yourself in the evening: “What went well today?” Only you see the answer.",
     q: "What went well today?", save: "Save", saved: "Saved. Only you see it.", cleared: "Answer removed.", only: "Only you see it.", off: "Turn off",
     error: "Could not do that — please try again.", on: "on", offState: "off",

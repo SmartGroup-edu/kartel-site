@@ -103,6 +103,32 @@ only).
   Your own reads are not logged.
 - **No shaming:** the screen shows runs of 2+ only («3 раза подряд»), never a miss.
 
+## «Устав дня» (bus 183 U1, R0-approved 2026-12-01)
+- **Pillars** (from the crest): `regime` Режим · `knowledge` Знание · `strength` Сила · `virtue` Добродетель. A nullable
+  `pillar` on `routine`, `task_template` and `task` (DB CHECK). Everything that existed before keeps `NULL`.
+- **Weekly schedule** = a person's routines that carry a pillar. Weekday/weekend come from the RRULE (`BYDAY=MO..FR`,
+  `BYDAY=SA,SU`, `FREQ=DAILY`); `until_time` gives an end («Школа 08:30–15:00»).
+- **Defaults** (`ustav.mjs` `defaultSchedule`): R0's times — wake 05:00 (father) / 05:30 (mother) / 06:00 (children),
+  lights out 22:00, school and work until 15:00 — are marked `seed_default = 'r0'`; the bus defaults (meals, maths Tue/Thu
+  16:00, David Lloyd Mon/Wed/Fri 17:30 and Sat 10:00, reading by age) are `'example'`. Any edit clears the mark.
+  - Role comes from the record only: `kind`, an active `parent` grant, and `person.parent_title` (father/mother, set by
+    the owner with `PATCH /people/:id`). A parent without a title gets 05:30 as an example. Age comes from `birth_date`.
+  - **Seeding is explicit:** `POST /ustav/seed` (a parent), once per `(person, seed_key)` ever (unique index; an archived
+    default does not come back). Set `parent_title` first. Nothing is seeded on deploy.
+- **Plan for tomorrow:** the 20:30 runner build (and «Собрать план») stamps `ustav_plan`. The plan is the schedule, the
+  day's tasks (templates now carry their pillar onto tasks) and the open homework (open `knowledge` tasks from earlier days).
+  Either parent approves (`POST /ustav/plan/:date/approve` or the existing `PUT /plan/:date`; the first approval wins).
+  **Approval publishes** the day to every member: one `plan_publication` row per (day, person) and a `plan.published`
+  event. The 07:00 automatic approval publishes too (`approved_by = auto`). A non-parent sees tomorrow only once published.
+- **Routes:** `GET /people/:id/schedule` (the person, any parent) · `POST /ustav/seed` · `GET /ustav/day?date=&person=`
+  (a parent sees every member — «Контроль дня»; others themselves; «Пропущено» = not done 30 min after its time/end) ·
+  `GET /ustav/plan?date=` · `POST /ustav/plan/:date/approve`. A parent's read of another member is logged first
+  (`ustav:schedule|day|plan`), fail-closed. Guests: refused (no section).
+- **Health open to the family — R0 decision 2, 2026-12-01** («члены семьи — не чужие люди, скрывать нечего»):
+  `GET /health` serves every member's movement/sleep ticks and «Сила» schedule counts to every member, adults and children
+  alike; one `health:family` log row per read, fail-closed. Everyone ticks by default; a person may switch their own off.
+  **Not changed:** care notes (health/education), «Вес и питание», the evening answer. Recorded in `DPIA.md`.
+
 ## Least-privilege DB role (Stage 2)
 - `schema.sql` runs on the **owner** connection. `roles.sql` then grants the request role `kfo_app`:
   - `access_log`, `audit` and `routine_check`: SELECT and INSERT only;

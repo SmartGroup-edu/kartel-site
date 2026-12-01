@@ -12,7 +12,8 @@ import { parseActor, noteKindsFor, checkGrant, NOTE_KINDS, SCOPES, canReadDocume
   canReadCouncil, canWriteCouncil, GOAL_SPHERES, goalVisibilities, canReadGoal, canWriteGoal, canWriteEvent, canSeeBirthday, canSeeBirthdayDayMonth } from "./policy.mjs";
 import { councilDate, weekStart, buildAgenda, calendarItems, buildIcs, councilStatus } from "./council.mjs";
 import { canMove, allowedActions, nextState, isParent, progress, sprintProgress, validMask, participants, needsDecision, nudgeDue, sortMinute, DECLINE_CODES, WHEN_SLOTS, MAX_PARTICIPANTS, CARRY_TIME, PLAN_TIME } from "./board.mjs";
-import { buildDayPlan } from "./board-jobs.mjs";
+import { buildDayPlan, publishDay } from "./board-jobs.mjs";
+import { PILLAR_META, PARENT_TITLES, cleanPillar, untilOk, roleOf, ageOn, defaultSchedule, maskOf, dayType, scheduleOn, byTime, pillarProgress, overdue } from "./ustav.mjs";
 import { rotationAssignee, pausedOn, DEFAULT_PREFS, localParts } from "./engine.mjs";
 import { parseRule, occursOn, occurrences, streak, localDate, addDays } from "./recur.mjs";
 import { stripHeifMetadata } from "./heif.mjs";
@@ -377,7 +378,7 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
           notes: noteKindsFor(me, subject, grants), goals: canWriteGoal(me, subject), ics: Boolean(me && me.id === subject.id) },
       });
     }
-    // PATCH /people/:id (admin) — any of { birth_date, name_en, name_ru, kind, adult_confirmed }
+    // PATCH /people/:id (admin) — any of { birth_date, name_en, name_ru, kind, adult_confirmed, parent_title }
     if (pm && req.method === "PATCH") {
       if (!admin) return reply(res, 403, { error: "admin_only" });
       const b = json(body);
@@ -385,9 +386,15 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
       const hasBirth = "birth_date" in b, hasAdult = "adult_confirmed" in b, names = { name_en: text(b.name_en, 200), name_ru: text(b.name_ru, 200), kind: b.kind };
       if (hasBirth && !(b.birth_date === null || DATE_RE.test(b.birth_date ?? ""))) return reply(res, 400, { error: "bad_request" });
       if (hasAdult && typeof b.adult_confirmed !== "boolean") return reply(res, 400, { error: "bad_request" });
+      // bus 183 U1: «мама» / «папа» — an adult only; null clears it.
+      const hasTitle = "parent_title" in b;
+      if (hasTitle && !(b.parent_title === null || PARENT_TITLES.includes(b.parent_title))) return reply(res, 400, { error: "bad_request" });
       if (("name_en" in b && !names.name_en) || ("name_ru" in b && !names.name_ru) || ("kind" in b && !["adult", "child"].includes(b.kind))) return reply(res, 400, { error: "bad_person" });
-      if (!hasBirth && !hasAdult && !("name_en" in b) && !("name_ru" in b) && !("kind" in b)) return reply(res, 400, { error: "bad_request" });
-      if (!(await store.getPerson(pm[1]))) return reply(res, 404, { error: "not_found" });
+      if (!hasBirth && !hasAdult && !hasTitle && !("name_en" in b) && !("name_ru" in b) && !("kind" in b)) return reply(res, 400, { error: "bad_request" });
+      const target = await store.getPerson(pm[1]);
+      if (!target) return reply(res, 404, { error: "not_found" });
+      if (hasTitle && b.parent_title !== null && (b.kind ?? target.kind) !== "adult") return reply(res, 400, { error: "adult_only" });
+      if (hasTitle) await store.setParentTitle(pm[1], b.parent_title, who.email);
       if (hasBirth) await store.setBirthDate(pm[1], b.birth_date, who.email);
       if (hasAdult) await store.setAdultConfirmed(pm[1], b.adult_confirmed, who.email); // QA-156 M2
       if ("name_en" in b || "name_ru" in b || "kind" in b) await store.updatePerson(pm[1], { name_en: names.name_en, name_ru: names.name_ru, kind: "kind" in b ? b.kind : null }, who.email);
@@ -575,7 +582,7 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
     const routineView = (r, checks, today, days, paused = () => false, mode = "week", titles = new Map()) => {
       const rule = parseRule(r.rrule);
       const done = new Set(checks.filter((c) => c.routine_id === r.id && c.done).map((c) => c.on_date));
-      return { id: r.id, kind: r.kind, title: r.title, rrule: r.rrule, dtstart: r.dtstart, at_time: r.at_time,
+      return { id: r.id, kind: r.kind, title: r.title, rrule: r.rrule, dtstart: r.dtstart, at_time: r.at_time, pillar: r.pillar ?? null, until_time: r.until_time ?? null, seed_default: r.seed_default ?? null,
         anchor_text: r.anchor_text ?? null, anchor_routine_id: r.anchor_routine_id ?? null, anchor_title: r.anchor_routine_id ? titles.get(r.anchor_routine_id) ?? null : null,
         due_today: occursOn(rule, r.dtstart, today) && !paused(today), done_today: done.has(today),
         done_recent: [...done].filter((d) => d >= addDays(today, -2)).sort(),
@@ -620,10 +627,11 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
       if (!can.manage) return reply(res, 403, { error: "forbidden", reason: can.reason ?? "child_cannot_manage" });
       const b = json(body);
       const r = { id: randomUUID(), person_id: subject.id, kind: b?.kind, title: text(b?.title, 120), rrule: typeof b?.rrule === "string" ? b.rrule : "",
-        dtstart: b?.dtstart ?? today, at_time: b?.at_time ? String(b.at_time) : null };
+        dtstart: b?.dtstart ?? today, at_time: b?.at_time ? String(b.at_time) : null, pillar: cleanPillar(b?.pillar) ?? null, until_time: b?.until_time ? String(b.until_time) : null };
       // bus 85: one model — routines are personal habits; anything assigned is a task (templates on the board)
       if (r.kind === "chore") return reply(res, 400, { error: "use_templates" });
       if (!ROUTINE_KINDS.includes(r.kind) || !r.title || !parseRule(r.rrule) || !DATE_RE.test(r.dtstart) || (r.at_time && !TIME_RE.test(r.at_time))) return reply(res, 400, { error: "bad_routine" });
+      if (r.pillar === false || !untilOk(r.at_time, r.until_time)) return reply(res, 400, { error: "bad_routine" }); // bus 183 U1
       const anchor = cleanAnchor(b, (await store.listRoutines(subject.id)).map((x) => x.id), r.id);
       if (anchor.error) return reply(res, 400, { error: anchor.error });
       Object.assign(r, anchor);
@@ -653,6 +661,10 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
       if ("title" in b) { patch.title = text(b.title, 120); if (!patch.title) return reply(res, 400, { error: "bad_routine" }); }
       if ("rrule" in b) { if (!parseRule(b.rrule)) return reply(res, 400, { error: "bad_routine" }); patch.rrule = b.rrule; }
       if ("at_time" in b) { if (b.at_time !== null && !TIME_RE.test(String(b.at_time))) return reply(res, 400, { error: "bad_routine" }); patch.at_time = b.at_time; }
+      // bus 183 U1: pillar and end time; the end must stay after the (new or current) start.
+      if ("pillar" in b) { const pl = cleanPillar(b.pillar); if (pl === false) return reply(res, 400, { error: "bad_routine" }); patch.pillar = pl; }
+      if ("until_time" in b) patch.until_time = b.until_time === null ? null : String(b.until_time);
+      if (("until_time" in b || "at_time" in b) && !untilOk("at_time" in patch ? patch.at_time : x.r.at_time, "until_time" in patch ? patch.until_time : x.r.until_time ?? null)) return reply(res, 400, { error: "bad_routine" });
       if (b.archived === true) patch.archived = true;
       if (!Object.keys(patch).length) return reply(res, 400, { error: "bad_routine" });
       if (x.other && !(await logged(res, { actor: who.email, subject: x.subject.id, entity: patch.archived ? "routine:archive" : "routine:update", action: "write" }))) return;
@@ -1080,10 +1092,12 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
     }
 
     // ================= Stage 3e-1 «Здоровье-лайт» (bus 86/109) =================
-    // GET /health?week= — the family's ONE weekly total (only once ≥ 3 people tick) + the viewer's own ticks.
+    // GET /health?week= — the family's weekly total, the viewer's own ticks and (bus 183 U1, R0 decision 2, 2026-12-01)
+    //   every member's ticks and «Сила» schedule items (зарядка, тренировки) for the week — open to every member, adults and
+    //   children alike. The read is logged (one row, «health:family»), fail-closed.
     // PUT /health/prefs { ticks_on, evening_q_on } — the viewer's own settings only.
     // POST /health/tick { date, kind: move|sleep, done } — the viewer's own tick (today or the 6 days before).
-    // Nobody — a parent or the owner included — reads anyone else's ticks or evening answers.
+    // Evening answers stay the author's alone; care notes and «Вес и питание» are not part of this.
     if (path === "/health" || path === "/health/prefs" || path === "/health/tick") {
       if (!me) return reply(res, 403, { error: "not_a_member" });
       const today = localDate(clock());
@@ -1091,9 +1105,21 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
       if (path === "/health" && req.method === "GET") {
         const q = url.searchParams.get("week");
         const week = q && DATE_RE.test(q) ? mondayOf(q) : mondayOf(today);
-        const [people, prefRows, ticks] = await Promise.all([store.listPeople(), store.healthPrefs(), store.healthTicks(week, addDays(week, 6))]);
-        return reply(res, 200, { today, week_start: week, family: familyTotals(people, prefRows, ticks, week, addDays(week, 6)),
-          mine: { ...own, kind: me.kind, ticks: ticks.filter((t) => t.person_id === me.id && t.done).map((t) => ({ date: t.on_date, kind: t.kind })) } });
+        const [people, prefRows, ticks, pauses] = await Promise.all([store.listPeople(), store.healthPrefs(), store.healthTicks(week, addDays(week, 6)), store.allPauses()]);
+        if (!(await logged(res, { actor: who.email, subject: me.id, entity: "health:family", action: "read" }))) return;
+        const doneOf = (pid) => ticks.filter((t) => t.person_id === pid && t.done).map((t) => ({ date: t.on_date, kind: t.kind }));
+        const end = addDays(week, 6) < today ? addDays(week, 6) : today, days = [];
+        for (let d = week; d <= end; d = addDays(d, 1)) days.push(d);
+        const family = [];
+        for (const p of people) {
+          const rows = (await store.listRoutines(p.id)).filter((r) => r.pillar === "strength");
+          const checks = await store.listChecks(rows.map((r) => r.id), week);
+          const items = days.flatMap((d) => scheduleOn(rows, checks, d, (x) => pausedOn(pauses, p.id, x)));
+          family.push({ id: p.id, name_ru: p.name_ru, name_en: p.name_en, kind: p.kind, ticks_on: healthPrefFor(p, prefRows.find((r) => r.person_id === p.id)).ticks_on,
+            ticks: doneOf(p.id), strength: { done: items.filter((x) => x.done).length, total: items.length } });
+        }
+        return reply(res, 200, { today, week_start: week, family: familyTotals(people, prefRows, ticks, week, addDays(week, 6)), people: family,
+          mine: { ...own, kind: me.kind, ticks: doneOf(me.id) } });
       }
       if (path === "/health/prefs" && req.method === "PUT") {
         const b = json(body);
@@ -1269,7 +1295,7 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
     /** A task as the board shows it. Decline reasons: parents only. Rework notes: the participants only. */
     const taskView = (t, viewer, parent, people) => ({
       id: t.id, plan_date: t.plan_date, title: openWith("task", t, "title_ct", `task:${t.id}`), kind: t.kind, origin: t.origin, assignee_id: t.assignee_id, co_ids: t.co_ids ?? [], accountable_id: t.accountable_id ?? null,
-      state: t.state, due_time: t.due_time, when_slot: t.when_slot ?? null, estimate_min: t.estimate_min ?? null, needs_review: t.needs_review, sprint_goal_id: t.sprint_goal_id,
+      state: t.state, due_time: t.due_time, when_slot: t.when_slot ?? null, estimate_min: t.estimate_min ?? null, needs_review: t.needs_review, sprint_goal_id: t.sprint_goal_id, pillar: t.pillar ?? null,
       started_at: t.started_at ?? null, done_at: t.done_at ?? null, reviewed_by: t.reviewed_by ? actorRef(people, t.reviewed_by) : null,
       ...(parent && t.decline_code ? { decline_code: t.decline_code, decline_reason: t.decline_ct ? openWith("task", t, "decline_ct", `decline:${t.id}`) : "" } : {}),
       ...(viewer && participants(t).includes(viewer.id) && t.rework_ct ? { rework_note: openWith("task", t, "rework_ct", `rework:${t.id}`) } : {}),
@@ -1285,7 +1311,8 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
       if ((b?.due_time && !TIME_RE.test(String(b.due_time))) || (b?.when_slot && !(b.when_slot in WHEN_SLOTS))) return null;
       const est = b?.estimate_min === undefined || b?.estimate_min === null || b?.estimate_min === "" ? null : Number(b.estimate_min);
       if (est !== null && !(Number.isInteger(est) && est >= 1 && est <= 600)) return null;
-      return { title, assignee_id: who2.id, co_ids: co, due_time: b.due_time || null, when_slot: b.due_time ? null : b.when_slot || null, estimate_min: est, needs_review: Boolean(b.needs_review) };
+      const pillar = cleanPillar(b?.pillar); if (pillar === false) return null; // bus 183 U1
+      return { title, assignee_id: who2.id, co_ids: co, due_time: b.due_time || null, when_slot: b.due_time ? null : b.when_slot || null, estimate_min: est, needs_review: Boolean(b.needs_review), pillar: pillar ?? null };
     };
     /** A child's routines today, as one count — for the child and guardians with "routines" only. */
     const routineSummary = async (subject, today) => {
@@ -1517,20 +1544,129 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
         if (!items) return reply(res, 400, { error: "bad_plan" });
         // The first approval wins: claim the day before moving anything; the second parent gets the stamp back.
         if (!(await store.approvePlan(date, who.email, false))) return reply(res, 409, { error: "already_approved", approval: stampOf(await store.planApproval(date)) });
-        let approved = 0, skipped = 0;
-        for (const it of items) {
-          const t = UUID_RE.test(it?.id ?? "") ? await store.boardTask(it.id) : null;
-          if (!t || t.plan_date !== date || t.state !== "proposed") continue;
-          if (it.include === false) { if (await store.moveTask(t.id, "proposed", "cancelled")) skipped++; continue; }
-          const patch = { approved_by: who.email, accountable_id: me.id };
-          if (it.assignee_id && it.assignee_id !== t.assignee_id && UUID_RE.test(it.assignee_id) && (await store.getPerson(it.assignee_id))) { patch.assignee_id = it.assignee_id; patch.co_ids = (t.co_ids ?? []).filter((x) => x !== it.assignee_id); }
-          if ("due_time" in (it ?? {}) && (!it.due_time || TIME_RE.test(String(it.due_time)))) { patch.due_time = it.due_time || null; if (it.due_time) patch.when_slot = null; }
-          if (await store.moveTask(t.id, "proposed", "approved", patch)) { approved++; await emit("task.approved", patch.assignee_id ?? t.assignee_id, t.id); }
-        }
-        await emit("plan.approved", null, date);
-        return reply(res, 200, { approved, skipped });
+        const r = await approveItems(date, items);
+        return reply(res, 200, { ...r, published: await publishDay(store, date, who.email) }); // bus 183 U1: approval publishes the day
       }
       return reply(res, 404, { error: "not_found" });
+    }
+
+    /** Move a day's proposed tasks to approved (or cancel the excluded ones), as the approving parent. */
+    async function approveItems(date, items) {
+      let approved = 0, skipped = 0;
+      for (const it of items) {
+        const t = UUID_RE.test(it?.id ?? "") ? await store.boardTask(it.id) : null;
+        if (!t || t.plan_date !== date || t.state !== "proposed") continue;
+        if (it.include === false) { if (await store.moveTask(t.id, "proposed", "cancelled")) skipped++; continue; }
+        const patch = { approved_by: who.email, accountable_id: me.id };
+        if (it.assignee_id && it.assignee_id !== t.assignee_id && UUID_RE.test(it.assignee_id) && (await store.getPerson(it.assignee_id))) { patch.assignee_id = it.assignee_id; patch.co_ids = (t.co_ids ?? []).filter((x) => x !== it.assignee_id); }
+        if ("due_time" in (it ?? {}) && (!it.due_time || TIME_RE.test(String(it.due_time)))) { patch.due_time = it.due_time || null; if (it.due_time) patch.when_slot = null; }
+        if (await store.moveTask(t.id, "proposed", "approved", patch)) { approved++; await emit("task.approved", patch.assignee_id ?? t.assignee_id, t.id); }
+      }
+      await emit("plan.approved", null, date);
+      return { approved, skipped };
+    }
+
+    // ================= bus 183 U1 «Устав дня» (R0 2026-12-01) =================
+    // GET  /people/:id/schedule — the weekly schedule (pillar routines) by weekday/weekend. The person and any parent read it.
+    // POST /ustav/seed { person_ids? } (parent) — seed the defaults once per (person, item), ever; idempotent.
+    // GET  /ustav/day?date=&person= — schedule + tasks + health ticks + progress per pillar. A parent sees every member
+    //      («Контроль дня»); anyone else only themselves. Tomorrow reaches a non-parent only once the plan is published.
+    // GET  /ustav/plan?date= (parent) — the plan for a day (default tomorrow): schedule, tasks, open homework, trainings.
+    // POST /ustav/plan/:date/approve (parent) — builds the day if needed, approves every proposed task, publishes the day.
+    //      The first approval wins (409 with the stamp), as for PUT /plan/:date.
+    const ustavM = path.match(/^\/ustav\/(seed|day|plan)(?:\/(\d{4}-\d{2}-\d{2})\/approve)?$/), schM = path.match(/^\/people\/([^/]+)\/schedule$/);
+    if ((ustavM && (!ustavM[2] || ustavM[1] === "plan")) || schM) {
+      if (!me) return reply(res, 403, { error: "not_a_member" });
+      const grants = await grantsNow(), parent = isParent(me, grants), today = localDate(clock()), { hhmm } = localParts(clock());
+      const people = await store.listPeople();
+      const stampOf = (a) => (a ? { auto: Boolean(a.auto), by: a.auto ? "auto" : actorRef(people, a.approved_by), title: a.auto ? null : people.find((x) => x.email === a.approved_by)?.parent_title ?? null, at: hhmmOf(a.at) } : null);
+      const logOthers = async (ids, entity) => { for (const id of ids) if (id !== me.id && !(await logged(res, { actor: who.email, subject: id, entity, action: "read" }))) return false; return true; };
+      const pillarRows = async (pid) => (await store.listRoutines(pid)).filter((r) => r.pillar);
+
+      if (schM) {
+        if (req.method !== "GET") return reply(res, 405, { error: "method" });
+        if (!UUID_RE.test(schM[1])) return reply(res, 400, { error: "bad_id" });
+        const subject = await store.getPerson(schM[1]);
+        if (!subject) return reply(res, 404, { error: "not_found" });
+        if (subject.id !== me.id && !parent) return reply(res, 403, { error: "forbidden", reason: "parent_only" });
+        if (!(await logOthers([subject.id], "ustav:schedule"))) return;
+        const items = (await pillarRows(subject.id)).map((r) => { const mask = maskOf(r.rrule);
+          return { id: r.id, title: r.title, pillar: r.pillar, rrule: r.rrule, mask, day_type: dayType(mask), at_time: r.at_time ?? null, until_time: r.until_time ?? null, seed_default: r.seed_default ?? null }; }).sort(byTime);
+        return reply(res, 200, { person_id: subject.id, role: roleOf(subject, grants), can_manage: routineAccess(me, subject, grants).manage, pillars: PILLAR_META,
+          weekday: items.filter((x) => x.mask?.slice(0, 5).includes("1")), weekend: items.filter((x) => x.mask?.slice(5).includes("1")), other: items.filter((x) => !x.mask) });
+      }
+
+      if (ustavM[1] === "seed") {
+        if (req.method !== "POST") return reply(res, 405, { error: "method" });
+        if (!parent) return reply(res, 403, { error: "forbidden", reason: "parent_only" });
+        const b = json(body) ?? {};
+        const ids = b.person_ids === undefined ? people.map((p) => p.id) : Array.isArray(b.person_ids) && b.person_ids.length && b.person_ids.every((x) => UUID_RE.test(x)) ? [...new Set(b.person_ids)] : null;
+        if (!ids || Object.keys(b).some((k) => k !== "person_ids")) return reply(res, 400, { error: "bad_request" });
+        const subjects = await Promise.all(ids.map((id) => store.getPerson(id)));
+        if (subjects.some((x) => !x)) return reply(res, 400, { error: "bad_person" });
+        let created = 0, kept = 0;
+        for (const p of subjects) {
+          if (p.id !== me.id && !(await logged(res, { actor: who.email, subject: p.id, entity: "ustav:seed", action: "write" }))) return;
+          for (const d of defaultSchedule(roleOf(p, grants), ageOn(p.birth_date, today)))
+            if (await store.seedRoutine({ id: randomUUID(), person_id: p.id, dtstart: today, ...d }, who.email)) created++; else kept++;
+        }
+        await emit("ustav.seeded", null, String(created));
+        return reply(res, 200, { created, kept });
+      }
+
+      if (ustavM[1] === "day") {
+        if (req.method !== "GET") return reply(res, 405, { error: "method" });
+        const date = url.searchParams.get("date") ?? today, only = url.searchParams.get("person");
+        if (!DATE_RE.test(date) || date < addDays(today, -6) || date > addDays(today, 1)) return reply(res, 400, { error: "bad_date" });
+        if (only !== null && !UUID_RE.test(only)) return reply(res, 400, { error: "bad_id" });
+        let visible = parent ? people : people.filter((p) => p.id === me.id);
+        if (only !== null) { visible = visible.filter((p) => p.id === only); if (!visible.length) return reply(res, 403, { error: "forbidden", reason: "parent_only" }); }
+        const approval = await store.planApproval(date);
+        const open = date <= today || parent || Boolean(approval); // tomorrow: a non-parent sees it once it is published
+        if (!(await logOthers(visible.map((p) => p.id), "ustav:day"))) return;
+        const [tasks, ticks, pauses] = await Promise.all([store.boardTasks(date, date), store.healthTicks(date, date), store.allPauses()]);
+        const states = date > today && parent && !approval ? [...ON_BOARD, "proposed"] : ON_BOARD;
+        const out = [];
+        for (const p of visible) {
+          const rows = open ? await pillarRows(p.id) : [];
+          const checks = await store.listChecks(rows.map((r) => r.id), date);
+          const sched = scheduleOn(rows, checks, date, (d) => pausedOn(pauses, p.id, d));
+          const own = open ? tasks.filter((t) => states.includes(t.state) && participants(t).includes(p.id)).map((t) => ({ type: "task", id: t.id, title: openWith("task", t, "title_ct", `task:${t.id}`),
+            pillar: t.pillar ?? null, at_time: t.due_time ?? null, until_time: null, state: t.state, done: t.state === "done" || t.state === "reviewed" })) : [];
+          const items = [...sched, ...own].sort(byTime).map((x) => ({ ...x, overdue: overdue(x, date, today, hhmm) }));
+          const tk = (kind) => ticks.some((t) => t.person_id === p.id && t.kind === kind && t.done);
+          out.push({ id: p.id, name_ru: p.name_ru, name_en: p.name_en, kind: p.kind, role: roleOf(p, grants), items, progress: pillarProgress(items),
+            missed: items.filter((x) => x.overdue).length, health: { move: tk("move"), sleep: tk("sleep") } });
+        }
+        return reply(res, 200, { date, today, now: hhmm, parent, published: Boolean(approval), approval: stampOf(approval), pillars: PILLAR_META, people: out });
+      }
+
+      // plan
+      if (!parent) return reply(res, 403, { error: "forbidden", reason: "parent_only" });
+      const date = ustavM[2] ?? (DATE_RE.test(url.searchParams.get("date") ?? "") ? url.searchParams.get("date") : addDays(today, 1));
+      if (date < today || date > addDays(today, 7)) return reply(res, 400, { error: "bad_date" });
+      if (ustavM[2]) {
+        if (req.method !== "POST") return reply(res, 405, { error: "method" });
+        if (!(await store.planBuilt(date))) await buildDayPlan(store, kek, date, who.email);
+        if (!(await store.approvePlan(date, who.email, false))) return reply(res, 409, { error: "already_approved", approval: stampOf(await store.planApproval(date)) });
+        const proposed = (await store.boardTasks(date, date)).filter((t) => t.state === "proposed").map((t) => ({ id: t.id }));
+        const r = await approveItems(date, proposed);
+        return reply(res, 200, { ...r, published: await publishDay(store, date, who.email) });
+      }
+      if (req.method !== "GET") return reply(res, 405, { error: "method" });
+      if (!(await logOthers(people.map((p) => p.id), "ustav:plan"))) return;
+      const [built, approval, tasks, homework, pauses] = await Promise.all([store.planBuilt(date), store.planApproval(date), store.boardTasks(date, date), store.openKnowledgeBefore(date), store.allPauses()]);
+      const out = [];
+      for (const p of people) {
+        const sched = scheduleOn(await pillarRows(p.id), [], date, (d) => pausedOn(pauses, p.id, d)).map((x) => ({ type: x.type, id: x.id, title: x.title, pillar: x.pillar, at_time: x.at_time, until_time: x.until_time }));
+        const mine = (t) => participants(t).includes(p.id);
+        out.push({ id: p.id, name_ru: p.name_ru, name_en: p.name_en, kind: p.kind, role: roleOf(p, grants),
+          schedule: sched, trainings: sched.filter((x) => x.pillar === "strength" && x.until_time),
+          tasks: tasks.filter((t) => ["proposed", "approved", "accepted"].includes(t.state) && mine(t)).sort(byMinute).map((t) => ({ id: t.id, title: openWith("task", t, "title_ct", `task:${t.id}`), pillar: t.pillar ?? null, at_time: t.due_time ?? null, state: t.state })),
+          homework: homework.filter(mine).map((t) => ({ id: t.id, title: openWith("task", t, "title_ct", `task:${t.id}`), from: t.plan_date, state: t.state })) });
+      }
+      return reply(res, 200, { date, built: built ? { at: hhmmOf(built.built_at), by: actorRef(people, built.built_by), created: built.created } : null,
+        approval: stampOf(approval), approve_by: "21:00", people: out });
     }
 
     // Templates (parents): GET /templates · POST /templates · PATCH /templates/:id · POST /templates/activate { ids? }
@@ -1543,22 +1679,23 @@ export function createApp({ store, secret, masterKey, filesDir = "/data/docs", c
         const n = await store.activateTemplates(ids, who.email); await emit("template.activated", null, String(n));
         return reply(res, 200, { activated: n });
       }
-      if (req.method === "GET" && !tpm[1]) return reply(res, 200, { templates: (await store.listTemplates()).map((t) => ({ id: t.id, title: openWith("template", t, "title_ct", `template:${t.id}`), mask: t.mask, dtstart: t.dtstart, assignee_id: t.assignee_id, members: t.members, due_time: t.due_time, when_slot: t.when_slot ?? null, estimate_min: t.estimate_min ?? null, needs_review: t.needs_review, active: t.active })) });
+      if (req.method === "GET" && !tpm[1]) return reply(res, 200, { templates: (await store.listTemplates()).map((t) => ({ id: t.id, title: openWith("template", t, "title_ct", `template:${t.id}`), mask: t.mask, dtstart: t.dtstart, assignee_id: t.assignee_id, members: t.members, due_time: t.due_time, when_slot: t.when_slot ?? null, estimate_min: t.estimate_min ?? null, needs_review: t.needs_review, active: t.active, pillar: t.pillar ?? null })) });
       if (req.method === "POST" && !tpm[1]) {
         const b = json(body), title = text(b?.title, 160), members = Array.isArray(b?.members) ? b.members : null;
         const okWho = members ? members.length >= 2 && members.length <= 8 && new Set(members).size === members.length && members.every((m) => UUID_RE.test(m)) : UUID_RE.test(b?.assignee_id ?? "");
         const est = b?.estimate_min === undefined || b?.estimate_min === null || b?.estimate_min === "" ? null : Number(b.estimate_min);
+        if (cleanPillar(b?.pillar) === false) return reply(res, 400, { error: "bad_template" }); // bus 183 U1
         if (!title || !validMask(b?.mask) || !okWho || (b?.due_time && !TIME_RE.test(String(b.due_time))) || (b?.when_slot && !(b.when_slot in WHEN_SLOTS))
           || (est !== null && !(Number.isInteger(est) && est >= 1 && est <= 600))) return reply(res, 400, { error: "bad_template" });
         for (const pid of members ?? [b.assignee_id]) if (!(await store.getPerson(pid))) return reply(res, 400, { error: "bad_template" });
         const id = randomUUID();
-        await store.insertTemplate({ id, ...sealTitle("template", id, title), mask: b.mask, dtstart: localDate(clock()), assignee_id: members ? null : b.assignee_id, members, due_time: b.due_time || null, when_slot: b.due_time ? null : b.when_slot || null, estimate_min: est, needs_review: Boolean(b.needs_review), active: b.active !== false }, who.email);
+        await store.insertTemplate({ id, ...sealTitle("template", id, title), mask: b.mask, dtstart: localDate(clock()), assignee_id: members ? null : b.assignee_id, members, due_time: b.due_time || null, when_slot: b.due_time ? null : b.when_slot || null, estimate_min: est, needs_review: Boolean(b.needs_review), active: b.active !== false, pillar: cleanPillar(b?.pillar) ?? null }, who.email);
         await emit("template.created", null, id);
         return reply(res, 201, { id });
       }
       if (req.method === "PATCH" && tpm[1] && UUID_RE.test(tpm[1])) {
         const b = json(body) ?? {};
-        if ((b.mask !== undefined && !validMask(b.mask)) || (b.due_time && !TIME_RE.test(String(b.due_time)))) return reply(res, 400, { error: "bad_template" });
+        if ((b.mask !== undefined && !validMask(b.mask)) || (b.due_time && !TIME_RE.test(String(b.due_time))) || cleanPillar(b.pillar) === false) return reply(res, 400, { error: "bad_template" });
         return (await store.updateTemplate(tpm[1], b, who.email)) ? reply(res, 200, { ok: true }) : reply(res, 404, { error: "not_found" });
       }
       return reply(res, 404, { error: "not_found" });
@@ -1673,6 +1810,9 @@ export function routeClass(url = "") {
   if (/^\/body\/log\/[^/]+$/.test(p)) return "/body/log/:date";
   if (/^\/evening\/[^/]+$/.test(p)) return "/evening/:date";
   if (/^\/people\/[^/]+\/routines$/.test(p)) return "/people/:id/routines";
+  if (/^\/people\/[^/]+\/schedule$/.test(p)) return "/people/:id/schedule";
+  if (p === "/ustav/seed" || p === "/ustav/day" || p === "/ustav/plan") return p;
+  if (/^\/ustav\/plan\/\d{4}-\d{2}-\d{2}\/approve$/.test(p)) return "/ustav/plan/:date/approve";
   if (/^\/routines\/[^/]+\/check$/.test(p)) return "/routines/:id/check";
   if (/^\/routines\/[^/]+$/.test(p)) return "/routines/:id";
   if (/^\/people\/[^/]+\/(prefs|pauses)$/.test(p)) return "/people/:id/" + p.split("/").pop();

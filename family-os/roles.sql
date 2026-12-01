@@ -61,3 +61,8 @@ GRANT SELECT, INSERT, UPDATE (attempts, superseded_at, consumed_at) ON signin_pe
 GRANT SELECT, INSERT, UPDATE (revoked_at, revoked_by) ON guest_grant TO kfo_app;
 GRANT SELECT, INSERT ON guest_access_log TO kfo_app;
 GRANT USAGE ON SEQUENCE guest_access_log_id_seq TO kfo_app;
+-- bus 183 U1: the plan build stamp is upserted; publications are inserted once per (day, person) and only their
+-- notified_at changes (U3). Neither is deleted by the app. New columns on routine/task/task_template/person are covered
+-- by the table grants above.
+GRANT SELECT, INSERT, UPDATE (built_at, built_by, created) ON ustav_plan TO kfo_app;
+GRANT SELECT, INSERT, UPDATE (notified_at) ON plan_publication TO kfo_app;

@@ -11,7 +11,7 @@ export function pgStore(pool) {
   return {
     async findPersonByEmail(email) { return (await q("SELECT * FROM person WHERE email = $1", [email])).rows[0] ?? null; },
     async getPerson(id) { return (await q("SELECT * FROM person WHERE id = $1", [id])).rows[0] ?? null; },
-    async listPeople() { return (await q("SELECT id, email, name_en, name_ru, kind FROM person ORDER BY kind, name_en")).rows; },
+    async listPeople() { return (await q("SELECT id, email, name_en, name_ru, kind, parent_title FROM person ORDER BY kind, name_en")).rows; },
     async createPerson(p, actor) {
       const id = randomUUID();
       await q("INSERT INTO person (id, email, name_en, name_ru, kind, created_by) VALUES ($1, $2, $3, $4, $5, $6)", [id, p.email, p.name_en, p.name_ru, p.kind, actor]);
@@ -47,6 +47,12 @@ export function pgStore(pool) {
     async setBirthDate(id, date, actor) {
       const r = await q("UPDATE person SET birth_date = $2 WHERE id = $1", [id, date]);
       if (r.rowCount) await audit(actor, "person.birth_date", `person:${id}`);
+      return r.rowCount === 1;
+    },
+    // bus 183 U1: «мама» / «папа» (or null) — set by the owner.
+    async setParentTitle(id, title, actor) {
+      const r = await q("UPDATE person SET parent_title = $2 WHERE id = $1", [id, title]);
+      if (r.rowCount) await audit(actor, "person.parent_title", `person:${id}`);
       return r.rowCount === 1;
     },
     // QA-156 M2: the owner's one-time «взрослый, 18+» for a person without a birth date (true sets, false clears).
@@ -92,21 +98,34 @@ export function pgStore(pool) {
       return r.rowCount === 1;
     },
     async listRoutines(personId) {
-      return (await q(`SELECT id, person_id, kind, title, rrule, to_char(dtstart, 'YYYY-MM-DD') AS dtstart, at_time, anchor_text, anchor_routine_id, created_at FROM routine
+      return (await q(`SELECT id, person_id, kind, title, rrule, to_char(dtstart, 'YYYY-MM-DD') AS dtstart, at_time, anchor_text, anchor_routine_id, created_at,
+                              pillar, until_time, seed_key, seed_default FROM routine
                        WHERE person_id = $1 AND archived_at IS NULL ORDER BY at_time NULLS LAST, created_at`, [personId])).rows;
     },
     async getRoutine(id) {
-      return (await q("SELECT id, person_id, kind, title, rrule, to_char(dtstart, 'YYYY-MM-DD') AS dtstart, at_time, archived_at FROM routine WHERE id = $1", [id])).rows[0] ?? null;
+      return (await q("SELECT id, person_id, kind, title, rrule, to_char(dtstart, 'YYYY-MM-DD') AS dtstart, at_time, archived_at, pillar, until_time, seed_key, seed_default FROM routine WHERE id = $1", [id])).rows[0] ?? null;
     },
     async createRoutine(r, actor) {
-      await q("INSERT INTO routine (id, person_id, kind, title, rrule, dtstart, at_time, anchor_text, anchor_routine_id, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-        [r.id, r.person_id, r.kind, r.title, r.rrule, r.dtstart, r.at_time, r.anchor_text ?? null, r.anchor_routine_id ?? null, actor]);
+      await q("INSERT INTO routine (id, person_id, kind, title, rrule, dtstart, at_time, anchor_text, anchor_routine_id, created_by, pillar, until_time) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+        [r.id, r.person_id, r.kind, r.title, r.rrule, r.dtstart, r.at_time, r.anchor_text ?? null, r.anchor_routine_id ?? null, actor, r.pillar ?? null, r.until_time ?? null]);
       await audit(actor, "routine.create", `routine:${r.id}`);
     },
+    /** bus 183 U1: a seeded default — once per (person, seed_key), ever. false = it was seeded before (kept or archived). */
+    async seedRoutine(r, actor) {
+      const x = await q(`INSERT INTO routine (id, person_id, kind, title, rrule, dtstart, at_time, until_time, pillar, seed_key, seed_default, created_by)
+                         VALUES ($1, $2, 'routine', $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT DO NOTHING RETURNING id`,
+        [r.id, r.person_id, r.title, r.rrule, r.dtstart, r.at_time, r.until_time, r.pillar, r.seed_key, r.seed_default, actor]);
+      if (x.rowCount) await audit(actor, "routine.seed", `routine:${r.id}`);
+      return x.rowCount === 1;
+    },
     async updateRoutine(id, patch, actor) {
+      // bus 183 U1: an edit makes a seeded default the family's own (seed_default → NULL); archiving keeps the mark.
+      const edits = ["title", "rrule", "at_time", "until_time", "pillar"].some((k) => k in patch);
       const r = await q(`UPDATE routine SET title = COALESCE($2, title), rrule = COALESCE($3, rrule), at_time = CASE WHEN $4::boolean THEN $5 ELSE at_time END,
-                         archived_at = CASE WHEN $6::boolean THEN now() ELSE archived_at END WHERE id = $1 AND archived_at IS NULL`,
-        [id, patch.title ?? null, patch.rrule ?? null, "at_time" in patch, patch.at_time ?? null, Boolean(patch.archived)]);
+                         archived_at = CASE WHEN $6::boolean THEN now() ELSE archived_at END,
+                         until_time = CASE WHEN $7::boolean THEN $8 ELSE until_time END, pillar = CASE WHEN $9::boolean THEN $10 ELSE pillar END,
+                         seed_default = CASE WHEN $11::boolean THEN NULL ELSE seed_default END WHERE id = $1 AND archived_at IS NULL`,
+        [id, patch.title ?? null, patch.rrule ?? null, "at_time" in patch, patch.at_time ?? null, Boolean(patch.archived), "until_time" in patch, patch.until_time ?? null, "pillar" in patch, patch.pillar ?? null, edits]);
       if (r.rowCount) await audit(actor, patch.archived ? "routine.archive" : "routine.update", `routine:${id}`);
       return r.rowCount === 1;
     },
@@ -172,7 +191,7 @@ export function pgStore(pool) {
       await q("INSERT INTO rotation_check (rotation_id, on_date, person_id, done, by_actor) VALUES ($1, $2, $3, $4, $5)", [id, date, personId, done, actor]);
     },
     // ---- Stage 3b: council, goals, calendar, ICS
-    async allRoutines() { return (await q("SELECT id, person_id, rrule, to_char(dtstart, 'YYYY-MM-DD') AS dtstart FROM routine WHERE archived_at IS NULL")).rows; },
+    async allRoutines() { return (await q("SELECT id, person_id, rrule, to_char(dtstart, 'YYYY-MM-DD') AS dtstart, pillar FROM routine WHERE archived_at IS NULL")).rows; },
     async allChecks(from) { return (await q("SELECT DISTINCT ON (routine_id, on_date) routine_id, to_char(on_date, 'YYYY-MM-DD') AS on_date, done FROM routine_check WHERE on_date >= $1 ORDER BY routine_id, on_date, id DESC", [from])).rows; },
     async allRotationChecks(from) { return (await q("SELECT DISTINCT ON (rotation_id, on_date) rotation_id, to_char(on_date, 'YYYY-MM-DD') AS on_date, done FROM rotation_check WHERE on_date >= $1 ORDER BY rotation_id, on_date, id DESC", [from])).rows; },
     async allPauses() { return (await q("SELECT person_id, to_char(from_date, 'YYYY-MM-DD') AS from_date, to_char(to_date, 'YYYY-MM-DD') AS to_date, cancelled_at FROM pause WHERE cancelled_at IS NULL")).rows; },
@@ -426,10 +445,10 @@ export function pgStore(pool) {
     async boardTask(id) { return (await q(`SELECT *, to_char(plan_date, 'YYYY-MM-DD') AS plan_date, to_char(council_date, 'YYYY-MM-DD') AS council_date FROM task WHERE id = $1`, [id])).rows[0] ?? null; },
     async insertTask(t, actor) {
       return (await q(`INSERT INTO task (id, plan_date, kind, origin, template_id, sprint_goal_id, carried_from, assignee_id, wrapped_key, title_ct, due_time, needs_review, state, approved_by, approved_at, created_by,
-                         co_ids, accountable_id, when_slot, estimate_min, council_date)
-                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, CASE WHEN $14::text IS NULL THEN NULL ELSE now() END, $15, $16, $17, $18, $19, $20) ON CONFLICT DO NOTHING RETURNING id`,
+                         co_ids, accountable_id, when_slot, estimate_min, council_date, pillar)
+                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, CASE WHEN $14::text IS NULL THEN NULL ELSE now() END, $15, $16, $17, $18, $19, $20, $21) ON CONFLICT DO NOTHING RETURNING id`,
         [t.id, t.plan_date, t.kind, t.origin, t.template_id ?? null, t.sprint_goal_id ?? null, t.carried_from ?? null, t.assignee_id, t.wrapped_key, t.title_ct, t.due_time ?? null, Boolean(t.needs_review), t.state ?? "proposed", t.approved_by ?? null, actor,
-         t.co_ids ?? [], t.accountable_id ?? null, t.when_slot ?? null, t.estimate_min ?? null, t.council_date ?? null])).rowCount === 1;
+         t.co_ids ?? [], t.accountable_id ?? null, t.when_slot ?? null, t.estimate_min ?? null, t.council_date ?? null, t.pillar ?? null])).rowCount === 1;
     },
     /** Move only if the task is still in `from` (two taps never double-move); stamps the matching *_at column. */
     async moveTask(id, from, to, patch = {}) {
@@ -444,14 +463,14 @@ export function pgStore(pool) {
     async listTemplates() { return (await q(`SELECT *, to_char(dtstart, 'YYYY-MM-DD') AS dtstart FROM task_template WHERE archived_at IS NULL ORDER BY created_at`)).rows; },
     async getTemplate(id) { return (await q(`SELECT *, to_char(dtstart, 'YYYY-MM-DD') AS dtstart FROM task_template WHERE id = $1`, [id])).rows[0] ?? null; },
     async insertTemplate(t, actor) {
-      await q("INSERT INTO task_template (id, wrapped_key, title_ct, mask, dtstart, assignee_id, members, due_time, needs_review, active, created_by, when_slot, estimate_min) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
-        [t.id, t.wrapped_key, t.title_ct, t.mask, t.dtstart, t.assignee_id ?? null, t.members ?? null, t.due_time ?? null, Boolean(t.needs_review), Boolean(t.active), actor, t.when_slot ?? null, t.estimate_min ?? null]);
+      await q("INSERT INTO task_template (id, wrapped_key, title_ct, mask, dtstart, assignee_id, members, due_time, needs_review, active, created_by, when_slot, estimate_min, pillar) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+        [t.id, t.wrapped_key, t.title_ct, t.mask, t.dtstart, t.assignee_id ?? null, t.members ?? null, t.due_time ?? null, Boolean(t.needs_review), Boolean(t.active), actor, t.when_slot ?? null, t.estimate_min ?? null, t.pillar ?? null]);
       await audit(actor, "template.create", `template:${t.id}`);
     },
     async updateTemplate(id, p, actor) {
       const r = await q(`UPDATE task_template SET mask = COALESCE($2, mask), due_time = CASE WHEN $3::boolean THEN $4 ELSE due_time END, needs_review = COALESCE($5, needs_review),
-                         archived_at = CASE WHEN $6::boolean THEN now() ELSE archived_at END WHERE id = $1 AND archived_at IS NULL`,
-        [id, p.mask ?? null, "due_time" in p, p.due_time ?? null, p.needs_review ?? null, Boolean(p.archived)]);
+                         archived_at = CASE WHEN $6::boolean THEN now() ELSE archived_at END, pillar = CASE WHEN $7::boolean THEN $8 ELSE pillar END WHERE id = $1 AND archived_at IS NULL`,
+        [id, p.mask ?? null, "due_time" in p, p.due_time ?? null, p.needs_review ?? null, Boolean(p.archived), "pillar" in p, p.pillar ?? null]);
       if (r.rowCount) await audit(actor, p.archived ? "template.archive" : "template.update", `template:${id}`);
       return r.rowCount === 1;
     },
@@ -469,6 +488,23 @@ export function pgStore(pool) {
     async updateSprintGoal(id, p) { return (await q("UPDATE sprint_goal SET title = COALESCE($2, title), archived_at = CASE WHEN $3::boolean THEN now() ELSE archived_at END WHERE id = $1 AND archived_at IS NULL", [id, p.title ?? null, Boolean(p.archived)])).rowCount === 1; },
     async planApproval(date) { return (await q("SELECT approved_by, auto, at FROM plan_approval WHERE plan_date = $1", [date])).rows[0] ?? null; },
     async approvePlan(date, by, auto) { return (await q("INSERT INTO plan_approval (plan_date, approved_by, auto) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [date, by, auto])).rowCount === 1; },
+    // ---- bus 183 U1 «Устав дня»
+    async markPlanBuilt(date, by, created) {
+      await q(`INSERT INTO ustav_plan (plan_date, built_by, created) VALUES ($1, $2, $3)
+               ON CONFLICT (plan_date) DO UPDATE SET built_at = now(), built_by = EXCLUDED.built_by, created = EXCLUDED.created`, [date, by, created]);
+    },
+    async planBuilt(date) { return (await q("SELECT built_at, built_by, created FROM ustav_plan WHERE plan_date = $1", [date])).rows[0] ?? null; },
+    /** One row per (day, person); a second approval path never re-publishes. Returns how many were new. */
+    async publishPlan(date, personIds, by) {
+      if (!personIds.length) return 0;
+      return (await q("INSERT INTO plan_publication (plan_date, person_id, approved_by) SELECT $1, unnest($2::uuid[]), $3 ON CONFLICT DO NOTHING", [date, personIds, by])).rowCount;
+    },
+    async publication(date, personId) { return (await q("SELECT approved_by, at, notified_at FROM plan_publication WHERE plan_date = $1 AND person_id = $2", [date, personId])).rows[0] ?? null; },
+    /** Open homework: knowledge tasks still open from days before `date`. */
+    async openKnowledgeBefore(date) {
+      return (await q(`SELECT *, to_char(plan_date, 'YYYY-MM-DD') AS plan_date, to_char(council_date, 'YYYY-MM-DD') AS council_date FROM task
+                       WHERE pillar = 'knowledge' AND task.plan_date < $1 AND state IN ('approved', 'accepted', 'in_progress') ORDER BY task.plan_date, created_at`, [date])).rows;
+    },
   };
 }
 
@@ -476,7 +512,7 @@ export const LOG_ACTIONS = ["read", "write", "reveal", "copy", "export", "delete
 
 /** `clock` (QA-158 N1): pass the same clock as createApp, so a cut-off and the `sat` it is compared with share a timeline. */
 export function memoryStore({ clock = () => new Date() } = {}) {
-  const people = new Map(), grants = new Map(), notes = new Map(), docs = new Map(), files = new Map(), routines = new Map(), checks = [], log = [], auditLog = [], events = [], prefs = new Map(), pauses = new Map(), rotations = new Map(), rchecks = [], meetings = new Map(), tasks = new Map(), goals = new Map(), checkins = new Map(), events3 = new Map(), ics = new Map(), btasks = new Map(), templates = new Map(), sgoals = new Map(), approvals = new Map();
+  const people = new Map(), grants = new Map(), notes = new Map(), docs = new Map(), files = new Map(), routines = new Map(), checks = [], log = [], auditLog = [], events = [], prefs = new Map(), pauses = new Map(), rotations = new Map(), rchecks = [], meetings = new Map(), tasks = new Map(), goals = new Map(), checkins = new Map(), events3 = new Map(), ics = new Map(), btasks = new Map(), templates = new Map(), sgoals = new Map(), approvals = new Map(), builds = new Map(), pubs = new Map();
   const kodeks = [], picks = new Map(), recs = [];
   const seen = new Map(), invites = [], photos = [], cutoffs = new Map(), hprefs = new Map(), hticks = new Map(), evenings = new Map(), bprefs = new Map(), blogs = new Map(), bgoals = new Map(), bkeys = new Map();
   const pk = { users: new Map(), keys: [], challenges: new Map(), attempts: [], notices: [] };
@@ -488,7 +524,7 @@ export function memoryStore({ clock = () => new Date() } = {}) {
     failLog: false, // tests flip this to prove reads fail closed
     async findPersonByEmail(email) { return [...people.values()].find((p) => p.email === email) ?? null; },
     async getPerson(id) { return people.get(id) ?? null; },
-    async listPeople() { return [...people.values()].map(({ id, email, name_en, name_ru, kind }) => ({ id, email, name_en, name_ru, kind })); },
+    async listPeople() { return [...people.values()].map(({ id, email, name_en, name_ru, kind, parent_title }) => ({ id, email, name_en, name_ru, kind, parent_title: parent_title ?? null })); },
     async createPerson(p, actor) {
       if ([...people.values()].some((x) => x.email === p.email)) throw Object.assign(new Error("duplicate"), { code: "23505" });
       const id = randomUUID(); people.set(id, { ...p, id, created_by: actor, created_at: now() }); auditLog.push({ actor, action: "person.create" }); return id;
@@ -506,6 +542,7 @@ export function memoryStore({ clock = () => new Date() } = {}) {
     async accessLog() { return [...log].reverse(); },
     // ---- Stage 2a
     async setBirthDate(id, date) { const p = people.get(id); if (!p) return false; p.birth_date = date; return true; },
+    async setParentTitle(id, title) { const p = people.get(id); if (!p) return false; p.parent_title = title; return true; },
     async setAdultConfirmed(id, on) { const p = people.get(id); if (!p) return false; p.adult_confirmed_at = on ? (p.adult_confirmed_at ?? now()) : null; return true; },
     async createDocument(d, actor) { docs.set(d.id, { ...d, created_by: actor, created_at: now() }); },
     async getDocument(id) { return docs.get(id) ?? null; },
@@ -521,10 +558,16 @@ export function memoryStore({ clock = () => new Date() } = {}) {
     async setGrantScopes(id, scopes) { const g = grants.get(id); if (!g || g.revoked_at) return false; g.scopes = scopes; return true; },
     async listRoutines(personId) { return [...routines.values()].filter((r) => r.person_id === personId && !r.archived_at); },
     async getRoutine(id) { return routines.get(id) ?? null; },
-    async createRoutine(r, actor) { routines.set(r.id, { ...r, created_by: actor, created_at: now(), archived_at: null }); },
+    async createRoutine(r, actor) { routines.set(r.id, { pillar: null, until_time: null, seed_key: null, seed_default: null, ...r, created_by: actor, created_at: now(), archived_at: null }); },
+    async seedRoutine(r, actor) {
+      if ([...routines.values()].some((x) => x.person_id === r.person_id && x.seed_key === r.seed_key)) return false; // the unique index, archived rows included
+      routines.set(r.id, { ...r, kind: "routine", anchor_text: null, anchor_routine_id: null, created_by: actor, created_at: now(), archived_at: null }); return true;
+    },
     async updateRoutine(id, patch) {
       const r = routines.get(id); if (!r || r.archived_at) return false;
+      if (["title", "rrule", "at_time", "until_time", "pillar"].some((k) => k in patch)) r.seed_default = null;
       if (patch.title) r.title = patch.title; if (patch.rrule) r.rrule = patch.rrule; if ("at_time" in patch) r.at_time = patch.at_time ?? null;
+      if ("until_time" in patch) r.until_time = patch.until_time ?? null; if ("pillar" in patch) r.pillar = patch.pillar ?? null;
       if (patch.archived) r.archived_at = now(); return true;
     },
     async listChecks(routineIds, from) {
@@ -706,7 +749,7 @@ export function memoryStore({ clock = () => new Date() } = {}) {
     async insertTask(t, actor) {
       const all = [...btasks.values()];
       if (btasks.has(t.id) || (t.template_id && all.some((x) => x.template_id === t.template_id && x.plan_date === t.plan_date)) || (t.carried_from && all.some((x) => x.carried_from === t.carried_from))) return false; // same as the PK + ON CONFLICT in Postgres
-      btasks.set(t.id, { co_ids: [], accountable_id: null, when_slot: null, estimate_min: null, ...t, state: t.state ?? "proposed", approved_at: t.approved_by ? now() : null, created_by: actor, created_at: now() }); return true;
+      btasks.set(t.id, { co_ids: [], accountable_id: null, when_slot: null, estimate_min: null, pillar: null, ...t, state: t.state ?? "proposed", approved_at: t.approved_by ? now() : null, created_by: actor, created_at: now() }); return true;
     },
     async moveTask(id, from, to, patch = {}) {
       const t = btasks.get(id); if (!t || t.state !== from) return false;
@@ -719,8 +762,8 @@ export function memoryStore({ clock = () => new Date() } = {}) {
     async taskEvents(id) { return events.filter((e) => e.ref === id && e.type.startsWith("task.")).map((e) => ({ type: e.type, actor: e.actor, at: e.at })); },
     async listTemplates() { return [...templates.values()].filter((t) => !t.archived_at); },
     async getTemplate(id) { return templates.get(id) ?? null; },
-    async insertTemplate(t, actor) { templates.set(t.id, { ...t, active: Boolean(t.active), archived_at: null, created_by: actor }); },
-    async updateTemplate(id, p) { const t = templates.get(id); if (!t || t.archived_at) return false; for (const k of ["mask", "needs_review"]) if (p[k] !== undefined) t[k] = p[k]; if ("due_time" in p) t.due_time = p.due_time; if (p.archived) t.archived_at = now(); return true; },
+    async insertTemplate(t, actor) { templates.set(t.id, { pillar: null, ...t, active: Boolean(t.active), archived_at: null, created_by: actor }); },
+    async updateTemplate(id, p) { const t = templates.get(id); if (!t || t.archived_at) return false; for (const k of ["mask", "needs_review"]) if (p[k] !== undefined) t[k] = p[k]; if ("due_time" in p) t.due_time = p.due_time; if ("pillar" in p) t.pillar = p.pillar; if (p.archived) t.archived_at = now(); return true; },
     async activateTemplates(ids) { let n = 0; for (const t of templates.values()) if (!t.archived_at && !t.active && (!ids || ids.includes(t.id))) { t.active = true; n++; } return n; },
     async sprintGoals(week) { return [...sgoals.values()].filter((g) => g.week_start === week && !g.archived_at); },
     async getSprintGoal(id) { return sgoals.get(id) ?? null; },
@@ -728,7 +771,13 @@ export function memoryStore({ clock = () => new Date() } = {}) {
     async updateSprintGoal(id, p) { const g = sgoals.get(id); if (!g || g.archived_at) return false; if (p.title) g.title = p.title; if (p.archived) g.archived_at = now(); return true; },
     async planApproval(date) { return approvals.get(date) ?? null; },
     async approvePlan(date, by, auto) { if (approvals.has(date)) return false; approvals.set(date, { approved_by: by, auto, at: now() }); return true; },
+    // ---- bus 183 U1
+    async markPlanBuilt(date, by, created) { builds.set(date, { built_at: now(), built_by: by, created }); },
+    async planBuilt(date) { return builds.get(date) ?? null; },
+    async publishPlan(date, personIds, by) { let n = 0; for (const pid of personIds) { const k = `${date}|${pid}`; if (!pubs.has(k)) { pubs.set(k, { approved_by: by, at: now(), notified_at: null }); n++; } } return n; },
+    async publication(date, personId) { return pubs.get(`${date}|${personId}`) ?? null; },
+    async openKnowledgeBefore(date) { return [...btasks.values()].filter((t) => t.pillar === "knowledge" && t.plan_date < date && ["approved", "accepted", "in_progress"].includes(t.state)); },
 
-    _raw: { guests, glog, pk, photos: () => photos, notes, log, docs: () => docs, files: () => files, checks, events, rchecks, goals, meetings, ics, btasks, templates, approvals },
+    _raw: { builds, pubs, guests, glog, pk, photos: () => photos, notes, log, docs: () => docs, files: () => files, checks, events, rchecks, goals, meetings, ics, btasks, templates, approvals },
   };
 }
