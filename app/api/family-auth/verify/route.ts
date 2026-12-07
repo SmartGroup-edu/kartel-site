@@ -45,6 +45,17 @@ export async function GET(request: Request): Promise<Response> {
     return NextResponse.redirect(to);
   };
 
+  /**
+   * audit M2: a sign-in link must only be consumed by a top-level navigation the user themselves started. Email
+   * clients and direct taps set Sec-Fetch-Site=none; a signed-in tab clicking it is same-origin. A cross-site
+   * click (another page, iframe, scanner) is refused BEFORE we touch the nonce or the Family OS pending state, so
+   * consumption cannot be triggered by a third-party page the real user wanders onto. Older browsers that omit
+   * the header fall through (behaviour unchanged for them); Sec-Fetch-Mode is NOT required (programmatic clients
+   * send `cors`, not `navigate`, and the SameSite=Lax nonce cookie is what blocks the cross-site scripted path).
+   */
+  const sfs = request.headers.get("sec-fetch-site");
+  if (sfs && sfs !== "none" && sfs !== "same-origin") return fail(langHint(token ?? ""), "invalid");
+
   if (!token) return fail();
 
   const chk = await checkSignInLink(token);

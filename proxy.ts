@@ -70,12 +70,27 @@ const LOCALES = ["en", "ru"] as const;
 type Locale = (typeof LOCALES)[number];
 const DEFAULT_LOCALE: Locale = "en";
 
+/**
+ * The family session key, or null when FAMILY_SESSION_SECRET is unset (audit H1): HS256 with an empty key would
+ * verify any token signed with the same empty key, so we fail-closed here rather than admit a forged session.
+ * Edge-safe (familyEnv.sessionSecret() throws, which would crash the gate on misconfig).
+ */
+function familySessionKey(): Uint8Array | null {
+  const s = process.env.FAMILY_SESSION_SECRET;
+  if (!s) return null;
+  return new TextEncoder().encode(s);
+}
+
 /** The family session cookie, verified: its subject, address and issue time; null when absent, invalid or expired. */
 async function readFamilySession(request: NextRequest): Promise<{ sub: string; email: string; iat: number } | null> {
   const token = request.cookies.get(familySessionCookie())?.value;
   if (!token) return null;
+  const key = familySessionKey();
+  if (!key) return null;
   try {
-    const { payload } = await jwtVerify(token, new TextEncoder().encode(process.env.FAMILY_SESSION_SECRET ?? ""));
+    const { payload } = await jwtVerify(token, key);
+    // audit M1: typ check at the edge too, as defence-in-depth against future key-reuse at another call site.
+    if (payload.typ !== "session") return null;
     return {
       sub: typeof payload.sub === "string" ? payload.sub : "",
       email: typeof payload.email === "string" ? payload.email : "",
@@ -244,12 +259,16 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/console" || pathname.startsWith("/console/")) {
     // Local dev only (any other host was sent to the console host above): the family session, as before.
     const token = request.cookies.get(familySessionCookie())?.value;
+    const key = familySessionKey();
     let admin = false;
-    if (token) {
+    if (token && key) {
       try {
-        const { payload } = await jwtVerify(token, new TextEncoder().encode(process.env.FAMILY_SESSION_SECRET ?? ""));
-        const sub = typeof payload.sub === "string" ? payload.sub : "";
-        admin = !!sub && list(process.env.FAMILY_ADMIN_EMAILS).includes(sub.toLowerCase());
+        const { payload } = await jwtVerify(token, key);
+        // audit M1: a non-session token (e.g. a link) must never admit the dev /console.
+        if (payload.typ === "session") {
+          const sub = typeof payload.sub === "string" ? payload.sub : "";
+          admin = !!sub && list(process.env.FAMILY_ADMIN_EMAILS).includes(sub.toLowerCase());
+        }
       } catch {
         admin = false;
       }
