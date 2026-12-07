@@ -13,9 +13,12 @@ import { safeReturnTo } from "@/app/lib/family-safe-return.mjs";
 export async function POST(req: Request): Promise<Response> {
   const g = passkeyGuard(req); if (g) return g;
   const fail = () => pjson(401, { error: "failed" });
-  const challengeId = await takeChallenge();
+  // audit M3: validate the body before consuming the one-shot challenge, so a malformed POST does not force a
+  // ceremony restart. takeChallenge() is read-and-clear, so it must be the last pre-check.
   const b = (await req.json().catch(() => null)) as { response?: unknown; returnTo?: unknown } | null;
-  if (!challengeId || !b?.response) return fail();
+  if (!b?.response) return fail();
+  const challengeId = await takeChallenge();
+  if (!challengeId) return fail();
   const r = await osPk("/passkeys/auth/verify", "auth:passkey", { challenge_id: challengeId, response: b.response });
   const email = typeof r.body.email === "string" ? r.body.email.toLowerCase() : "";
   if (r.status !== 200 || !email || !(await isViewerApproved(email, email))) return fail();
